@@ -33,7 +33,7 @@
       "icon": "build/icon.png",
       "target": [{ "target": "portable", "arch": ["x64"] }, { "target": "nsis", "arch": ["x64"] }]
     },
-    "portable": { "artifactName": "DoroPet-${version}-portable.${ext}" },
+    "portable": { "artifactName": "DoroPet-${version}-portable.${ext}", "unpackDirName": true },
     "nsis": {
       "artifactName": "DoroPet-${version}-setup.${ext}",
       "oneClick": false, "perMachine": false, "allowElevation": false, "allowToChangeInstallationDirectory": true,

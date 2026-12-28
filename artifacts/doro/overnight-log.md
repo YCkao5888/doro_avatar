@@ -10,7 +10,7 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 ## 工作
 - [x] A. 第二輪複驗通過;跳躍 3D 切頭為必修,已交 Dev 1
 - [x] B. 裸腳等精緻化:QA 通過,已 commit+push;剩餘小項(存檔混色、加寬體型頭盔、背帶、腳肚交界)交 Dev 1
-- [ ] C. 桌寵:已 commit;QA 查出自動啟動選單狀態、鰓被切、戴高帽幾乎不跳,Dev 2 修。macOS 打包 workflow 要先進 main 才能手動觸發且用 Actions 額度,交使用者決定
+- [x] C. 桌寵:Windows portable、setup、vsix 已用定案外觀打包(apps/desktop-pet/dist,不進 git);macOS 未打包未測,workflow 要先進 main 才能觸發且用 Actions 額度,交使用者決定
 - [x] D. 3D 精緻化三批完成,QA round7 通過;背斑預設關,待使用者選
 - [x] E. 合併後五套測試、美術與 QA 複驗完成
 - [x] F. 桌寵長時間執行:GPU 記憶體已修(2D 約 125MB、3D 約 193MB,閒置會釋放);修正後只跑過開發版 18 分鐘,打包後再驗
@@ -64,3 +64,7 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 06:47 定時檢查。
 - 06:47 deliver-7 已 commit;deliver-8(含 dev2-hold)合併到工作樹,單元測試已跑,交 QA round10 短驗。
 - 07:16 QA round10:可打包、無必修(69 項迴歸 0 FAIL)。commit+push,Dev 2 開始最終打包。低度遺留:背刺+頭盔背面凸點、3D 肩帶較直、極端高瘦草帽線斷續、泡泡會蓋到部分看板文字。
+- 07:17 定時檢查。
+- 07:17 Dev 2 開始最終打包(scratchpad\rel)。README 寫「不使用任何既有角色的名稱…方便公開使用」,與英文名 Doro 撞名的查證結果不符,等使用者決定名稱後再改。
+- 07:47 定時檢查:portable、setup、vsix 已產出到 apps/desktop-pet/dist;Dev 2 量測記憶體中。
+- 07:56 最終打包完成。打包時發現免安裝版重複點擊會刪掉執行中的檔案(切 3D 失敗),已加 unpackDirName:true 並驗證。圖示更新。10 分鐘忙碌+60 次切換模式:GPU 237–306MB,閒置 196MB 不再上升。QA 獨立驗打包檔中。
