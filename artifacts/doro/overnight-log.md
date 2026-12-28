@@ -5,13 +5,13 @@
 
 ## 流程
 Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、QA 複驗 → 修正。每次合併前備份起點。
-界線:不 commit/push/發布、不安裝到系統、不動使用者的 VS Code 與 Edge、Three.js 0.170.0 不升級、不大重構、造型原創。
+界線:使用者已授權「該commit就commit」(分支 doro-redesign,每個驗證過的階段一次);「該push也要push」(只推 doro-redesign,不推 main、不強制推送);不發布、不安裝到系統、不動使用者的 VS Code 與 Edge、Three.js 0.170.0 不升級、不大重構、造型原創。
 
 ## 工作
 - [ ] A. 第二輪複驗(QA):含跳躍切頭
 - [ ] B. 裸腳、泥巴鞋、精緻化 13 項(Dev 1)
 - [ ] C. Windows/macOS/VS Code 桌寵(Dev 2)
-- [ ] D. 3D 精緻化方案(美術)→ Dev 1 實作
+- [ ] D. 3D 精緻化:方案完成(plan-3d.md,分三批),Dev 1 交完 B 後依序實作
 - [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
 - [ ] F. 桌寵長時間執行:省電、記憶體、閒置更新率
 - [ ] G. 64px 縮圖、三色搭配每件裝備、動作連續播放節奏
@@ -19,3 +19,5 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 
 ## 紀錄
 - 00:55 建立。QA、Dev 1、Dev 2、美術同時進行中。
+- 00:58 第二輪成果 commit 到 doro-redesign。測試檔與對照圖等 QA 收工後再 commit。
+- 01:0x 美術 3D 方案完成並核定;使用者授權 push。
