@@ -86,6 +86,26 @@ export function airRoom(action, top, limit, floor = 0.32) {
   return need > 0.02 ? Math.max(least, Math.min(1, (limit - top) / need)) : 1;
 }
 
+/**
+ * Height and stretch of the pose as shown, scaled by airRoom(). Every action has its own scale, so a
+ * change in mid-air carries the difference over and lets it fade together with the pose. One per renderer.
+ */
+export class AirScale {
+  constructor(animator) { this.animator = animator; this.air = 1; this.key = NaN; this.off = [0, 0]; }
+
+  /** @param {number} key  changes whenever `room` (a function giving the scale) has to be asked again  @returns {[number, number]} y, squash */
+  apply(P, key, room) {
+    const left = this.animator.blendLeft, scaled = ([y, sq]) => [y * this.air, sq > 1 ? 1 + (sq - 1) * this.air : sq];
+    if (key !== this.key) {
+      this.key = key; this.air = room();
+      const now = this.raw && scaled(this.raw);
+      this.off = now && left > 0 ? now.map((v, i) => (this.shown[i] - v) / left) : [0, 0];
+    }
+    const [y, sq] = scaled(this.raw = [P.y, P.squash]);
+    return this.shown = [Math.max(Math.min(0, P.y), y + this.off[0] * left), sq + this.off[1] * left];
+  }
+}
+
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------- secondary motion ----------
@@ -186,6 +206,7 @@ export class Animator {
     this.swing = new Swing(); this.gaze = new Gaze();
     this.base = this.last = { ...POSE_DEFAULTS };
     this.from = null;
+    this.blendLeft = 0; // share of the previous action still in the pose, 1..0
     this.blendStart = 0;
     this._now = -1;
     this.nextBlink = performance.now() + 2000;
@@ -203,11 +224,13 @@ export class Animator {
     const av = this.avatar;
     const act = av.character.actions[av.action];
     let pose = samplePose(act, (now - av.actionStartedAt) / 1000, av.actionLoop);
+    this.blendLeft = 0;
     if (this.from) {
       const t = (now - this.blendStart) / this.blendMs;
       if (t >= 1) this.from = null;
       else {
         const e = ease(t);
+        this.blendLeft = 1 - e;
         for (const p of PARAMS) pose[p] = lerp(this.from[p], pose[p], e);
       }
     }

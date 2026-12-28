@@ -9,7 +9,7 @@ import { U, faceSVG, faceKey, effectSVG } from '../core/face.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
 import { shade } from '../core/color.js';
-import { airRoom } from '../core/animation.js';
+import { AirScale, airRoom } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
@@ -52,7 +52,7 @@ export class SvgRenderer {
   constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor, bleed } = {}) {
     this.bleed = bleed;
     this.shadowColor = shadowColor;
-    this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
+    this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit; this.airScale = new AirScale(animator);
     this.uid = 'av' + (++uidCounter);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svg.setAttribute('class', 'avatar-2d');
@@ -125,7 +125,7 @@ export class SvgRenderer {
     let bb = null;
     try { bb = this.parts.tilt.getBBox(); } catch { /* not rendered yet */ }
     this._rest = bb?.width ? { top: -bb.y / U, half: Math.max(-bb.x, bb.x + bb.width) / U } : { top: -this.L.top / U, half: this.L.units.headHalf };
-    this._airFor = null;
+    this.airScale.key = NaN; // look the room up again
     let box = this._viewBox(bb);
     const held = ['handLItem', 'handRItem'].map(k => this.parts[k]).filter(Boolean);
     if (held.length && this.fit !== 'world' && this.bleed && this.bleed.hold !== false && this.container.clientWidth && this.container.clientHeight) {
@@ -315,14 +315,12 @@ export class SvgRenderer {
     let k = Math.cos(yaw);
     if (Math.abs(k) < 0.35) k = 0.35 * Math.sign(k || 1); // never as thin as a needle
     // room above the head, looked up once per action (the drawing may overflow its box, not the window)
-    if (this._airFor !== av.actionStartedAt) {
-      this._airFor = av.actionStartedAt;
+    const [y, sy] = this.airScale.apply(P, av.actionStartedAt, () => {
       const m = this.svg.getScreenCTM(), act = av.character.actions[av.action];
       this._limit = m?.d ? m.f / m.d / U / s - 0.06 : Infinity;
       this._halfRoom = m?.a ? Math.min(m.e, window.innerWidth - m.e) / m.a / U / s - 0.04 : Infinity;
-      this._air = airRoom(act, this._rest.top, this._limit);
-    }
-    const y = P.y * this._air, sy = P.squash > 1 ? 1 + (P.squash - 1) * this._air : P.squash;
+      return this._air = airRoom(act, this._rest.top, this._limit);
+    });
     const wide = Math.min(1 + (1 - sy) * 0.8, Math.max(1, this._halfRoom / this._rest.half)), sx = wide * k * av.facing;
     P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);

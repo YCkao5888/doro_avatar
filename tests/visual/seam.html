@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>實際頁面的動作銜接</title>
+<!-- 在真正的 kiosk、embed、桌寵頁面裡，用虛擬時鐘每秒 60 格播放，量換動作時的突跳（定義同 motion.html）。
+     ?pages=kiosk3d,kiosk2d,embed3d,embed2d,pet3d,pet2d,studio3d,studio2d  結果 result.checks、result.jumps、result.steps -->
+<style>body{margin:0;background:#bbb;font:13px "Microsoft JhengHei",sans-serif}#sheet{display:flex;flex-wrap:wrap;width:1900px;gap:6px;padding:6px}.b{background:#fff}iframe{border:0;display:block;background:#fff}</style></head><body><div id="sheet"></div>
+<script type="module">
+window.__qa={status:'loading'};const q=new URLSearchParams(location.search),sheet=document.getElementById('sheet'),R={cells:[],console:[],jumps:[],steps:[],checks:[]};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=f()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
+const LIB=await(await fetch('/apps/desktop-pet/lib.js')).text(),num=(n,k)=>+new RegExp('\\b'+n+'\\s*=\\s*\\{[^}]*\\b'+k+':\\s*([\\d.]+)').exec(LIB)[1],stage={width:num('STAGE','width'),height:num('STAGE','height')},margin={side:num('MARGIN','side'),top:num('MARGIN','top')};
+const P={kiosk3d:['/apps/kiosk/','3d',900,600],kiosk2d:['/apps/kiosk/?mode=2d','2d',900,600],embed3d:['/apps/embed/demo.html','3d',800,340],embed2d:['/apps/embed/demo.html','2d',800,340],studio3d:['/apps/studio/?view=3d','3d',1200,750],studio2d:['/apps/studio/?view=2d','2d',1200,750],pet3d:['pet','3d',stage.width+2*margin.side,stage.height+margin.top],pet2d:['pet','2d',stage.width+2*margin.side,stage.height+margin.top]};
+const EQ={空手:{},派對帽:{head:'partyHat'},頭盔:{head:'fossilHelm'},皇冠看板背包:{head:'crown',handR:'sign',back:'backpack'},左傘:{handL:'umbrella'}};
+const SEQ=[['idle'],['headache'],['wave'],['sleep'],['walk'],['idle','headache','walk'],['jump','idle','wave','sleep']];
+const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+try{
+ for(const name of(q.get('pages')||Object.keys(P).join()).split(',')){const[url,mode,W,H]=P[name],b=document.createElement('div');b.className='b';b.innerHTML=name;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px`;
+  if(url==='pet')f.srcdoc=(await(await fetch('/apps/desktop-pet/pet.html')).text()).replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>(${JSON.stringify({mode,size:1,walk:false,snapshot:null,stage,margin})}),saveSnapshot(){},setBody(){},setAsleep(){},setIgnoreMouse(){},walkBy(){},dragStart(){},dragEnd(){},setMenuModel(){},showMenu(){},onCommand(){}}<\/script>`);else f.src=url;
+  b.append(f);sheet.append(b);await until(()=>f.contentDocument.readyState==='complete'&&f.contentDocument.querySelector('svg.avatar-2d,canvas.avatar-3d'),name);const w=f.contentWindow,d=w.document;
+  if(name.startsWith('embed')){await until(()=>w.AvatarPet,'pet');await w.AvatarPet.setMode(mode)}
+  const M=mode==='3d'?(await w.eval("import('/packages/renderer-3d/three-renderer.js')")).ThreeRenderer:(await w.eval("import('/packages/renderer-2d/svg-renderer.js')")).SvgRenderer;
+  let r,own=false;const o=M.prototype.frame;M.prototype.frame=function(n){if(!own){r=this;if(!hold)return o.call(this,n);return}return o.call(this,n)};let hold=false;await until(()=>r,'renderer');await sleep(1500);
+  const av=r.avatar,an=r.animator,play=av.play.bind(av),equip=av.equip.bind(av);av.play=av.setExpression=av.say=av.equip=()=>{};an.nextBlink=Infinity;hold=true;
+  let T=w.performance.now();w.performance.now=()=>T;const tick=()=>{T+=1000/60;own=true;r.frame(T);own=false};
+  const at=()=>{if(mode==='3d'){r.scene.updateMatrixWorld(true);const V=new(r.camera.position.constructor)(),g=(x,...a)=>{V.set(...a).applyMatrix4(x.matrixWorld);return[V.x,V.y,V.z]};return{body:g(r.parts.tilt,0,0,0),head:g(r.parts.tilt,0,1,0),handR:g(r.parts.handR,0,0,0),handL:g(r.parts.handL,0,0,0),cam:r.camera.position.toArray()}}
+   const inv=r.svg.getScreenCTM().inverse(),g=(n,x,y)=>{const p=new DOMPoint(x,y).matrixTransform(inv.multiply(r.svg.querySelector(`[data-part="${n}"]`).getScreenCTM()));return[p.x/50,-p.y/50]};return{body:g('tilt',0,0),head:g('tilt',0,-50),handR:g('handRAnchor',0,0),handL:g('handLAnchor',0,0)}};
+  let runs=0,most=0;for(const[en,eq]of Object.entries(EQ)){for(const s of Object.keys(av.equipment))equip(s,eq[s]||null);play('idle');for(let i=0;i<150;i++)tick();await sleep(30);
+   for(const seq of SEQ)for(const p of[.3,.45,.6]){play('idle');for(let i=0;i<40;i++)tick();play('jump');const pre=Math.round(av.character.actions.jump.duration*p*60),S=[];for(let i=0;i<pre;i++){tick();S.push(at())}const cut=S.length;for(const a of seq){play(a);for(let i=0;i<(seq.length>1?3:1);i++){tick();S.push(at())}}for(let i=0;i<30;i++){tick();S.push(at())}runs++;
+    for(const k in S[0]){const v=S.map((s,i)=>i?dist(s[k],S[i-1][k]):0);for(let i=cut-1;i<v.length-1;i++){const m=Math.max(v[i-1],v[i+1]);if(k==='body')most=Math.max(most,v[i]);if(v[i]>.06&&v[i]>2.5*m)R.jumps.push({page:name,eq:en,seq:seq.join('→'),at:p,part:k,step:+v[i].toFixed(3),around:+m.toFixed(3)})}}}}
+  const bad=R.jumps.filter(j=>j.page===name);R.checks.push({status:bad.length?'FAIL':'PASS',name:`${name} 半空換動作沒有突跳`,detail:`${runs} 組，身體一格最多 ${most.toFixed(3)}；`+bad.slice(0,3).map(x=>`${x.eq} ${x.seq} ${x.part} ${x.step}`).join('；')});
+ }
+ __qa.result=R;__qa.status='ready';
+}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

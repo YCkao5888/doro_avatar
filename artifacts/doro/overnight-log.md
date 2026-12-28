@@ -53,3 +53,9 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 05:17 定時檢查:Dev 2 長測第 5 分鐘平穩(2D 125MB、3D 282MB);G 交給 QA(round8)。交件時要確認「睡覺動作觸發停止」視線輪詢測試是否已過。
 - 05:24 QA round8:看板被切是上一輪取景造成的退步(QA 更正 round7 漏看);Dev 1 修 4 項 → deliver-6。長測 3D DOM 節點升到 1046,請 Dev 2 查。
 - 05:36 GPU 記憶體:原因是切到 3D 時留下未釋放的 WebGL context,修正(dispose 加 forceContextLoss)其實已隨 2110d59 進版;該 commit 訊息寫的 Known issue 已不成立。accept-power、accept-race 34 項通過。DOM 節點約 1130 封頂,是快取不是洩漏;睡覺輪詢 FAIL 是測試寫法。決定:sleep 維持 15 fps(省約 4% 單核心,但沒人看過 8 fps 是否頓),frame-loop 不動。等 Dev 1 deliver-6 → 合併測試 → 重量桌寵留白 → 最終打包。
+- 05:47 定時檢查:Dev 1 進行中,已在跑交件前的 frame/gear 測試。交件後順序:看 diff 合併 → QA 複驗與美術看圖 → 重量留白 → 打包。
+- 05:54 deliver-6 合併到工作樹(看板取景、半空跳位、化石頭盔、背包肩帶、鰓溝加密)。QA round9、美術看圖、Dev 2 重量留白同時進行;通過即 commit+push 再打包。
+- 05:54 美術 round9 通過、無必修;小修(頭盔裂紋、紅圍巾改莓紅、皇冠寶石、抱頭手掌輪廓)交 Dev 1 → deliver-7。QA round9 與 Dev 2 留白進行中。
+- 06:02 deliver-7 交件(只改 equipment.basic.json:圍巾莓紅、皇冠、頭盔裂紋),看圖通過;等 QA round9 跑完再合併。3D 抱頭手掌輪廓試過會畫到眼睛上,放棄並已還原。
+- 06:17 定時檢查:QA(迴歸跑到 frame)與 Dev 2(持物留白)都在進行,無中斷。
+- 06:18 QA round9:可 commit、無必修。剩餘低度:3D 桌寵左手旗跳躍切桿頂 10.7px(pet-frame 會 FAIL)、高瘦體型頭盔輪廓細縫、肩帶末端分岔。其他頁手持物出界是舊有、文字仍完整。

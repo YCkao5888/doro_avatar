@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>取景的邊界情況</title>
+<!-- 3D 取景在 0、極窄、極高容器與極端體型下不可卡住或出現 NaN；換裝重建耗時；換體型後手持物範圍要重算 -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script></head><body><div id="sheet">取景</div><div id="box" style="position:absolute;left:0;top:40px"></div>
+<script type="module">
+import { loadCharacter } from '../../packages/core/character.js';import { Avatar } from '../../packages/core/avatar.js';import { Animator } from '../../packages/core/animation.js';import { ThreeRenderer } from '../../packages/renderer-3d/three-renderer.js';import { SvgRenderer } from '../../packages/renderer-2d/svg-renderer.js';
+window.__qa={status:'loading'};const checks=[],ok=(c,name,detail='')=>checks.push({status:c?'PASS':'FAIL',name,detail:String(detail)}),box=document.getElementById('box');
+try{
+ const ch=await loadCharacter('/character/doro/character.json'),bad=[];let worst=0,n=0;
+ const sizes=[[0,0],[1,1],[1,900],[900,1],[8,1200],[2400,20],[220,250]],bleeds=[{top:.288,side:.2},{top:5,side:0},{top:0,side:5},{top:.01,side:.01}],eqs=[{handR:'sign'},{handL:'flag'},{handR:'sign',handL:'umbrella',head:'partyHat'}],bodies=[{},{height:1.5,width:.7,scale:2},{height:.7,width:1.5,scale:.3,armLength:.8}];
+ for(const[w,h]of sizes)for(const bleed of bleeds){box.style.width=w+'px';box.style.height=h+'px';const av=new Avatar(ch),an=new Animator(av),r=new ThreeRenderer(box,av,an,{bleed}),r2=new SvgRenderer(box,av,an,{bleed});r.renderer.setAnimationLoop(null);
+  for(const eq of eqs)for(const body of bodies){av.reset();av.setBody(body);for(const s in eq)av.equip(s,eq[s]);av.play('jump');const t=performance.now();r.build();for(let i=0;i<4;i++){r.frame(t+i*200);r2.frame(t+i*200)}worst=Math.max(worst,performance.now()-t);n++;const v=[...r._view.pos.toArray(),...r._view.look.toArray(),...r.camera.position.toArray(),...r.parts.root.position.toArray(),r._limit];if(v.slice(0,-1).some(x=>!Number.isFinite(x))||Number.isNaN(v.at(-1))||/NaN|Infinity/.test(r2.svg.outerHTML.slice(0,2000)+r2.parts.root.getAttribute('transform')))bad.push(`${w}×${h} ${JSON.stringify(bleed)} ${JSON.stringify(body)} ${v.map(x=>+(+x).toFixed(2))} ${r2.svg.getAttribute('viewBox')}`)}
+  r.dispose();r2.dispose()}
+ ok(!bad.length,`${n} 種容器、體型、裝備組合沒有 NaN`,bad.slice(0,4).join(' | '));ok(worst<1000,'沒有卡住',`最久一組 ${worst.toFixed(0)} ms`);
+ box.style.width='220px';box.style.height='250px';const av=new Avatar(ch),an=new Animator(av),mk=b=>{const r=new ThreeRenderer(box,av,an,{bleed:b});r.renderer.setAnimationLoop(null);return r},r=mk({top:.288,side:.2});
+ const time=(eq,k=12)=>{for(const s of['head','handL','handR'])av.equip(s,eq[s]||null);const a=[];for(let i=0;i<k;i++){r._dirty=true;const t=performance.now();r.build();a.push(performance.now()-t)}return a.sort((x,y)=>x-y)[k>>1]};time({});
+ const T={空手:time({}),看板:time({handR:'sign'}),雨傘:time({handL:'umbrella'}),雙手:time({handR:'sign',handL:'umbrella'})},reach=(()=>{const t=performance.now();for(let i=0;i<10;i++)r._heldReach?.();return(performance.now()-t)/10})();
+ ok(true,'換裝重建耗時（中位數 ms）',Object.entries(T).map(([k,v])=>k+' '+v.toFixed(1)).join('、')+`；其中雙手範圍計算 ${reach.toFixed(1)}`);
+ const resize=(()=>{r._resize();const t=performance.now();for(let i=0;i<50;i++)r._resize();return(performance.now()-t)/50})();ok(resize<8,'改變視窗大小時重新取景',resize.toFixed(2)+' ms');
+ if(r._heldReach){const max=()=>{let m=0;for(const v of r._reach)m=Math.max(m,Math.abs(v));return m};av.equip('handL',null);r.build();const a=max(),first=r._reach;for(const[n,f]of[['改體型',()=>av.setBody({height:1.5,armLength:.8})],['改大小',()=>av.setBody({scale:.5})],['換手持物',()=>av.equip('handR','flag')],['改文字',()=>av.setItemParams('handR',{text:'A'})]]){const old=r._reach;f();r.frame(performance.now());ok(r._reach&&r._reach!==old,`${n}後重算手持物範圍`,max().toFixed(2))}
+  av.equip('handR',null);r.frame(performance.now());ok(!r._reach,'空手時沒有殘留範圍')}
+ ch.equipment.qaNo={name:'無 3D',slots:['handR'],svg:"<circle r='5'/>"};ch.equipment.qaTxt={name:'只有文字',slots:['handR'],svg:"<circle r='5'/>",mesh:[{type:'text',text:'A',size:[.5,.5]}]};for(const id of['qaNo','qaTxt']){av.equip('handR',id);r.frame(performance.now());ok(r._view.pos.toArray().every(Number.isFinite),`${id==='qaNo'?'沒有 mesh':'只有文字'}的手持物可取景`)}
+ __qa.result={cells:[],console:[],checks};__qa.status='ready';
+}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

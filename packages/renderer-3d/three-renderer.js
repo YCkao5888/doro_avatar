@@ -12,7 +12,7 @@ import { svgDocument, svgToImage } from '../core/svg-image.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
 import { shade, mix } from '../core/color.js';
-import { airRoom } from '../core/animation.js';
+import { AirScale, airRoom, samplePose } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
@@ -22,6 +22,7 @@ import {
 const DEG = Math.PI / 180;
 
 // ---------- look: every material and light value in one place ----------
+const WALK_YAW = 40; // turned towards where it walks
 const LOOK = {
   skin: { roughness: 0.62, sheen: 0.08, sheenRoughness: 0.8, sheenTint: 0.35 }, // sheen only in high quality
   mudRoughness: 0.8,
@@ -181,10 +182,10 @@ function outsideOnly(mesh, o, bit) {
 }
 
 /** Outline that lies on the body without gaps: front faces only, slightly lifted, never over its own part. */
-function closeOutline(mesh, bit, lift) {
+function closeOutline(mesh, bit, lift, weight) {
   const o = mesh.children[0];
   o.material.side = THREE.FrontSide;
-  liftOutline(o.material, lift); outsideOnly(mesh, o, bit);
+  liftOutline(o.material, lift, weight); outsideOnly(mesh, o, bit);
 }
 
 const ARM_LIFT = 'smoothstep(0.0, 0.16, -position.y)'; // not at the shoulder, where the arm grows out of the body
@@ -484,8 +485,8 @@ export function buildPrimitive(pr, vars) {
 }
 
 /** GLSL weight for "outlineLift": one depth for the whole outline, or [upper half, lower half]. */
-function liftWeight(pr, mesh) {
-  const [up, low] = [].concat(pr.outlineLift, pr.outlineLift), n = v => v.toFixed(4);
+function liftWeight(lift, mesh) {
+  const [up, low] = [].concat(lift, lift), n = v => v.toFixed(4);
   const y = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion.clone().invert());
   return `mix(${n(low)}, ${n(up)}, smoothstep(-0.02, 0.02, dot(position, vec3(${n(y.x)}, ${n(y.y)}, ${n(y.z)}))))`;
 }
@@ -498,7 +499,7 @@ function raised(pr, by) {
   return { ...pr, args, pos: [x, y + by / 2, z] };
 }
 
-/** Padded band with round ends lying on the front of the body: points [x, y] from the body center, as in the 2D drawing. */
+/** Padded band with round ends, stretched over the front of the body like a real strap: points [x, y] from the body center, as in the 2D drawing. */
 function strapMesh(L, body, pr, vars) {
   const curve = new THREE.CatmullRomCurve3(pr.points.map(([x, y]) => new THREE.Vector3(x * body.width, y * body.height, 0)));
   const rows = 41, cols = 17, r = pr.width / 2, len = curve.getLength(), at = [], pos = [];
@@ -506,6 +507,13 @@ function strapMesh(L, body, pr, vars) {
     const { x, y } = curve.getPointAt(i / (rows - 1)), [th, ph] = surfaceAt(L, x, y);
     at.push({ p: new THREE.Vector3(...surfacePoint(L, th, ph)), n: new THREE.Vector3(...surfaceNormal(L, th, ph)) });
   }
+  const skin = at.map(a => a.p.z), taut = skin.map((z, i) => { // pulled tight: straight across hollows such as the neck
+    for (let a = 0; a < i; a++) for (let b = i + 1; b < rows; b++) z = Math.max(z, skin[a] + (skin[b] - skin[a]) * (i - a) / (b - a));
+    return z;
+  });
+  const soft = (get, set) => { for (let k = 0; k < 12; k++) at.map((a, i) => get(at[Math.max(0, i - 1)]).clone().add(get(at[Math.min(rows - 1, i + 1)])).add(get(a).clone().multiplyScalar(2)).divideScalar(4)).forEach((v, i) => set(at[i], v)); };
+  at.forEach((a, i) => { a.p.z = taut[i]; });
+  soft(a => a.n, (a, v) => { a.n = v.normalize(); });
   at.forEach(({ p, n }, i) => {
     const end = Math.min(i, rows - 1 - i) / (rows - 1) * len, k = end < r ? Math.sqrt(Math.max(1e-6, 1 - (1 - end / r) ** 2)) : 1;
     const side = new THREE.Vector3().crossVectors(at[Math.min(rows - 1, i + 1)].p.clone().sub(at[Math.max(0, i - 1)].p), n).normalize();
@@ -534,7 +542,7 @@ export class ThreeRenderer {
   constructor(container, avatar, animator, { fit = 'contain', controls = false, background = null, quality = 'auto', maxFps, pixelRatioCap = 2, bleed, shadowColor } = {}) {
     this.shadowColor = shadowColor;
     this.bleed = controls ? {} : bleed || {};
-    this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
+    this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit; this.airScale = new AirScale(animator);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: background == null, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(pixelRatioCap, window.devicePixelRatio || 1));
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -668,10 +676,36 @@ export class ThreeRenderer {
     return (pos.y + Math.tan(edge) * (d - 0.35)) / this.avatar.body.scale - 0.08;
   }
 
+  /** Points of the held items in every pose of every action (world units), jumps at their lowest height. */
+  _heldReach() {
+    const av = this.avatar, held = [this.parts.handLItem, this.parts.handRItem].filter(Boolean), points = [], out = [], v = new THREE.Vector3();
+    for (const o of held) o.traverse(m => {
+      if (!m.isMesh || m.userData.outline) return;
+      const at = m.geometry.attributes.position;
+      const far = new Set(); // the outermost points in 26 directions
+      for (let d = 0; d < 27; d++) {
+        const x = d % 3 - 1, y = Math.floor(d / 3) % 3 - 1, z = Math.floor(d / 9) - 1; let best = -Infinity, k = 0;
+        for (let i = 0; i < at.count; i++) { const r = at.getX(i) * x + at.getY(i) * y + at.getZ(i) * z; if (r > best) { best = r; k = i; } }
+        far.add(k);
+      }
+      for (const k of far) points.push([m, new THREE.Vector3().fromBufferAttribute(at, k)]);
+    });
+    for (const [id, act] of Object.entries(av.character.actions)) {
+      const low = airRoom(act, 0, -Infinity);
+      for (let i = 0; i < 12; i++) for (const yaw of id === 'walk' ? [-WALK_YAW, WALK_YAW] : [0]) {
+        const P = samplePose(act, i / 12 * act.duration);
+        this._placeBody(P, P.y * low, P.squash > 1 ? 1 + (P.squash - 1) * low : P.squash, yaw);
+        this.parts.root.updateMatrixWorld(true);
+        for (const [m, c] of points) out.push(...v.copy(c).applyMatrix4(m.matrixWorld).toArray());
+      }
+    }
+    return out;
+  }
+
   _frameCamera() {
-    this._airFor = null;
+    this.airScale.key = NaN; // look the room up again
     const b = this.avatar.body, L = layout3D(b);
-    let h, w, s = b.scale, bare; // bare: [height, width] without held items
+    let h, w, s = b.scale, shift = 0, bare; // bare: [height, width] without held items
     if (this.fit === 'world') { h = 6.6; w = 6; s = 1; }
     else {
       // fit the real model (incl. held items) measured at rest in build(), plus room for effects
@@ -688,13 +722,22 @@ export class ThreeRenderer {
     const distFor = (h, w) => Math.max((h / 2) / t, (w / 2) / t / this.camera.aspect) * 1.12;
     let dist = distFor(h, w);
     if (bare) { // held items may use the free space around the container, so the character stays large
-      const near = distFor(...bare), { top = 0, side = 0 } = this.bleed, floor = 0.44 * bare[0] / near;
-      const need = Math.max(h / (floor + t * (1 + 2 * top)), (w / 2) / (t * this.camera.aspect * (1 + 2 * side))) * 1.05;
-      dist = Math.min(Math.max(near, need), near / HOLD_MIN);
-      h = bare[0] * dist / near; // the floor stays where it is without the item
+      const near = distFor(...bare), { top = 0, side = 0 } = this.bleed, k = Math.hypot(1, 0.12), pts = this._reach ||= this._heldReach();
+      const tx = t * this.camera.aspect * (1 + 2 * side) * 0.93, ty = t * (1 + 2 * top) * 0.96;
+      // step back until every pose fits; what is still missing sideways is made up by a small step to the side
+      for (let z = 1; ; z -= 0.02) {
+        dist = near / z; h = bare[0] / z; // the floor stays where it is without the item
+        let lo = -Infinity, hi = Infinity, high = 0;
+        for (let i = 0; i < pts.length; i += 3) {
+          const y = pts[i + 1] - h * 0.44 - dist * 0.12, q = dist - pts[i + 2], depth = (q - y * 0.12) / k;
+          lo = Math.max(lo, pts[i] - tx * depth); hi = Math.min(hi, pts[i] + tx * depth); high = Math.max(high, (y + q * 0.12) / k / depth);
+        }
+        shift = lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, 0));
+        if (z < HOLD_MIN + 0.04 || (Math.abs(shift) < 0.3 && lo <= hi && high <= ty)) break;
+      }
     }
     const cy = this.fit === 'world' ? h * 0.42 : h * 0.44;
-    this._view = { pos: new THREE.Vector3(0, cy + dist * 0.12, dist), look: new THREE.Vector3(0, cy, 0) };
+    this._view = { pos: new THREE.Vector3(shift, cy + dist * 0.12, dist), look: new THREE.Vector3(shift, cy, 0) };
     if (this.controls) {
       this.controls.target.set(0, cy, 0);
       if (!this._userMoved) this.camera.position.set(0, cy + dist * 0.12, dist);
@@ -759,7 +802,7 @@ export class ThreeRenderer {
       g.position.set(s * L.gill[0], L.gill[1], L.gill[2]);
       g.rotation.y = s * 0.25; // swept back, so the fan also reads from the side
       gillFingers(b).forEach(([up, len, r], i) => {
-        const profile = gillProfile(len, r), m = new THREE.Mesh(new Revolved(finer(profile, 36), { flat: 0.75, cols: 49 }).geometry, skinMat({ color: p.accent, vertexColors: true }, p.accent));
+        const profile = gillProfile(len, r), m = new THREE.Mesh(new Revolved(finer(profile, high ? 72 : 36), { flat: 0.75, cols: high ? 97 : 49 }).geometry, skinMat({ color: p.accent, vertexColors: true }, p.accent));
         m.rotation.order = 'YZX'; m.rotation.set(0, s * 0.2 * i, s * (90 + up) * DEG); // fanned backwards, so the three also read from the side
         if (ol) { // starts at the root with no width, where the finger leaves the head
           m.add(outlineMesh(new Revolved(profile, { flat: 0.75, offset: LOOK.outline.part, taper: LOOK.outline.taper }).geometry, ol));
@@ -913,8 +956,8 @@ export class ThreeRenderer {
           target = new THREE.Group(); tilt.add(target);
         } else target = holder;
         target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) && pr.outline !== 0 ? outline(m, pr.outline ?? LOOK.outline.item) : m);
-        if (pr.hug && exact) closeOutline(m, 32, pr.hug === true ? 0.3 : pr.hug); // shares the bit of the gills, which never touch it
-        else if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr, m));
+        if (pr.hug && exact) closeOutline(m, slot === 'head' ? 64 : 32, 1, liftWeight(pr.hug === true ? 0.3 : pr.hug, m)); // shares the bit of the straps or gills: whichever never crosses it
+        else if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr.outlineLift, m));
       }
       anchors[slot].add(g);
     }
@@ -930,7 +973,7 @@ export class ThreeRenderer {
     this.scene.add(root);
     root.updateMatrixWorld(true);
     this._bounds = new THREE.Box3().setFromObject(tilt);
-    this._boundsBare = null;
+    this._boundsBare = this._reach = null;
     const held = [parts.handLItem, parts.handRItem].filter(Boolean);
     if (held.length) { // the same without held items, see _frameCamera()
       const at = held.map(o => o.parent);
@@ -1092,27 +1135,12 @@ export class ThreeRenderer {
     }
   }
 
-  frame(now = performance.now()) {
-    if (this._dirty) this.build();
-    // easing by elapsed time, so it looks the same at any frame rate
-    const steps = this._last == null ? 1 : Math.max(0, Math.min(15, (now - this._last) * 0.06)); this._last = now;
-    const follow = k => 1 - (1 - k) ** steps;
-    const av = this.avatar, P = this.animator.pose(now), Pt = this.parts, s = av.body.scale;
-    this._updateFace(now);
-
-    if (this._airFor !== av.actionStartedAt) { // once per action
-      this._airFor = av.actionStartedAt;
-      this._limit = this._airLimit();
-      const holding = av.equipment.handL || av.equipment.handR; // a raised arm lifts the item, too
-      this._air = airRoom(av.character.actions[av.action], this._bounds.max.y + (holding ? 0.3 : 0), this._limit);
-    }
-    const y = P.y * this._air, sy = P.squash > 1 ? 1 + (P.squash - 1) * this._air : P.squash, sx = 1 + (1 - sy) * 0.8;
+  /** Body, head item, feet and arms of a pose; y and sy: height and stretch as shown. */
+  _placeBody(P, y, sy, yaw) {
+    const Pt = this.parts, s = this.avatar.body.scale, sx = 1 + (1 - sy) * 0.8;
     Pt.root.position.set(P.x * s, y * s, 0);
-    this._updateEffect(now, y, sy);
     Pt.root.scale.set(sx * s, sy * s, sx * s);
-    const wantYaw = av.action === 'walk' ? av.facing * 40 : 0;
-    this._yaw += (wantYaw - this._yaw) * follow(0.12);
-    Pt.root.rotation.y = (P.turn + P.spin + this._yaw) * DEG;
+    Pt.root.rotation.y = (P.turn + P.spin + yaw) * DEG;
     const pivot = new THREE.Vector3(0, TILT_PIVOT, 0);
     Pt.tilt.rotation.set((P.pitch - P.lookY * 5) * DEG, P.lookX * 10 * DEG, -P.tilt * DEG); // the feet stay when it looks around
     const hat = this._hat, mid = new THREE.Vector3(0, HAT_PIVOT * this.L.ry, 0);
@@ -1123,6 +1151,26 @@ export class ThreeRenderer {
     Pt.feet.position.copy(pivot).applyQuaternion(Pt.feet.quaternion).negate().add(pivot);
 
     this._poseArms(P);
+  }
+
+  frame(now = performance.now()) {
+    if (this._dirty) this.build();
+    // easing by elapsed time, so it looks the same at any frame rate
+    const steps = this._last == null ? 1 : Math.max(0, Math.min(15, (now - this._last) * 0.06)); this._last = now;
+    const follow = k => 1 - (1 - k) ** steps;
+    const av = this.avatar, P = this.animator.pose(now), Pt = this.parts, s = av.body.scale;
+    this._updateFace(now);
+
+    const [y, sy] = this.airScale.apply(P, av.actionStartedAt, () => { // once per action
+      this._limit = this._airLimit();
+      const holding = av.equipment.handL || av.equipment.handR; // a raised arm lifts the item, too
+      return this._air = airRoom(av.character.actions[av.action], this._bounds.max.y + (holding ? 0.38 : 0), this._limit);
+    });
+    const sx = 1 + (1 - sy) * 0.8;
+    this._updateEffect(now, y, sy);
+    const wantYaw = av.action === 'walk' ? av.facing * WALK_YAW : 0;
+    this._yaw += (wantYaw - this._yaw) * follow(0.12);
+    this._placeBody(P, y, sy, this._yaw);
     // a lifted foot also moves forward, so it stays visible under the belly
     for (const k of ['legL', 'legR']) { const up = Math.max(0, P[k]); Pt[k].position.set(0, up * 0.005, up * 0.009); }
     if (Pt.tail) Pt.tail.rotation.y = P.tail * DEG;

@@ -3,6 +3,7 @@
 <!-- 以虛擬時鐘每秒 60 格連續播放（彈簧開、眨眼關），2D 與 3D 同一個 Animator，放在桌寵大小的視窗裡量。
      ?kind=single            每個動作各播 max(2 圈, 1.5 秒) 後回 idle
      ?kind=pair&from=idle    from 切到 idle,walk,jump,headache,wave,sleep；在 from 的 30%、55%、80% 三個時間點切
+     ?kind=chain             跳躍途中 0.2 秒內連切 3～4 個動作
      &eq=head:partyHat,handL:umbrella  &acts=jump,wave  &win=220,250,72,44（舞台寬、高、上方與兩側外圍 px；桌寵預設）
      &strip=12               single 時另外畫每個動作的等距影格（上 2D、下 3D）
    量法（單位 = 身體半徑）
@@ -88,6 +89,10 @@ if(kind==='single'){const acts=(q.get('acts')||Object.keys(ch.actions).join()).s
   for(const a of acts){settle();const A=ch.actions[a],loop=!!A.loop,len=loop?Math.max(1.5,A.duration*2):A.duration*(A.repeat||1)+.6,n=Math.round(len*60),S=[];const row=N?rows(a):null;play(a);
     const from=now;for(let i=0;i<n;i++){now+=dt;draw();S.push(sample(i%2===0));if(row&&Math.floor(i*N/n)!==Math.floor((i-1)*N/n)){await face();draw();await shoot(row)}}
     analyse(a,S)}
+}else if(kind==='chain'){
+  for(const seq of['idle,headache,walk','walk,wave,idle','headache,sleep,jump','jump,idle,jump,wave','sleep,jump,headache,idle','happyBounce,cheer,spin'])for(const at of[.25,.4,.55,.7])for(const gap of[2,4]){settle();play('jump');const pre=Math.round(ch.actions.jump.duration*at*60),S=[];
+    for(let i=0;i<pre;i++){now+=dt;draw();if(i>=pre-8)S.push(sample(true))}const cut=S.length;for(const a of seq.split(',')){play(a);for(let i=0;i<gap;i++){now+=dt;draw();S.push(sample(true))}}for(let i=0;i<45;i++){now+=dt;draw();S.push(sample(i%2===0))}
+    analyse(`jump@${at}→${seq} 每 ${gap} 格`,S,cut-1)}
 }else{const P=['idle','walk','jump','headache','wave','sleep'],A=q.get('from')||'idle';
   for(const B of(q.get('to')||P.join()).split(','))for(const at of[.3,.55,.8]){if(A===B)continue;settle();play(A);const pre=Math.round(ch.actions[A].duration*at*60),S=[];
     for(let i=0;i<pre;i++){now+=dt;draw();if(i>=pre-8)S.push(sample(true))}const cut=S.length;play(B);for(let i=0;i<60;i++){now+=dt;draw();S.push(sample(i<30||i%2===0))}

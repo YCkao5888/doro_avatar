@@ -13,6 +13,8 @@ const PAGES=[['studio','/apps/studio/?view=2d','2d',1200,750],['studio','/apps/s
  ['kiosk','/apps/kiosk/?mode=2d','2d',1200,750],['kiosk','/apps/kiosk/','3d',1200,750],['kiosk 直立','/apps/kiosk/','3d',540,960],
  ['kiosk 大','/apps/kiosk/','3d',1920,1080],['embed','/apps/embed/demo.html','2d',800,340],['embed','/apps/embed/demo.html','3d',800,340],['desktop-pet','/apps/desktop-pet/pet.html','2d'],['desktop-pet','/apps/desktop-pet/pet.html','3d']];
 const EQ={無:{},頭盔:{head:'fossilHelm'},派對帽:{head:'partyHat'},雨傘:{handR:'umbrella'},看板:{handR:'sign'},左看板:{handL:'sign'},旗:{handR:'flag'},頭盔加左傘:{head:'fossilHelm',handL:'umbrella'}};
+// every tall item in either hand, alone and with hats; only for the small pet window
+const EQ_PET={左雨傘:{handL:'umbrella'},左旗:{handL:'flag'},皇冠加看板:{head:'crown',handR:'sign'},派對帽加左看板:{head:'partyHat',handL:'sign'},派對帽加雨傘:{head:'partyHat',handR:'umbrella'},頭盔加旗:{head:'fossilHelm',handR:'flag'},草帽加左旗:{head:'strawHat',handL:'flag'},雙手看板與傘:{handR:'sign',handL:'umbrella'},雙手旗與看板加皇冠:{head:'crown',handR:'flag',handL:'sign'},棒棒糖:{handR:'lollipop'},木棒:{handL:'club'}};
 // the desktop pet gets the same stage and margin as main.js gives it, read from lib.js
 const LIB=await(await fetch('/apps/desktop-pet/lib.js')).text(),num=(n,k)=>+new RegExp('\\b'+n+'\\s*=\\s*\\{[^}]*\\b'+k+':\\s*([\\d.]+)').exec(LIB)[1];
 const STAGE={width:num('STAGE','width'),height:num('STAGE','height')},MARGIN={side:num('MARGIN','side'),top:num('MARGIN','top')};
@@ -45,21 +47,21 @@ try{
    }else for(const e of r.svg.querySelectorAll('path,ellipse,circle,rect,text')){if(e.closest('defs,clipPath,mask,[data-part=shadow]')||e.closest('[clip-path]'))continue;const b=e.getBoundingClientRect();if(!b.width&&!b.height)continue;const g=group(e.closest('[data-part^=effect],[data-part$=Item],[data-part$=Anchor]')?.dataset.part?.replace('Anchor','Item')||'')||'身體';
      const m=e.getAttribute('stroke')?parseFloat(w.getComputedStyle(e).strokeWidth)*(e.getScreenCTM()?.a||1)/2:0;add(g,b.left,b.top,Math.abs(m));add(g,b.right,b.bottom,Math.abs(m))}
    return out};
-  const head=[...Object.keys(EQ)].filter(k=>!q.get('eq')||q.get('eq').split(',').includes(k));
+  const EQ_=pet?{...EQ,...EQ_PET}:EQ,head=[...Object.keys(EQ_)].filter(k=>!q.get('eq')||q.get('eq').split(',').includes(k));
   const acts=q.get('actions')==='all'?Object.keys(av.character.actions):(q.get('actions')||'jump').split(',');
   const az=+(q.get('yaw')||0)*Math.PI/180;const at=(a,p)=>{if(az&&r.controls){const t=r.controls.target,h=Math.hypot(r.camera.position.x-t.x,r.camera.position.z-t.z);r._userMoved=true;r.camera.position.x=t.x+Math.sin(az)*h;r.camera.position.z=t.z+Math.cos(az)*h;r.controls.update()}return at0(a,p)},at0=(a,p)=>{play.call(av,a,{loop:true});an.from=null;T=av.actionStartedAt+p*av.character.actions[a].duration*1000;r.frame(T)};
   const wear=async e=>{T=null;for(const s of Object.keys(av.equipment))eq.call(av,s,e[s]||null);play.call(av,'idle');await sleep(1300)};
-  for(const en of head){ex.call(av,q.get('expr')||'neutral');await wear(EQ[en]);const L=await(async()=>{T=null;await sleep(50);return measure()})(),bodyH=L.身體.bottom-L.身體.top;
+  for(const en of head){ex.call(av,q.get('expr')||'neutral');await wear(EQ_[en]);const L=await(async()=>{T=null;await sleep(50);return measure()})(),bodyH=L.身體.bottom-L.身體.top;
    for(const a of acts){R.runs++;const N=a==="jump"?20:12,worst={};let hi=1e9,peak=1e9;const c=clip();
     for(let i=0;i<N;i++){at(a,a==='jump'?(i+.5)/N*.9:i/N);const m=measure();peak=Math.min(peak,m.身體.top);for(const g in m){hi=Math.min(hi,m[g].top-c.top);for(const s of sides){const ov=(s==='top'||s==='left')?c[s]-m[g][s]:m[g][s]-c[s];if(s!=='bottom'&&ov>.5&&ov>(worst[g]?.max||0))worst[g]={max:ov,side:s,phase:+(i/N).toFixed(2)}}}}
     (R.margin??=[]).push({page:name,mode,equip:en,action:a,topMargin:+hi.toFixed(1),air:r._air==null?null:+r._air.toFixed(2),rise:+(L.身體.top-peak).toFixed(1),bodyH:+bodyH.toFixed(0)});
     for(const g in worst)rows.push({page:name,mode,size:W+'×'+H,equip:en,action:a,part:g,side:worst[g].side,px:+worst[g].max.toFixed(1),ofBody:+(worst[g].max/bodyH*100).toFixed(1),phase:worst[g].phase});
    }}
-  const[ha,hp,he,hx]=(q.get('hold')||'jump,.4,頭盔,confused').split(',');ex.call(av,hx);await wear(EQ[he]);await sleep(400);at(ha,+hp);T=T;await sleep(300);
+  const[ha,hp,he,hx]=(q.get('hold')||'jump,.4,頭盔,confused').split(',');ex.call(av,hx);await wear(EQ_[he]||{});await sleep(400);at(ha,+hp);T=T;await sleep(300);
  }
  // verdict: body and hats must stay in view. A tall hat in the small pet window may lose its tip (max 6% of the body), so the pet can still hop
- {const bad=rows.filter(x=>(x.part==='身體'||x.part==='頭飾')&&!(x.page==='desktop-pet'&&x.equip==='派對帽'&&x.side==='top'&&x.ofBody<=6)),flat=(R.margin||[]).filter(x=>x.action==='jump'&&x.rise<.1*x.bodyH);
-  R.checks=[{status:bad.length?'FAIL':'PASS',name:'身體與頭飾沒有超出畫面',detail:bad.map(x=>`${x.page} ${x.mode} ${x.equip} ${x.action} ${x.side} ${x.px}px`).join('；')},{status:flat.length?'FAIL':'PASS',name:'跳躍至少升高身高的 10%',detail:flat.map(x=>`${x.page} ${x.mode} ${x.equip} ${(x.rise/x.bodyH*100).toFixed(0)}%`).join('；')}]}
+ {const bad=rows.filter(x=>(x.part==='身體'||x.part==='頭飾'||(x.part==='手持物'&&x.page==='desktop-pet'))&&!(x.page==='desktop-pet'&&x.equip==='派對帽'&&x.side==='top'&&x.ofBody<=6)),flat=(R.margin||[]).filter(x=>x.action==='jump'&&x.rise<.1*x.bodyH);
+  R.checks=[{status:bad.length?'FAIL':'PASS',name:'身體與頭飾沒有超出畫面（桌寵含手持物）',detail:bad.map(x=>`${x.page} ${x.mode} ${x.equip} ${x.action} ${x.side} ${x.px}px`).join('；')},{status:flat.length?'FAIL':'PASS',name:'跳躍至少升高身高的 10%',detail:flat.map(x=>`${x.page} ${x.mode} ${x.equip} ${(x.rise/x.bodyH*100).toFixed(0)}%`).join('；')}]}
  const j=n=>n.console;R.console=window.__frameLogs||[];__qa.result=R;__qa.status='ready';
 }catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
 </script></body></html>
