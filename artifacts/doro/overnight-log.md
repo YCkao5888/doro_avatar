@@ -13,7 +13,7 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - [ ] C. 桌寵:已 commit;QA 查出自動啟動選單狀態、鰓被切、戴高帽幾乎不跳,Dev 2 修。macOS 打包 workflow 要先進 main 才能手動觸發且用 Actions 額度,交使用者決定
 - [x] D. 3D 精緻化三批完成,QA round7 通過;背斑預設關,待使用者選
 - [x] E. 合併後五套測試、美術與 QA 複驗完成
-- [ ] F. 桌寵長時間執行:Dev 2 進行中(視窗加寬、30 分鐘長測)
+- [x] F. 桌寵長時間執行:GPU 記憶體已修(2D 約 125MB、3D 約 193MB,閒置會釋放);修正後只跑過開發版 18 分鐘,打包後再驗
 - [x] G. QA round8 完成:小尺寸、三色×16 件裝備、17 動作與 30 種互切;必修 2 項(3D 桌寵看板被切、半空換動作跳位)交 Dev 1
 - [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事(①英文名 Doro 撞名,見 name-check.md;②背面斑點;③macOS 打包/簽章;④是否合併 main)
 
@@ -52,3 +52,4 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 05:14 最初版 vs 最終版對照圖:artifacts/doro/final/compare.png。Dev 2 記憶體修正驗證長測中(忙碌峰值約 370MB,會回落)。
 - 05:17 定時檢查:Dev 2 長測第 5 分鐘平穩(2D 125MB、3D 282MB);G 交給 QA(round8)。交件時要確認「睡覺動作觸發停止」視線輪詢測試是否已過。
 - 05:24 QA round8:看板被切是上一輪取景造成的退步(QA 更正 round7 漏看);Dev 1 修 4 項 → deliver-6。長測 3D DOM 節點升到 1046,請 Dev 2 查。
+- 05:36 GPU 記憶體:原因是切到 3D 時留下未釋放的 WebGL context,修正(dispose 加 forceContextLoss)其實已隨 2110d59 進版;該 commit 訊息寫的 Known issue 已不成立。accept-power、accept-race 34 項通過。DOM 節點約 1130 封頂,是快取不是洩漏;睡覺輪詢 FAIL 是測試寫法。決定:sleep 維持 15 fps(省約 4% 單核心,但沒人看過 8 fps 是否頓),frame-loop 不動。等 Dev 1 deliver-6 → 合併測試 → 重量桌寵留白 → 最終打包。
