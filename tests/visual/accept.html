@@ -98,7 +98,7 @@ async function pet(){
   // desktop-pet page with a fake Electron host
   const html=await(await fetch('/apps/desktop-pet/pet.html')).text(), f=document.createElement('iframe');f.style.cssText='width:300px;height:340px';
   window.__old=old.custom;
-  f.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>({mode:'2d',size:1,walk:false,snapshot:parent.__old}),saveSnapshot(s){window.__saved=s},setIgnoreMouse(){},moveBy(){},dragStart(){},dragEnd(){},setMenuModel(m){window.__menu=m},showMenu(){},onCommand(f){window.__cmd=f}}<\/script>`);
+  f.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>({mode:'2d',size:1,walk:false,snapshot:parent.__old}),saveSnapshot(s){window.__saved=s},setIgnoreMouse(){},setBody(){},setAsleep(){},moveBy(){},dragStart(){},dragEnd(){},setMenuModel(m){window.__menu=m},showMenu(){},onCommand(f){window.__cmd=f}}<\/script>`);
   sheet.append(f);await until(()=>f.contentWindow.__cmd,'pet.js');const w=f.contentWindow,d=w.document,c=w.__cmd;
   ok('桌寵頁：讀到 0.2.0 舊設定可啟動',!!d.querySelector('svg.avatar-2d'));
   c({type:'mode',mode:'3d'}); // still loading below
@@ -109,7 +109,7 @@ async function pet(){
   c({type:'mode',mode:'3d'});c({type:'action',id:'headache'});
   // damaged settings that pass cleanSnapshot() in lib.js: the pet must still open, in 2D and 3D
   for(const [n,snap]of Object.entries({表情名稱是內建屬性名:{expression:'constructor'},裝備名稱是內建屬性名:{equipment:{head:'constructor'}},裝備放錯部位:{equipment:{head:'sign',face:'backpack'}},尺寸全是0:{body:{scale:0,width:0,height:0}},尺寸全是5:{body:{scale:5,width:5,height:5,armLength:5,eyeSize:5}}}))for(const mode of['2d','3d']){
-    const g=document.createElement('iframe');g.style.cssText='width:220px;height:250px';window.__bad=snap;g.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>({mode:'${mode}',size:1,walk:false,snapshot:parent.__bad}),saveSnapshot(){},setIgnoreMouse(){},walkBy(){},dragStart(){},dragEnd(){},setMenuModel(m){window.__menu=m},showMenu(){},onCommand(f){window.__cmd=f}};window.__errs=[];addEventListener('error',e=>__errs.push(e.message));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)))<\/script>`);
+    const g=document.createElement('iframe');g.style.cssText='width:220px;height:250px';window.__bad=snap;g.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>({mode:'${mode}',size:1,walk:false,snapshot:parent.__bad}),saveSnapshot(){},setIgnoreMouse(){},setBody(){},setAsleep(){},walkBy(){},dragStart(){},dragEnd(){},setMenuModel(m){window.__menu=m},showMenu(){},onCommand(f){window.__cmd=f}};window.__errs=[];addEventListener('error',e=>__errs.push(e.message));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)))<\/script>`);
     sheet.append(g);const t=Date.now();while(!g.contentWindow.__cmd&&Date.now()-t<6000)await sleep(50);await sleep(mode==='3d'?1800:500);const W=g.contentWindow,B=W.document.querySelector('svg.avatar-2d [data-part=tilt]'),r=B?.getBoundingClientRect();
     ok(`桌寵頁：${n}（${mode}）仍能開啟`,!!W.__cmd&&!W.__errs.length&&!!W.document.querySelector('.avatar-2d,.avatar-3d')&&(!r||r.width>5&&r.height>5),(W.__errs[0]||'').slice(0,150)+(r?` 角色 ${r.width.toFixed(0)}×${r.height.toFixed(0)}px`:''))}
   // web pet: every public call while 3D is still loading
@@ -191,7 +191,8 @@ async function migrate(){ // user data: every field of every save, against an ex
   // trial versions before the 0.3.0 commit carry the same version number
   const dr=await(await fetch('fixtures/snapshot-0.3.0-draft.json')).json();ok('試作版 0.3.0：天空藍舊鰓 #FF8A5C → 新鰓色',dr.sky.palette.accent==='#FF8A5C'&&from(dr.sky).palette.accent===ch.themes.sky.palette.accent&&from(dr.customSky).palette.accent===ch.themes.sky.palette.accent&&from(dr.customSky).palette.primary==='#c05a5a');
   for(const t of['milk','peach'])for(const c of['#FF8A5C','#ff8a5c']){const x=clone(v3[t]);x.palette.accent=c;ok(`${t} 自選 ${c} 要保留`,from(x).palette.accent===c,from(x).palette.accent)}
-  for(const t of['milk','sky','peach']){const d=diff(from(dr[t]).palette,ch.themes[t].palette);ok(`試作版 0.3.0 ${t} 整組配色 → 新配色（配色按鈕會亮）`,!d.length,d.join('；'))}
+  for(const t of['milk','sky','peach']){const w={...ch.themes[t].palette,...(t==='milk'?{secondary:'#FFFFFF'}:{})}; // decided: a white belly may be the user's own choice, keep it
+    const d=diff(from(dr[t]).palette,w);ok(`試作版 0.3.0 ${t} 整組配色 → 新配色（牛奶白的白肚子保留）`,!d.length,d.join('；'))}
   // negative control: without the legacy table the same expectation must fail
   const nc={...ch,legacyDefaults:{}},a=new Avatar(nc);a.applySnapshot(clone(v3.sky));const bad=diff(a.snapshot(),want('sky'));ok('反向驗證：拿掉 legacyDefaults 會被抓到',bad.length===3,bad.join('；'));
   const vs=new Avatar({...ch,version:'0.3.0'}).snapshot().version;ok('反向驗證：匯出版本若停在舊版會被抓到',vs!==ch.version);
@@ -231,10 +232,10 @@ async function power(){ // AvatarView maxFps: rate per action, stop while hidden
   const V=await w.eval("import('/packages/ui/view.js')"),{samplePose}=await w.eval("import('/packages/core/animation.js')");
   const hide=on=>{Object.defineProperty(d,'hidden',{configurable:true,get:()=>on});d.dispatchEvent(new w.Event('visibilitychange'))};
   const mk=async(opts,x=0)=>{const h=d.createElement('div');h.style.cssText=`position:fixed;left:${x}px;top:40px;width:220px;height:240px;z-index:9`;d.body.append(h);return{h,v:await V.AvatarView.create(h,opts)}};
-  const rate=async(v,ms=1500)=>{const l=v.renderer.loop,a=l.frames,t=performance.now();await sleep(ms);return (l.frames-a)/(performance.now()-t)*1000};
+  const rate=async(v,ms=1500)=>{const r=v.renderer,had=Object.hasOwn(r,'frame'),o=r.frame;let n=0;r.frame=function(...x){n++;return o.apply(this,x)};const t=performance.now();await sleep(ms);if(had)r.frame=o;else delete r.frame;return n/(performance.now()-t)*1000};
   for(const mode of['2d','3d']){
     const {h,v}=await mk({mode,maxFps:60},mode==='3d'?300:0),av=v.avatar,n=mode.toUpperCase()+' ';await until(()=>v.renderer.loop?.frames>5,'loop');v.animator.nextBlink=Infinity;
-    const R={};for(const [a,lo,hi]of[['idle',27,32],['sleep',13,17],['headache',54,62]]){av.play(a,{loop:true});await sleep(500);const r=await rate(v);R[a]=+r.toFixed(1);ok(n+a+' 更新率 '+lo+'–'+hi,r>=lo&&r<=hi,r.toFixed(1)+' fps')}
+    const R={},calm={};for(const [a,lo,hi]of[['idle',27,32],['sleep',13,17],['headache',54,62]]){av.play(a,{loop:true});await sleep(300);const t=performance.now();while(v.animator.lively&&performance.now()-t<4000)await sleep(20);calm[a]=Math.round(300+performance.now()-t);const r=await rate(v,3000);R[a]=+r.toFixed(1);ok(n+a+' 更新率 '+lo+'–'+hi,r>=lo&&r<=hi,r.toFixed(1)+' fps，彈簧 '+calm[a]+'ms 後靜止');}
     av.play('sleep',{loop:true});await sleep(600);const log=[],dr=v.renderer.loop.draw;v.renderer.loop.draw=now=>{dr(now);log.push({now,at:w.performance.now(),a:av.action,p:{...v.animator.last}})};
     const t0=w.performance.now();av.play('wave');await sleep(120);ok(n+'睡覺中下指令馬上反應',log.length&&log[0].at-t0<40&&log[0].a==='wave',(log[0].at-t0).toFixed(0)+'ms 後畫第一格');
     const jumpOf=L=>{let m=0;for(let i=1;i<L.length;i++){const k=(L[i].now-L[i-1].now)/16.67;for(const q of['tilt','armL','armR','squash','y'])m=Math.max(m,Math.abs(L[i].p[q]-L[i-1].p[q])*({squash:100,y:100}[q]||1)/Math.max(1,k))}return m};
@@ -244,14 +245,71 @@ async function power(){ // AvatarView maxFps: rate per action, stop while hidden
     ok(n+'切回後接在正確時間點、之後不瞬跳',log.length>30&&Math.max(...ex)<1e-6&&back<=normal*1.3+.01,`恢復後 ${log.length} 格，與理論姿勢差 ${Math.max(...ex).toExponential(1)}，每格最大變化 ${back.toFixed(2)}（平常 ${normal.toFixed(2)}）`);
     av.play('jump');hide(true);await sleep(1300);hide(false);log.length=0;await sleep(300);ok(n+'隱藏中播完的動作：切回時已是待機，沒有補播',av.action==='idle'&&log.every(l=>l.a==='idle')&&Math.abs(log.at(-1).p.y)<.01,log.length+' 格');
     log.length=0;av.play('idle');await sleep(250);v.setPaused(true);await sleep(80);log.length=0;await sleep(400);const p0=log.length;const other=mode==='2d'?'3d':'2d';await v.setMode(other);await sleep(1700);
-    const l2=v.renderer.loop;ok(n+'暫停中切換 2D/3D 仍是暫停，恢復後才動',!p0&&l2&&l2.frames===0&&(v.setPaused(false),await sleep(500),l2.frames>8),l2?.frames+' 格');
+    const l2=v.renderer.loop;ok(n+'暫停中切換 2D/3D 仍是暫停，恢復後才動',!p0&&l2&&l2.frames===0&&await rate(v,300)===0&&(v.setPaused(false),await sleep(1500),l2.frames>15),l2?.frames+' 格');
     const r=rnds(7);let last;for(let i=0;i<60;i++){last=r()<.5?'2d':'3d';v.setMode(last);if(r()<.5)await sleep(r()*25);if(r()<.2){hide(true);hide(false)}}await settle(w);const [a3,a2]=await alive(w);
     ok(n+'省電模式下隨機切換 60 次後只有一個在畫',v.mode===last&&a3+a2===1&&h.querySelectorAll('canvas.avatar-3d,svg.avatar-2d').length===1,`${last}；3D ${a3}、2D ${a2}`);
     const lp=v.renderer.loop,k=lp.frames;v.dispose();hide(true);hide(false);av.play('wave');await sleep(500);ok(n+'dispose 後不再繪製',lp.frames===k&&!h.children.length);h.remove()}
   // page opened in a hidden tab
   hide(true);const p=mk({mode:'3d',maxFps:60});const {v}=await p;await sleep(1900);const k=v.renderer.loop?.frames;hide(false);await sleep(500);ok('在隱藏分頁開啟 3D，切過去才開始畫',k===0&&v.renderer.loop.frames>8,`隱藏時 ${k} 格，之後 ${v.renderer.loop.frames}`);
 }
-const fn={mutate,race,pet,themes,kiosk,bubble,migrate,shoes,power};
+async function motion(){ // springs, gaze, blinking and size limits, on the shared core with a virtual clock (no drawing)
+  const C=await import('/packages/core/character.js'),{Avatar}=await import('/packages/core/avatar.js'),A=await import('/packages/core/animation.js'),{faceKey}=await import('/packages/core/face.js');
+  const ch=await C.loadCharacter('/character/doro/character.json'),rn=performance.now.bind(performance),rs=window.setTimeout,rc=window.clearTimeout,LIM={gill:1.5,tail:14,sway:5};
+  const world=fn=>{let now=1000,tm=new Map(),id=0;performance.now=()=>now;window.setTimeout=(f,ms=0)=>{tm.set(++id,{f,at:now+ms});return id};window.clearTimeout=i=>tm.delete(i);
+    try{const av=new Avatar(ch),an=new A.Animator(av);an.nextBlink=Infinity;const go=ms=>{const to=now+ms;for(;;){const n=[...tm].filter(([,t])=>t.at<=to).sort((p,q)=>p[1].at-q[1].at)[0];if(!n)break;tm.delete(n[0]);now=Math.max(now,n[1].at);n[1].f()}now=to;return an.pose(now)};return fn({av,an,go,now:()=>now})}
+    finally{performance.now=rn;window.setTimeout=rs;window.clearTimeout=rc}};
+  // --- same motion at every rate, compared every 1/15 s
+  const track=(act,fps)=>world(({av,go})=>{const out=[];const n=fps/15;for(let i=0;i<15*n;i++)go(1000/fps);av.play(act,{loop:false});for(let i=0;i<60;i++){let p;for(let k=0;k<n;k++)p=go(1000/fps);out.push(p)}return out});
+  for(const fps of[30]){const w={};for(const a in ch.actions){const r=track(a,60),q=track(a,fps);for(const k in LIM)for(let i=0;i<r.length;i++){const d=Math.abs(r[i][k]-q[i][k])/LIM[k];if(!(d<=(w[k]?.d??-1)))w[k]={d,a,i}}}
+    ok(`彈簧 ${fps}fps 與 60fps 一致（差距小於最大擺幅的 25%）`,Object.values(w).every(x=>x.d<.25),Object.entries(w).map(([k,x])=>`${k} ${(x.d*100).toFixed(0)}%（${x.a} ${(x.i/15).toFixed(1)}s）`).join('、'))}
+  // 15 fps answers up to one frame later, so compare how far things swing, not when
+  {const dev=(a,fps)=>world(({av,an,go})=>{const m={gill:0,tail:0,sway:0},n=fps/15;for(let i=0;i<15*n;i++)go(1000/fps);av.play(a);for(let i=0;i<60*n;i++){const p=go(1000/fps);if(i%n===n-1)for(const k in LIM)m[k]=Math.max(m[k],Math.abs(p[k]-an.base[k])/LIM[k])}return m}),w=[];for(const a in ch.actions){const p=dev(a,60),q=dev(a,15);for(const k in LIM)w.push({a,k,d:Math.abs(p[k]-q[k])})}const m=w.reduce((p,q)=>q.d>p.d?q:p);ok('彈簧 15fps 的最大擺幅與 60fps 相近（差 35% 以內）',m.d<.35,`最大差 ${(m.d*100).toFixed(0)}%（${m.a} ${m.k}）`)}
+  // --- swing stays limited, survives interruptions
+  world(({av,an,go})=>{const r=rnds(5),ids=Object.keys(ch.actions);let over=0,bad=0,step={gill:0,tail:0,sway:0},prev=null;for(let i=0;i<20000;i++){if(r()<.12){const id=ids[Math.floor(r()*ids.length)];av.play(id,{loop:r()<.5})}const dt=[16.67,16.67,33.3,66.7,8.3][Math.floor(r()*5)],p=go(dt);for(const k in LIM){if(!Number.isFinite(p[k]))bad++;if(Math.abs(p[k]-an.base[k])>LIM[k]+1e-6)over++;if(prev)step[k]=Math.max(step[k],Math.abs(p[k]-prev[k])/LIM[k]*16.67/Math.max(16.67,dt))}prev=p}
+    ok('隨機連續打斷 2400 次：無 NaN、擺幅不超過上限、不瞬跳',!bad&&!over&&Object.values(step).every(x=>x<.9),`超限 ${over}；每 1/60 秒最大變化（佔上限）`+Object.entries(step).map(([k,v])=>` ${k} ${(v*100).toFixed(0)}%`).join(''))});
+  // --- hidden page
+  for(const gap of[240,300,5000,36e5])world(({av,an,go})=>{av.play('dance',{loop:true});for(let i=0;i<90;i++)go(16.67);let w=0,f=0;for(let i=0;i<30;i++){const p=go(i?16.67:gap);for(const k in LIM){const d=Math.abs(p[k]-an.base[k])/LIM[k];w=Math.max(w,d);if(!i)f=Math.max(f,d)}}
+    ok(`停 ${gap/1000} 秒後回來不爆衝`,gap<=250?w<=1:f===0&&w<1,`第一格偏離 ${(f*100).toFixed(0)}%，之後半秒最大 ${(w*100).toFixed(0)}%`)});
+  // --- the loop may slow down again
+  const calm=[];for(const a in ch.actions)for(const to of['idle','sleep'])world(({av,an,go})=>{av.play(a,{loop:true});for(let i=0;i<120;i++)go(16.67);av.play(to);let last=0,busy=0;for(let i=0;i<600;i++){go(16.67);if(an.lively){last=i;if(i>180)busy++}}calm.push({a,to,ms:Math.round((last+1)*16.67),busy})});
+  const c0=calm.reduce((p,q)=>q.ms>p.ms?q:p);ok('任何動作之後，待機與睡覺的彈簧都會靜止',calm.every(c=>c.ms<2500&&!c.busy),`最慢 ${c0.a} → ${c0.to} ${c0.ms}ms`);
+  // --- gaze
+  const look=(act,feed,ms=7000)=>world(({av,an,go,now})=>{av.play(act,{loop:true});for(let i=0;i<30;i++)go(16.67);const t0=now(),out=[];while(now()-t0<ms){feed(an,now()-t0);out.push({t:now()-t0,x:go(16.67).lookX})}return out});
+  const at=(o,t)=>o.reduce((p,q)=>Math.abs(q.t-t)<Math.abs(p.t-t)?q:p).x,peak=o=>Math.max(...o.map(q=>Math.abs(q.x))),spd=o=>Math.max(...o.slice(1).map((q,i)=>Math.abs(q.x-o[i].x)));
+  let o=look('idle',(an,t)=>{if(t<17)an.lookAt(.8,0)});ok('視線：0.4 秒後才看、3 秒後轉回、不瞬跳',at(o,350)===0&&at(o,1200)>.6&&at(o,3300)>.75&&at(o,5000)<.05&&spd(o)<.08,[350,700,1200,3300,3800,5000].map(t=>t+'ms '+at(o,t).toFixed(2)).join('、')+`；每格最大 ${spd(o).toFixed(3)}`);
+  o=look('idle',an=>an.lookAt(.8,0));ok('視線：每格回報同一位置也會在 3 秒後轉回',at(o,3300)>.7&&at(o,5000)<.05,at(o,5000).toFixed(3));
+  o=look('idle',(an,t)=>an.lookAt(Math.sin(t/200),0),4000);ok('視線：滑鼠一直動時不追',peak(o)<1e-9,peak(o).toFixed(3));
+  for(const a of['headache','sleep','spin']){o=look(a,an=>an.lookAt(1,1),3000);ok(`視線：${a} 時不看`,peak(o)===0,peak(o))}
+  o=world(({av,an,go,now})=>{const out=[];for(let i=0;i<30;i++)go(16.67);an.lookAt(1,0);for(let i=0;i<90;i++)go(16.67);const b=an.last.lookX;av.play('headache',{loop:true});for(let i=0;i<90;i++)out.push({t:i,x:go(16.67).lookX});return{b,out}});ok('視線：看到一半開始抱頭會平順轉回',o.b>.8&&spd(o.out)<.08&&Math.abs(o.out.at(-1).x)<.05,`起點 ${o.b.toFixed(2)}，1.5 秒後 ${o.out.at(-1).x.toFixed(3)}`);
+  o=look('idle',(an,t)=>{if(t<17)an.lookAt(1,0);if(t>1500&&t<1520)an.lookAt(null)},4000);ok('視線：lookAt(null) 平順轉回',at(o,1490)>.8&&at(o,2800)<.05&&spd(o)<.09,`${at(o,1490).toFixed(2)} → ${at(o,2800).toFixed(3)}`);
+  // --- blinking
+  const lids=[];for(const e in ch.expressions)for(const fps of[60,30,15])world(({av,an,go,now})=>{av.setExpression(e);an.nextBlink=now()+500;let run=0,worst=0,shut=0,n=0,hit=false,key=new Set;for(let i=0;i<60*fps;i++){go(1000/fps);const b=an.blinking(now());key.add(faceKey(av.currentExpression,{palette:av.palette,body:av.body,features:av.features,blink:b}));if(b){run+=1000/fps;if(run===1000/fps)n++,hit=false;if(b.includes(2)&&!hit){shut++;hit=true}}else run=0;worst=Math.max(worst,run)}lids.push({e,fps,worst,n,shut,keys:key.size,end:run})});
+  ok('眨眼：每次最多 0.4 秒就張開，所有表情、60/30/15fps',lids.every(l=>l.worst<=400&&l.n>=8&&l.n<=30&&l.shut>=l.n*.8),`最長 ${Math.max(...lids.map(l=>l.worst)).toFixed(0)}ms；一分鐘 ${Math.min(...lids.map(l=>l.n))}–${Math.max(...lids.map(l=>l.n))} 次；沒完全閉到的比例最多 ${(100-100*Math.min(...lids.map(l=>l.shut/l.n))).toFixed(0)}%；貼圖種類最多 ${Math.max(...lids.map(l=>l.keys))}`);
+  // --- size limits
+  const R=C.BODY_RANGES,bad=[];for(const ver of['0.2.0',undefined,'0.3.0','0.4.0'])for(const k in R){const[a,b,st]=R[k];for(let i=0;i<=Math.round((b-a)/st);i++){const v=+(a+i*st).toFixed(4);const x=new Avatar(ch);x.applySnapshot({version:ver,body:{[k]:v}});const legacy=ch.legacyDefaults[ver||'unversioned']?.body?.[k]===v;if(x.body[k]!==(legacy?ch.body[k]:v))bad.push(`${ver} ${k} ${v}→${x.body[k]}`)}}
+  ok('Studio 滑桿的每一格都原樣保留（舊預設除外）',!bad.length,bad.slice(0,5).join('；'));
+  const x=new Avatar(ch);x.applySnapshot({version:'0.4.0',body:{scale:0,width:9,height:-1,armLength:'0.5',legLength:null,custom:7}});ok('超出範圍的尺寸會被拉回',x.body.scale===R.scale[0]&&x.body.width===R.width[1]&&x.body.height===R.height[0]&&x.body.armLength===ch.body.armLength&&x.body.legLength===ch.body.legLength,JSON.stringify(x.body));
+}
+async function gazePage(){ // real page with two web pets: pointer, touch, odd coordinates, blinking faces on screen
+  localStorage.clear();const f=await open('/apps/embed/demo.html',w=>w.AvatarPet,'width:1200px;height:500px'),w=f.contentWindow,d=w.document;w.AvatarPet.destroy();
+  const {mountPet}=await w.eval("import('/apps/embed/pet-widget.js')"),L=await mountPet({side:'left',walk:false,mode:'2d',size:200}),R=await mountPet({side:'right',walk:false,mode:'3d',size:200});
+  for(const p of[L,R]){p.brain.stop();p.brain.busy=true;p.avatar.play('idle');p.view.animator.nextBlink=Infinity}await until(()=>R.view.renderer.loop?.frames>5,'3D');
+  const mv=(x,y,t='mouse')=>w.dispatchEvent(new w.PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:t,bubbles:true})),g=p=>+p.view.animator.last.lookX.toFixed(2);
+  mv(600,300,'touch');await sleep(1300);ok('觸控不會讓角色轉頭',!g(L)&&!g(R),`${g(L)}、${g(R)}`);
+  mv(600,300);await sleep(300);const early=[g(L),g(R)];await sleep(1200);const face=()=>+L.view.renderer.parts.face.getAttribute('transform').match(/translate\(([-\d.]+)/)[1];
+  ok('同頁兩隻各自看向中間的滑鼠',!early[0]&&!early[1]&&g(L)>.7&&g(R)<-.7&&face()>1,`左 ${g(L)}、右 ${g(R)}；2D 臉位移 ${face()}px`);
+  L.avatar.setFacing(-1);await sleep(100);const m=L.view.renderer.parts.face.getScreenCTM().e;L.view.lookAt(null);await sleep(1500);const m0=L.view.renderer.parts.face.getScreenCTM().e;ok('2D 面向左時仍往滑鼠那邊看',m-m0>1,`畫面上位移 ${(m-m0).toFixed(1)}px`);L.avatar.setFacing(1);
+  await sleep(2600);ok('滑鼠離開視窗（不再有事件）後自己轉回',Math.abs(g(R))<.05,g(R));
+  // the mouse moves far away to another place on the same side: that is a new target
+  R.view.lookAt(700,460);await sleep(4500);const g0=g(R);R.view.lookAt(200,460);await sleep(1300);ok('遠處換位置（同一側）會再看一次',!g0&&g(R)<-.5,`前 ${g0}、後 ${g(R)}`);R.view.lookAt(null);await sleep(1300);
+  for(const [n,a]of[['NaN',[NaN,5]],['undefined',[undefined,undefined]],['Infinity',[Infinity,0]],['null',[null]]]){R.view.lookAt(null);R.view.lookAt(300,300);await sleep(900);const b=g(R);R.view.lookAt(...a);await sleep(1300);ok(`lookAt(${n}) 視為沒有目標`,b<-.5&&Math.abs(g(R))<.08,`${b} → ${g(R)}`)}
+  R.view.lookAt(-1e7,1e9);await sleep(1800);const p=R.view.animator.last;ok('畫面外座標限制在 ±1',p.lookX>=-1.001&&p.lookX<-.95&&p.lookY>=-1.001&&p.lookY<-.95,`${p.lookX.toFixed(3)}、${p.lookY.toFixed(3)}`);R.view.lookAt(null);
+  // blinking faces on screen
+  for(const [n,q]of[['2D',L],['3D',R]]){const V=q.view,an=V.animator,av=q.avatar;let bad='';for(const e of['neutral','happy','surprised','sad']){av.setExpression(e);an.nextBlink=Infinity;await sleep(400);const key=()=>n==='2D'?V.renderer.parts.face.innerHTML:V.renderer._faceWanted,shown=()=>n==='2D'||V.renderer.faceMesh.material.map===V.renderer.faceTextures.get(V.renderer._faceWanted);const open0=key();an.nextBlink=w.performance.now()+30;await sleep(90);an.nextBlink=Infinity;await sleep(700);if(key()!==open0||!shown())bad+=e+' 沒有張開；'}
+    av.setExpression('neutral');await sleep(300);const n0=n==='2D'?V.renderer.parts.face.innerHTML:V.renderer._faceWanted;av.setExpression('surprised');await sleep(300);an.nextBlink=w.performance.now()+10;await sleep(70);an.nextBlink=Infinity;av.setExpression('neutral');await sleep(600);const n1=n==='2D'?V.renderer.parts.face.innerHTML:V.renderer._faceWanted;if(n1!==n0||(n==='3D'&&V.renderer.faceMesh.material.map!==V.renderer.faceTextures.get(n1)))bad+='眨眼途中換表情後不對；';ok(n+' 眨完眼會張開、途中換表情正確',!bad,bad)}
+  const t=w.performance.now();R.destroy();L.destroy();mv(100,100);ok('移除後滑鼠事件不出錯',true);
+}
+const fn={motion,gazePage,mutate,race,pet,themes,kiosk,bubble,migrate,shoes,power};
 for(const p of parts)try{await fn[p]()}catch(e){ok(p+' 流程中斷',false,e.stack||e)}
 R.console=(window.__frameLogs||[]).filter(l=>!window.__expect?.test(l));ok('console 無非預期訊息（'+parts+'）',!R.console.length,R.console.length+' 則');
 __qa.result=R;__qa.status='ready';

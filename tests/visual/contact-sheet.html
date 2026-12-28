@@ -16,6 +16,7 @@ query 參數
   equip=head:fossilHelm,handR:club
   body=armLength:0.25,width:1.5
   feat=mud:1            特徵開關（1 開、0 關）
+  physics=1             打開彈簧與視線（預設關，畫面只由時間決定；兩者都可重現）
   stencil=0             模擬不支援 stencil 的 WebGL
   theme=milk            配色方案 id
   yaw=0,45,90,180        3D 相機繞角色的角度（度，正 = 鏡頭往角色左手側／畫面右移）；多個 = 同一時間多鏡頭，排成一列：2D、3D、3D…
@@ -113,7 +114,8 @@ const $ = id => document.getElementById(id);
 
 const character = await loadCharacter(new URL('../../character/doro/character.json', location.href).href);
 const avatar = new Avatar(character);
-const animator = new Animator(avatar);
+const physics = q.get('physics') === '1';
+const animator = new Animator(avatar, { physics });
 animator.nextBlink = Infinity;                       // no blinking
 
 const actionId = q.get('action') || 'idle', act = character.actions[actionId];
@@ -207,7 +209,7 @@ async function references() {
   const bare = new Avatar(character);
   bare.setBody({ ...b }); bare.setFeatures({ ...avatar.features, outline: false });
   for (const s of Object.keys(bare.equipment)) bare.equip(s, null);
-  const ba = new Animator(bare); ba.nextBlink = Infinity;
+  const ba = new Animator(bare, { physics: false }); ba.nextBlink = Infinity;
   const rr = new SvgRenderer($('lref'), bare, ba); rr.frame(clock.now);
   const eye2 = to2(rr, rr.parts.face, ...eye);
   const defs = rr.svg.querySelector('defs')?.outerHTML || '';

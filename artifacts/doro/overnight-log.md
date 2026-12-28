@@ -11,11 +11,11 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - [x] A. 第二輪複驗通過;跳躍 3D 切頭為必修,已交 Dev 1
 - [x] B. 裸腳等精緻化:QA 通過,已 commit+push;剩餘小項(存檔混色、加寬體型頭盔、背帶、腳肚交界)交 Dev 1
 - [ ] C. 桌寵:已 commit;QA 查出自動啟動選單狀態、鰓被切、戴高帽幾乎不跳,Dev 2 修。macOS 打包 workflow 要先進 main 才能手動觸發且用 Actions 額度,交使用者決定
-- [ ] D. 3D 精緻化:第一批完成並合併(未 commit,等 QA round4 與美術);第二批 Dev 1 進行中(起點 next-base5);第三批待排
+- [ ] D. 3D 精緻化:第一批已 commit(26b5ad6);第二批程式寫完、Dev 1 測試中,將凍結為 scratchpad\deliver-2;第三批(領結、皇冠、葉子、名牌、圍巾、墨鏡、雨傘、鰓、背面標記對照)待排
 - [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
 - [ ] F. 桌寵長時間執行:Dev 2 進行中(視窗加寬、30 分鐘長測)
 - [ ] G. 64px 縮圖、三色搭配每件裝備、動作連續播放節奏
-- [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事
+- [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事(①英文名 Doro 撞名,見 name-check.md;②背面斑點;③macOS 打包/簽章;④是否合併 main)
 
 ## 紀錄
 - 00:55 建立。QA、Dev 1、Dev 2、美術同時進行中。
@@ -31,3 +31,10 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 03:17 定時喚醒接續成功,QA、Dev 1、Dev 2 均已續行;下次額度重置約 08:00,已要求節省用量、分段交件。
 - 03:21 Dev 1 第二批第 1 段(牛奶白、影子顏色)在 scratchpad\deliver-1,看過 diff 與圖,待 QA round4 收工後合併;已請再乾淨一階。Dev 2 接 shadowColor。
 - 03:24 QA round4 通過,commit+push;剩餘問題 10 項分派 Dev 1、Dev 2。
+- 03:35 看過第二批圖:牛奶白已乾淨、尾根無硬邊、視線與彈簧分格正常。Dev 2 接視線跟隨。最終打包等第二批合併。
+- 03:47 檢查:確認 Dev 1、Dev 2 狀態。
+- 03:50 第二批(deliver-2,13 檔)合併到工作樹,QA round5 驗收中。Dev 1 開始第三批(起點 next-base6)。
+- 03:51 美術通過第二批;裝備要求已轉 Dev 1(第三批分段交件)。QA round5、Dev 2 長測進行中。
+- 04:06 第三批 A+B(12 件裝備)交件 scratchpad\deliver-3(6 檔),統籌看圖通過;待 QA round5 收工、第二批 commit 後合併。Dev 1 續做 C–F。
+- 04:07 美術通過裝備(5 件小修已交 Dev 1,草帽紅帶改色)。查證英文名 Doro 與 NIKKE 官方角色撞名,待使用者決定。
+- 04:09 QA round5:3D 省電迴圈重複(高)已修並重測通過;第二批 commit+push。遠處視線判定、kiosk 看板 7px 交 Dev 1。接著合併 deliver-3。

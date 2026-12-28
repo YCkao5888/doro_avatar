@@ -2,19 +2,21 @@
   "idle": {
     "name": "待機", "duration": 3.6, "loop": true, "fps": 30,
     "keys": [
-      { "t": 0,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 },
+      { "t": 0,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4, "tail": 0 },
+      { "t": 0.35, "tail": 4 },
       { "t": 0.5, "squash": 1.02, "gill": 0.5,  "armL": 9, "armR": 9 },
-      { "t": 1,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 }
+      { "t": 0.85, "tail": -3 },
+      { "t": 1,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4, "tail": 0 }
     ]
   },
   "walk": {
     "name": "走路", "duration": 0.7, "loop": true, "move": 0.9,
     "keys": [
-      { "t": 0,    "y": 0,    "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 },
-      { "t": 0.25, "y": 0.06 },
-      { "t": 0.5,  "y": 0,    "legL": 0,  "legR": 28, "tilt": 4,  "tail": -15, "armL": 2,  "armR": 22, "gill": 0.5 },
-      { "t": 0.75, "y": 0.06 },
-      { "t": 1,    "y": 0,    "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 }
+      { "t": 0,    "y": 0,    "squash": 0.97, "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 },
+      { "t": 0.25, "y": 0.06, "squash": 1.02 },
+      { "t": 0.5,  "y": 0,    "squash": 0.97, "legL": 0,  "legR": 28, "tilt": 4,  "tail": -15, "armL": 2,  "armR": 22, "gill": 0.5 },
+      { "t": 0.75, "y": 0.06, "squash": 1.02 },
+      { "t": 1,    "y": 0,    "squash": 0.97, "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 }
     ]
   },
   "jump": {
@@ -25,6 +27,7 @@
       { "t": 0.4,  "y": 0.9, "squash": 1.12, "armL": 150, "armR": 150, "gill": 1 },
       { "t": 0.7,  "y": 0.3, "squash": 1 },
       { "t": 0.85, "y": 0,   "squash": 0.85, "armL": 30,  "armR": 30, "gill": -1 },
+      { "t": 0.92, "squash": 1.05 },
       { "t": 1,    "y": 0,   "squash": 1,    "armL": 5,   "armR": 5,  "gill": 0 }
     ]
   },
@@ -60,7 +63,7 @@
     ]
   },
   "headache": {
-    "name": "抱頭", "duration": 3.2, "loop": false, "expression": "confused", "loopRange": [0.35, 0.82],
+    "name": "抱頭", "duration": 3.2, "loop": false, "expression": "confused", "look": false, "loopRange": [0.35, 0.82],
     "keys": [
       { "t": 0,     "armL": 5,   "armR": 5,   "holdL": 0,   "holdR": 0,    "tilt": 0,  "squash": 1,    "gill": 0 },
       { "t": 0.15,  "armL": 25,  "armR": 120, "holdL": 0.1, "holdR": 0.75, "tilt": 3,  "squash": 1.03, "gill": 0.4 },
@@ -73,19 +76,19 @@
     ]
   },
   "sleep": {
-    "name": "睡覺", "duration": 3, "loop": true, "fps": 15, "expression": "sleepy",
+    "name": "睡覺", "duration": 3, "loop": true, "fps": 15, "look": false, "expression": "sleepy",
     "keys": [
       { "t": 0,   "squash": 0.9,  "tilt": 8, "pitch": 10, "armL": 8, "armR": 8, "gill": 0 },
-      { "t": 0.5, "squash": 0.86, "gill": 0.4 },
+      { "t": 0.5, "squash": 0.88, "gill": 0.4 },
       { "t": 1,   "squash": 0.9,  "gill": 0 }
     ]
   },
   "sit": {
     "name": "坐下", "duration": 2.4, "loop": true,
     "keys": [
-      { "t": 0,   "squash": 0.82, "legL": 16, "legR": 16, "armL": 25, "armR": 25, "tail": 0 },
-      { "t": 0.5, "squash": 0.84, "tail": 12 },
-      { "t": 1,   "squash": 0.82, "tail": 0 }
+      { "t": 0,   "squash": 0.88, "pitch": -5, "legL": 24, "legR": 24, "armL": 25, "armR": 25, "tail": 0 },
+      { "t": 0.5, "squash": 0.9,  "tail": 12 },
+      { "t": 1,   "squash": 0.88, "tail": 0 }
     ]
   },
   "lookAround": {
@@ -108,7 +111,7 @@
     ]
   },
   "spin": {
-    "name": "轉圈", "duration": 1.0, "loop": false, "expression": "dizzy",
+    "name": "轉圈", "duration": 1.0, "loop": false, "look": false, "expression": "dizzy",
     "keys": [
       { "t": 0,   "spin": 0,   "y": 0,   "armL": 70, "armR": 70 },
       { "t": 0.5, "spin": 180, "y": 0.2 },

@@ -166,9 +166,9 @@ export function armProfile(len) {
   return out;
 }
 
-/** Tail as rings along a curve: { c: center, t: tangent, r: radius }. */
-export function tailRings(L, body) {
-  const k = body.tailLength / 0.95, radii = [0.24, 0.24, 0.22, 0.20, 0.17, 0.10];
+/** Tail as rings along a curve: { c: center, t: tangent, r: radius }. `flare`: wider root that melts into the body (3D). */
+export function tailRings(L, body, flare = false) {
+  const k = body.tailLength / 0.95, radii = flare ? [0.38, 0.31, 0.26, 0.20, 0.17, 0.10] : [0.24, 0.24, 0.22, 0.20, 0.17, 0.10];
   const root = [-0.40, -0.55, -0.50], ctrl = [-1.05, -0.72, -0.60], tip = [-1.25, -0.35, -0.50];
   const P = [root, root.map((v, i) => v + (ctrl[i] - v) * k), root.map((v, i) => v + (tip[i] - v) * k)]
     .map(([x, y, z]) => [x * L.rx, y * L.ry, z * L.rx]);
@@ -187,7 +187,8 @@ export function tailRings(L, body) {
 // ---------- arm solver (shared by 2D and 3D) ----------
 const RAD = Math.PI / 180;
 const HOLD_LIFT = 0.09;   // hand center above the skin while touching the head
-const STRETCH = 2.1;      // longest arm, relative to armLength
+const STRETCH = 2.1;      // longest arm, relative to armLength: only to reach the head
+const RAISE_STRETCH = 1.7; // a freely raised arm
 const SLIDE = 0.35;       // how far the shoulder may follow a hand that cannot reach
 
 /** Arm that puts the hand on the side of the face, whatever the body shape. */
@@ -228,7 +229,7 @@ export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch
   else {
     const t = smoothstep(60, 120, raise);
     angle = (raise <= 100 ? raise : 100 + (raise - 100) * 0.3) + 6;
-    len = base * lerp(1, STRETCH, t); lean = lerp(8, 15, t);
+    len = base * lerp(1, RAISE_STRETCH, t); lean = lerp(8, 15, t);
     // a hanging hand rests on the floor instead of going through it, also while the body leans
     const st = Math.sin(tilt * RAD), ct = Math.cos(tilt * RAD), sp = Math.sin(pitch * RAD), cp = Math.cos(pitch * RAD);
     const upright = (x, y, z) => (y * ct - x * st) * cp - z * sp;
@@ -242,6 +243,13 @@ export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch
     shoulder: L.shoulder.map((v, i) => v + c.slide[i] * h),
   };
 }
+
+/** Hats swing by this part of the pose's `sway`, around this height of the head (y / ry), so they slide over it. */
+export const HAT_SWAY = 0.6, HAT_PIVOT = 0.2;
+/** Swing of a held item: freely outwards, only a little towards the head (an umbrella would cut into it). */
+export const itemSway = (sway, side) => sway * (sway * side < 0 ? 0.2 : 1);
+/** Scale of the head anchor. Items made to hug the head ("fit": "head") follow its height, too. */
+export const headScale = (body, item) => [body.width, item?.fit === 'head' ? body.height : body.width];
 
 /** Where the floating effect goes (units, y from the feet): away from held items. */
 export function effectAnchor(L, equipment) {

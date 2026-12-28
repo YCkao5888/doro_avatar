@@ -14,7 +14,7 @@ export class AvatarView {
   /** Use AvatarView.create(). */
   constructor(container, avatar, opts) {
     this.container = container; this.avatar = avatar; this.opts = opts;
-    this.animator = new Animator(avatar);
+    this.animator = new Animator(avatar, { physics: opts.physics });
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     this.stage = document.createElement('div');
     this.stage.style.cssText = 'position:absolute;inset:0';
@@ -33,6 +33,10 @@ export class AvatarView {
    * @param {number} [opts.pixelRatioCap]  3D: highest device pixel ratio to render at (default 2)
    * @param {{top?:number, side?:number}} [opts.bleed]  3D: let the canvas reach outside the container (share of its
    *   height / width), so jumps and hats are not cut off; the character keeps its size. 2D always may.
+   * @param {string} [opts.shadowColor]  floor shadow. '#05070A' never glows: use it on dark pages and where the
+   *   background is unknown (desktop). Default: tinted by the skin, for light pages.
+   * @param {boolean} [opts.physics]   false: no springs and no gaze, every frame depends on the time alone (screenshots)
+   * @param {boolean} [opts.followPointer]  look at the mouse; touch is ignored
    * @param {object} [opts.snapshot]   saved customization to apply
    */
   static async create(container, opts = {}) {
@@ -41,6 +45,10 @@ export class AvatarView {
     if (opts.snapshot) avatar.applySnapshot(opts.snapshot);
     const view = new AvatarView(container, avatar, opts);
     await view.setMode(opts.mode || '2d');
+    if (opts.followPointer) {
+      view._onPointer = e => { if (e.pointerType === 'mouse') view.lookAt(e.clientX, e.clientY); };
+      addEventListener('pointermove', view._onPointer, { passive: true });
+    }
     return view;
   }
 
@@ -50,7 +58,7 @@ export class AvatarView {
     this.renderer?.dispose();
     this.renderer = null;
     this.mode = mode;
-    const o = { fit: this.opts.fit, controls: this.opts.controls, maxFps: this.opts.maxFps, pixelRatioCap: this.opts.pixelRatioCap, bleed: this.opts.bleed };
+    const o = { fit: this.opts.fit, controls: this.opts.controls, maxFps: this.opts.maxFps, pixelRatioCap: this.opts.pixelRatioCap, bleed: this.opts.bleed, shadowColor: this.opts.shadowColor };
     if (mode === '3d') {
       try {
         const { ThreeRenderer } = await import('../renderer-3d/three-renderer.js');
@@ -65,12 +73,34 @@ export class AvatarView {
     } else {
       this.renderer = new SvgRenderer(this.stage, this.avatar, this.animator, o);
     }
-    if (this._paused) this.renderer.loop?.setPaused(true);
+    this.setPaused(!!this._paused);
     return this.mode;
   }
 
   /** Stop or resume drawing by hand (needs maxFps), e.g. while the app's window is hidden. */
-  setPaused(on) { this._paused = on; this.renderer?.loop?.setPaused(on); }
+  setPaused(on) {
+    this._paused = on;
+    if (this.renderer) { this.renderer.paused = on; this.renderer.loop?.setPaused(on); } // 3D starts its loop a little later
+  }
 
-  dispose() { this._job = null; this.renderer?.dispose(); this.renderer = null; this.speech?.remove(); this.stage.remove(); }
+  /**
+   * Look at a point given in page coordinates (like clientX / clientY; it may lie outside the window).
+   * Call it as often as you like, e.g. from a timer; the character reacts once the point holds still.
+   * lookAt(null) = nothing to look at.
+   */
+  lookAt(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return this.animator.lookAt(null);
+    const r = this.container.getBoundingClientRect(), k = v => Math.max(-1, Math.min(1, v));
+    this.animator.lookAt(k((x - r.left - r.width / 2) / (r.width || 1)), k((r.top + r.height * 0.55 - y) / (r.height || 1)));
+  }
+
+  /** Change the floor shadow at runtime, e.g. when the page switches to a dark theme; null = default. */
+  setShadowColor(color) {
+    this.opts.shadowColor = color || undefined;
+    if (this.renderer) { this.renderer.shadowColor = this.opts.shadowColor; this.renderer._dirty = true; }
+  }
+
+  dispose() {
+    this._job = null; removeEventListener('pointermove', this._onPointer);
+    this.renderer?.dispose(); this.renderer = null; this.speech?.remove(); this.stage.remove(); }
 }

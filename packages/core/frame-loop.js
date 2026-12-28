@@ -25,9 +25,9 @@ export class FrameLoop {
     this._schedule();
   }
 
-  /** Rate wanted right now. Blending into an action always runs at full rate. */
+  /** Rate wanted right now. Blending into an action and swinging parts always run at full rate. */
   get fps() {
-    const want = this.animator.from ? 0 : this.avatar.character.actions[this.avatar.action]?.fps;
+    const want = this.animator.from || this.animator.lively ? 0 : this.avatar.character.actions[this.avatar.action]?.fps;
     return Math.min(this.maxFps, want || this.maxFps);
   }
 

@@ -14,10 +14,15 @@
 //   tail     tail swing, degrees
 //   gill     gill flutter, -1..1
 //   holdL/R  0..1, hand on the side of the head (ignored while holding an item)
+//   sway     hat and held items, degrees (positive = clockwise)
+//   lookX/Y  gaze, -1..1 (right / up)
+//
+// gill, tail and sway also swing on springs, driven by the body's own movement,
+// so actions only need the main poses. `physics: false` switches springs and gaze off.
 
 export const POSE_DEFAULTS = {
   x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, spin: 0,
-  armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0,
+  armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0, sway: 0, lookX: 0, lookY: 0,
 };
 const PARAMS = Object.keys(POSE_DEFAULTS);
 
@@ -71,15 +76,101 @@ export function samplePose(action, elapsed, loop = action.loop) {
  * How much of an action's jump fits above the head, 0..1. `top` is the resting height of
  * everything worn or held, `limit` the highest visible point (units above the floor).
  * Scaling the whole jump keeps its rhythm; the camera never has to move for it.
+ * With no room left it still hops `floor` units: better a cut hat than no jump.
  */
-export function airRoom(action, top, limit) {
+export function airRoom(action, top, limit, floor = 0.32) {
   let y = 0, squash = 1;
   for (const k of action?.keys || []) { y = Math.max(y, k.y || 0); squash = Math.max(squash, k.squash || 1); }
   const need = y + top * (squash - 1);
-  return need > 0.02 ? Math.max(0, Math.min(1, (limit - top) / need)) : 1;
+  const least = y > 0.02 ? Math.min(0.6, floor / y) : 0;
+  return need > 0.02 ? Math.max(least, Math.min(1, (limit - top) / need)) : 1;
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- secondary motion ----------
+const STEP = 1 / 120;      // fixed sub-steps: the same motion at 60, 30 or 15 frames per second
+
+/** Small damped spring: follows its target and can be pushed; how far it may swing away is limited. */
+class Spring {
+  /** @param {number} hz  own frequency  @param {number} damping  1 = no overshoot  @param {number} limit  largest distance from the target */
+  constructor(hz, damping, limit = Infinity) { this.w = hz * 2 * Math.PI; this.z = damping; this.limit = limit; this.rest(0); }
+
+  rest(target) { this.x = this.goal = target; this.v = 0; }
+
+  /** Move on by dt seconds while the target glides to `target`; `push` is a change of speed spread over that time. */
+  step(target, dt, push = 0) {
+    const n = Math.max(1, Math.ceil(dt / STEP)), h = dt / n, from = this.goal;
+    for (let i = 1; i <= n; i++) {
+      const goal = from + (target - from) * i / n;
+      this.v += push / n + h * (this.w * this.w * (goal - this.x) - 2 * this.z * this.w * this.v);
+      this.x += this.v * h;
+    }
+    this.goal = target;
+    return this.value;
+  }
+
+  get value() {
+    const d = this.x - this.goal;
+    return this.limit === Infinity ? this.x : this.goal + this.limit * Math.tanh(d / this.limit);
+  }
+
+  /** Still visibly swinging? */
+  get moving() { return Math.abs(this.x - this.goal) > 0.08 * this.limit || Math.abs(this.v) > this.limit; }
+}
+
+const HEAD = 1.8;         // height of the head above the floor, units
+const PAUSE = 0.25;       // longer gaps between frames (hidden page) start from rest
+const halfTurn = a => ((a + 540) % 360 + 360) % 360 - 180;
+
+/** Springs on top of an action's pose. The body's changes of speed push them the other way. */
+class Swing {
+  constructor() { this.gill = new Spring(2.2, 0.28, 1.5); this.tail = new Spring(1.6, 0.30, 14); this.sway = new Spring(1.4, 0.40, 5); }
+
+  apply(pose, now) {
+    const dt = (now - this.now) / 1000, was = this.was;
+    this.now = now;
+    const at = { x: pose.x + Math.sin(pose.tilt * Math.PI / 180) * HEAD, y: pose.y + pose.squash * HEAD, yaw: pose.turn + pose.spin };
+    if (!(dt > 0 && dt <= PAUSE)) { // first frame, a jump in time
+      this.was = { ...at, vx: 0, vy: 0, vyaw: 0 };
+      for (const k of ['gill', 'tail', 'sway']) this[k].rest(pose[k]);
+      return;
+    }
+    const v = this.was = { ...at, vx: (at.x - was.x) / dt, vy: (at.y - was.y) / dt, vyaw: halfTurn(at.yaw - was.yaw) / dt };
+    const ax = v.vx - was.vx, ay = v.vy - was.vy, ayaw = v.vyaw - was.vyaw;
+    pose.gill = this.gill.step(pose.gill, dt, 4 * ay);
+    pose.tail = this.tail.step(pose.tail, dt, -40 * ax + 20 * ay - 0.6 * ayaw);
+    pose.sway = this.sway.step(pose.sway, dt, -30 * ax);
+  }
+
+  get moving() { return this.gill.moving || this.tail.moving || this.sway.moving; }
+}
+
+/** Unhurried gaze: notices a target once it holds still, looks for a while, then loses interest. */
+class Gaze {
+  constructor() { this.x = new Spring(1.3, 1); this.y = new Spring(1.3, 1); this.goal = null; }
+
+  /** Same place again (a host polling the mouse) is not a new target. null = nothing to look at. */
+  target(x, y, now) {
+    if (x == null) { this.seen = this.goal = null; return; }
+    if (this.seen && Math.hypot(x - this.seen.x, y - this.seen.y) < 0.03) return;
+    this.seen = { x, y, at: now };
+  }
+
+  apply(pose, now, awake) {
+    const dt = (now - this.now) / 1000, t = this.seen ? now - this.seen.at : Infinity;
+    this.now = now;
+    if (t > 3400) this.goal = null; else if (t > 400) this.goal = this.seen;
+    const g = awake && this.goal ? this.goal : { x: 0, y: 0 };
+    if (!(dt > 0 && dt <= PAUSE)) { this.x.rest(g.x); this.y.rest(g.y); }
+    pose.lookX += this.x.step(g.x, Math.max(0, dt <= PAUSE ? dt : 0)); pose.lookY += this.y.step(g.y, Math.max(0, dt <= PAUSE ? dt : 0));
+  }
+
+  get moving() { return Math.abs(this.x.x - this.x.goal) + Math.abs(this.y.x - this.y.goal) > 0.03; }
+}
+
+// eyelids, ms: half shut, shut, half shut
+const BLINK = { lazy: [50, 90, 90], other: [60, 120, 100] };
 
 /**
  * Animator: samples the avatar's current action, cross-fades between actions
@@ -87,17 +178,19 @@ const lerp = (a, b, t) => a + (b - a) * t;
  * several renderers can share one animator.
  */
 export class Animator {
-  constructor(avatar, { blendMs = 200 } = {}) {
+  constructor(avatar, { blendMs = 200, physics = true } = {}) {
     this.avatar = avatar;
     this.blendMs = blendMs;
-    this.last = { ...POSE_DEFAULTS };
+    this.physics = physics; // false: poses depend on the time alone (screenshots)
+    this.swing = new Swing(); this.gaze = new Gaze();
+    this.base = this.last = { ...POSE_DEFAULTS };
     this.from = null;
     this.blendStart = 0;
     this._now = -1;
     this.nextBlink = performance.now() + 2000;
-    this.blinkUntil = 0;
+    this.blinkAt = -Infinity; this.blinkLag = 0;
     avatar.addEventListener('action', () => {
-      this.from = { ...this.last };
+      this.from = { ...this.base };
       this.from.spin -= 360 * Math.round(this.from.spin / 360); // a finished full turn is not unwound
       this.blendStart = performance.now();
     });
@@ -117,16 +210,28 @@ export class Animator {
         for (const p of PARAMS) pose[p] = lerp(this.from[p], pose[p], e);
       }
     }
-    this.last = pose;
+    this.base = pose; // the next action blends from here, without the springs
+    this.last = pose = { ...pose };
+    if (this.physics) { this.swing.apply(pose, now); this.gaze.apply(pose, now, act?.look !== false); }
     return pose;
   }
 
-  /** True while the eyes should be closed for a blink. */
+  /** Something to look at, -1..1 from the character (x right, y up); null = nothing. May be called as often as you like. */
+  lookAt(x, y, now = performance.now()) { this.gaze.target(x, y, now); }
+
+  /** True while springs or gaze are still moving: draw at full rate. */
+  get lively() { return this.physics && (this.swing.moving || this.gaze.moving); }
+
+  /** Eyelids of a blink: false, or [left, right] with 0 open, 1 half shut, 2 shut. */
   blinking(now = performance.now()) {
     if (now > this.nextBlink) {
-      this.blinkUntil = now + 130;
+      this.blinkAt = now;
+      this.blinkLag = Math.random() < 0.1 ? 40 : 0; // now and then the right eye is late
       this.nextBlink = now + 2500 + Math.random() * 3500;
     }
-    return now < this.blinkUntil;
+    const [a, b, c] = this.avatar.currentExpression.eyes === 'lazy' ? BLINK.lazy : BLINK.other;
+    const lid = t => (t < 0 || t >= a + b + c ? 0 : t >= a && t < a + b ? 2 : 1);
+    const t = now - this.blinkAt, lids = [lid(t), lid(t - this.blinkLag)];
+    return lids[0] || lids[1] ? lids : false;
   }
 }

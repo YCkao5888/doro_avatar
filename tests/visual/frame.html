@@ -24,7 +24,7 @@ try{
   let r,T=null;const o=M.prototype.frame;M.prototype.frame=function(now){r=this;return o.call(this,T??now)};await until(()=>r,'renderer '+name+mode);
   const av=r.avatar,an=r.animator,play=Object.getPrototypeOf(av).play;await until(()=>av.character.actions.jump,'x');
   // stop autonomous behaviour: only the test may play actions or change the look from here on
-  const proto=Object.getPrototypeOf(av),eq=proto.equip,ex=proto.setExpression,say=proto.say;await sleep(1200);proto.play=proto.equip=proto.setExpression=proto.say=function(){};an.nextBlink=Infinity;
+  const proto=Object.getPrototypeOf(av),eq=proto.equip,ex=proto.setExpression,say=proto.say;await sleep(1200);proto.play=proto.equip=proto.setExpression=proto.say=function(){};an.nextBlink=Infinity;an.physics=false;
   const el=()=>mode==='3d'?r.renderer.domElement:r.svg;
   const clip=()=>{let c={left:0,top:0,right:w.innerWidth,bottom:w.innerHeight};const cut=e=>{const b=e.getBoundingClientRect();c={left:Math.max(c.left,b.left),top:Math.max(c.top,b.top),right:Math.min(c.right,b.right),bottom:Math.min(c.bottom,b.bottom)}};
    if(mode==='3d')cut(el());for(let e=el().parentElement;e&&e!==d.body;e=e.parentElement)if(w.getComputedStyle(e).overflow!=='visible')cut(e);return c};
@@ -52,6 +52,9 @@ try{
    }}
   const[ha,hp,he,hx]=(q.get('hold')||'jump,.4,頭盔,confused').split(',');ex.call(av,hx);await wear(EQ[he]);await sleep(400);at(ha,+hp);T=T;await sleep(300);
  }
+ // verdict: body and hats must stay in view. A tall hat in the small pet window may lose its tip (max 6% of the body), so the pet can still hop
+ {const bad=rows.filter(x=>(x.part==='身體'||x.part==='頭飾')&&!(x.page==='desktop-pet'&&x.equip==='派對帽'&&x.side==='top'&&x.ofBody<=6)),flat=(R.margin||[]).filter(x=>x.action==='jump'&&x.rise<.1*x.bodyH);
+  R.checks=[{status:bad.length?'FAIL':'PASS',name:'身體與頭飾沒有超出畫面',detail:bad.map(x=>`${x.page} ${x.mode} ${x.equip} ${x.action} ${x.side} ${x.px}px`).join('；')},{status:flat.length?'FAIL':'PASS',name:'跳躍至少升高身高的 10%',detail:flat.map(x=>`${x.page} ${x.mode} ${x.equip} ${(x.rise/x.bodyH*100).toFixed(0)}%`).join('；')}]}
  const j=n=>n.console;R.console=window.__frameLogs||[];__qa.result=R;__qa.status='ready';
 }catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
 </script></body></html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>每格時間</title>
+<!-- 3D 每格時間（ms）：frame() 的 CPU 時間，以及加上 GPU 完成（readPixels）的總時間。?quality=high&size=600。同一台機器前後版本對照才有意義 -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head><body><div id="sheet" style="width:600px;height:600px"></div><script type="module">
+window.__qa={status:'loading'};
+try{const q=new URLSearchParams(location.search),{loadCharacter}=await import('../../packages/core/character.js'),{Avatar}=await import('../../packages/core/avatar.js'),{Animator}=await import('../../packages/core/animation.js'),{ThreeRenderer}=await import('../../packages/renderer-3d/three-renderer.js');
+const av=new Avatar(await loadCharacter('/character/doro/character.json')),an=new Animator(av),r=new ThreeRenderer(document.getElementById('sheet'),av,an,{quality:q.get('quality')||'high'});await r._envReady;await new Promise(f=>setTimeout(f,1700));r.renderer.setAnimationLoop(null);
+const gl=r.renderer.getContext(),px=new Uint8Array(4),med=a=>+a.sort((x,y)=>x-y)[a.length>>1].toFixed(3),p95=a=>+a[Math.floor(a.length*.95)].toFixed(3),checks=[];
+for(const act of['idle','dance']){av.play(act,{loop:true});const cpu=[],all=[],t0=performance.now();for(let i=0;i<660;i++){const now=t0+i*16.67,a=performance.now();r.frame(now);const b=performance.now();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(i>=60){cpu.push(b-a);all.push(performance.now()-a)}if(i%60===0)await new Promise(f=>setTimeout(f,0))}
+ checks.push({status:'INFO',name:act,detail:`CPU 中位 ${med(cpu)}、95% ${p95(cpu)}；含 GPU 中位 ${med(all)}、95% ${p95(all)}；三角形 ${r.renderer.info.render.triangles}、draw calls ${r.renderer.info.render.calls}`})}
+__qa.result={cells:[],console:[],checks};__qa.status='ready'}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

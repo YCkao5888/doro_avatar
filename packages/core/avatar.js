@@ -9,7 +9,7 @@
 //   body        { body }            body / palette / features changed (rebuild)
 //   speech      { text, ms }
 
-import { SLOTS } from './character.js';
+import { SLOTS, BODY_RANGES } from './character.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -135,6 +135,8 @@ export class Avatar extends EventTarget {
     for (const part of ['body', 'palette', 'features']) for (const [k, v] of Object.entries(s[part] || {})) {
       const renewed = part === 'palette' && [].concat(was[k] ?? []).includes(v);
       this[part][k] = renewed ? c.themes[theme].palette[k] : old?.[part]?.[k] === v ? c[part][k] : v;
+      const range = part === 'body' && BODY_RANGES[k]; // damaged files must not break the model
+      if (range) this.body[k] = Number.isFinite(v) ? Math.max(range[0], Math.min(range[1], this.body[k])) : c.body[k];
     }
     if (s.equipment) for (const slot of SLOTS) {
       const id = s.equipment[slot];

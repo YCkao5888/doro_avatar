@@ -12,7 +12,7 @@ import { airRoom } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
-  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean,
+  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, HAT_SWAY, HAT_PIVOT, itemSway,
 } from '../core/body-shape.js';
 
 const f = n => +n.toFixed(2);
@@ -45,10 +45,11 @@ export class SvgRenderer {
    * @param {HTMLElement} container
    * @param {Avatar} avatar
    * @param {Animator} animator
-   * @param {{fit?: 'contain'|'world', maxFps?: number}} opts  contain: always fit the character; world: fixed frame so size changes are visible.
+   * @param {{fit?: 'contain'|'world', maxFps?: number, shadowColor?: string}} opts  contain: always fit the character; world: fixed frame so size changes are visible.
    *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
    */
-  constructor(container, avatar, animator, { fit = 'contain', maxFps } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor } = {}) {
+    this.shadowColor = shadowColor;
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
     this.uid = 'av' + (++uidCounter);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -196,8 +197,13 @@ export class SvgRenderer {
     const foot = side => {
       const { x, y, size } = L.units.foot, cx = side * x * U, rf = size[0] * U, cy = -y * U, ry = size[1] * U;
       const col = F.mud ? `url(#${id}-mud)` : `url(#${id}-limb)`;
-      const leg = b.legLength > 0.38 ? `<rect x="${f(cx - 10)}" y="${f(-L.legH - 6)}" width="20" height="${f(L.legH + 2)}" fill="${F.mud ? mudCol : p.primary}"/>` : '';
-      return `<g data-part="leg${side > 0 ? 'R' : 'L'}">${leg}<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rf)}" ry="${f(ry)}" fill="${col}" ${stroke(2.8)}/>${F.mud ? '' : toes(cx, cy, rf, ry)}</g>`;
+      return `<g data-part="leg${side > 0 ? 'R' : 'L'}"><ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rf)}" ry="${f(ry)}" fill="${col}" ${stroke(2.8)}/>${F.mud ? '' : toes(cx, cy, rf, ry)}</g>`;
+    };
+
+    // long legs start behind the belly
+    const shin = side => {
+      const { x, y } = L.units.foot, cx = side * x * U;
+      return b.legLength > 0.38 ? `<path data-part="shin${side > 0 ? 'R' : 'L'}" d="M ${f(cx - 10)},${f(-y * U)} V ${f(-L.legH - 12)} H ${f(cx + 10)} V ${f(-y * U)}" fill="${F.mud ? mudCol : p.primary}" ${stroke(2.8)}/>` : '';
     };
 
     // position, angle and length are set in _poseArms()
@@ -212,20 +218,20 @@ export class SvgRenderer {
     this._faceKey = faceKey(face, this._faceOpts(blink));
 
     this.svg.innerHTML = `${defs}
-      <ellipse data-part="shadow" cx="0" cy="0" rx="${f(L.rx * 1.0)}" ry="9" fill="#1d2a33" opacity="0.16"/>
+      <ellipse data-part="shadow" cx="0" cy="0" rx="${f(L.rx * 1.0)}" ry="9" fill="${this.shadowColor || '#1d2a33'}" opacity="0.16"/>
       <g data-part="root"><g data-part="tilt">
         <g transform="translate(0,${f(L.cy)})">${itemSvg('back')}</g>
-        ${tail}${gill(-1)}${gill(1)}
+        ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="url(#${id}-skin)"/>
         <g clip-path="url(#${id}-clip)">${chin}${belly}${spots}${shine}</g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
         ${tuft}
         <g data-part="feet">${foot(-1)}${foot(1)}</g>
-        <g transform="translate(0,${f(L.cy)})">${itemSvg('back', 'svgFront')}</g>
-        <g data-part="face" transform="translate(0,${f(L.faceY)})">${faceSVG(face, this._faceOpts(blink))}</g>
+        <g transform="translate(0,${f(L.cy)}) scale(${b.width},${b.height})">${itemSvg('back', 'svgFront')}</g>
+        <g data-part="face">${faceSVG(face, this._faceOpts(blink))}</g>
         <g transform="translate(0,${f(L.neckY)}) scale(${f(bodyWidth(L.units, NECK_YN) * 1.034)},1)">${itemSvg('neck')}</g>
-        <g transform="translate(0,${f(L.cy - L.units.eye[1] * U)}) scale(${f(L.units.eye[0] / GLASSES_X)},${b.faceScale})">${itemSvg('face')}</g>
-        <g transform="translate(0,${f(L.top + 2)}) scale(${b.width})">${itemSvg('head')}</g>
+        <g data-part="faceItem"><g transform="translate(0,${f(L.cy - L.units.eye[1] * U)}) scale(${f(L.units.eye[0] / GLASSES_X)},${b.faceScale})">${itemSvg('face')}</g></g>
+        <g data-part="headItem"><g transform="translate(0,${f(L.top + 2)}) scale(${headScale(b, item('head')?.it)})">${itemSvg('head')}</g></g>
         ${arm(-1)}${arm(1)}
       </g></g>
       <g data-part="effect"></g>`;
@@ -254,7 +260,7 @@ export class SvgRenderer {
         armPaths(len).forEach((d, i) => paths[i].setAttribute('d', d));
         P_[`hand${k}Anchor`].setAttribute('transform', `translate(0,${f(len * U)})`);
       }
-      P_[`hand${k}Item`]?.setAttribute('transform', it?.orient === 'upright' ? `rotate(${f(-a)})` : '');
+      P_[`hand${k}Item`]?.setAttribute('transform', `rotate(${f((it?.orient === 'upright' ? -a : 0) + itemSway(P.sway || 0, side))})`);
     }
   }
 
@@ -286,16 +292,20 @@ export class SvgRenderer {
     P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);
     // the feet stay flat on the floor while the body leans: undo the lean for them
-    P_.feet.setAttribute('transform', `translate(0,${f(-P.pitch * 0.25)}) rotate(${f(P.tilt * (footLean(P.y) - 1))},0,${-TILT_PIVOT * U})`);
+    for (const el of [P_.feet, P_.shins]) el.setAttribute('transform', `translate(0,${f(-P.pitch * 0.25)}) rotate(${f(P.tilt * (footLean(P.y) - 1))},0,${-TILT_PIVOT * U})`);
     P_.shadow.setAttribute('transform', `scale(${f(s / (1 + y * 0.6))},${f(s)})`);
 
     const rot = (el, deg) => { if (el) el.setAttribute('transform', `rotate(${f(deg)},${el.dataset.pivot})`); };
     this._poseArms(P);
+    P_.headItem.setAttribute('transform', `rotate(${f(P.sway * HAT_SWAY)},0,${f(L.cy - HAT_PIVOT * L.ry)})`);
+    const gx = f(P.lookX * 2.5 * av.facing), gy = -P.lookY * 1.8; // 2D: the face slides over the head
+    P_.face.setAttribute('transform', `translate(${gx},${f(L.faceY + gy)})`);
+    P_.faceItem.setAttribute('transform', `translate(${gx},${f(gy)})`);
     rot(P_.tail, P.tail);
     rot(P_.gillR, P.gill * 10);
     rot(P_.gillL, -P.gill * 10);
-    if (P_.legL) P_.legL.setAttribute('transform', `translate(0,${f(-Math.max(0, P.legL) * 0.35)})`);
-    if (P_.legR) P_.legR.setAttribute('transform', `translate(0,${f(-Math.max(0, P.legR) * 0.35)})`);
+    for (const k of ['L', 'R']) for (const el of [P_['leg' + k], P_['shin' + k]])
+      el?.setAttribute('transform', `translate(0,${f(-Math.max(0, P['leg' + k]) * 0.35)})`);
 
     // effect bubble floats above the head (not affected by squash/flip)
     const eff = face.effect || '';

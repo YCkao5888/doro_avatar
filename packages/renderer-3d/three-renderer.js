@@ -15,7 +15,7 @@ import { airRoom } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
-  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, smoothstep,
+  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, HAT_SWAY, HAT_PIVOT, itemSway, smoothstep,
 } from '../core/body-shape.js';
 
 const DEG = Math.PI / 180;
@@ -24,13 +24,13 @@ const DEG = Math.PI / 180;
 const LOOK = {
   skin: { roughness: 0.62, sheen: 0.08, sheenRoughness: 0.8, sheenTint: 0.35 }, // sheen only in high quality
   mudRoughness: 0.8,
-  hemi: { sky: '#FFFDFA', ground: 0.16, high: 2.16, low: 2.46 }, // ground: share of the skin color in the light from below
-  key: { color: '#FFFFFF', intensity: 0.68, pos: [-3, 5, 4] },
+  hemi: { sky: '#FFFDFA', ground: 0.16, high: 2.60, low: 2.74 }, // ground: share of the skin color in the light from below
+  key: { color: '#FFFFFF', intensity: 0.22, low: 0.38, pos: [-3, 5, 4] },
   fill: { color: '#FFFFFF', intensity: 0.15, pos: [3, 1, 4] },
   rim: { color: '#FFFAF0', intensity: 0.25, pos: [3, 3, -4] },
   environment: 0.06,
   edge: 0.20,                                           // soft light along the contour, only in high quality
-  crease: { shoulder: [0.20, 0.20], foot: [0.26, 0.24], tail: [0.18, 0.30], gill: [0.16, 0.24], onFoot: [0.26, 0.16] }, // [darkness, reach] where parts meet
+  crease: { shoulder: [0.14, 0.20], foot: [0.26, 0.24], tail: [0.18, 0.30], gill: [0.16, 0.24], onFoot: [0.26, 0.16] }, // [darkness, reach] where parts meet
   shadow: { tint: 0.35, body: [1.25, 0.95, 0.42], foot: [0.44, 0.46, 0.34] }, // [width, depth, opacity]
   // width: thinner on top, heavier below. lift: how far a contour is kept in front of the body it sinks into
   outline: { body: 0.046, part: 0.036, item: 0.028, top: 0.80, bottom: 1.15, max: 0.05, armLift: 0.36, armLiftHolding: 0.06, footLift: 0.6, taper: 0.18 },
@@ -179,7 +179,33 @@ function outsideOnly(mesh, o, bit) {
   Object.assign(o.material, { stencilWrite: true, stencilWriteMask: 0, stencilRef: 0, stencilFuncMask: bit, stencilFunc: THREE.EqualStencilFunc });
 }
 
+/** Outline that lies on the body without gaps: front faces only, slightly lifted, never over its own part. */
+function closeOutline(mesh, bit, lift) {
+  const o = mesh.children[0];
+  o.material.side = THREE.FrontSide;
+  liftOutline(o.material, lift); outsideOnly(mesh, o, bit);
+}
+
 const ARM_LIFT = 'smoothstep(0.0, 0.16, -position.y)'; // not at the shoulder, where the arm grows out of the body
+
+/**
+ * Make the shoulder grow out of the body: near the root the arm is lit like the skin around it
+ * and gets the same crease tone. Returns the uniform with that skin's normal (arm space).
+ */
+function blendRoot(material, tone) {
+  const rootNormal = { value: new THREE.Vector3(0, 1, 0) }, before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = s => {
+    before(s);
+    Object.assign(s.uniforms, { rootNormal, rootTone: { value: new THREE.Vector3(...tone) } });
+    s.vertexShader = 'uniform vec3 rootNormal;\nvarying float vRoot;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vRoot = 1.0 - smoothstep(-0.06, 0.18, -position.y);
+      objectNormal = normalize(mix(objectNormal, rootNormal, vRoot));`);
+    s.fragmentShader = 'uniform vec3 rootTone;\nvarying float vRoot;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb *= mix(vec3(1.0), rootTone, vRoot);`);
+  };
+  material.customProgramCacheKey = () => key + 'root';
+  return rootNormal;
+}
 
 const FOOT_LIFT = 'smoothstep(-0.7, -0.1, normalize(modelViewMatrix[2].xyz).z)'; // not from behind, where the body hides the feet
 
@@ -193,12 +219,17 @@ function edgeLight(material) {
   return material;
 }
 
+/** Channel factors for a crease of strength a: a deeper tone of the color, never grey. */
+function creaseTone(c, a) {
+  const m = Math.max(c.r, c.g, c.b, 1e-3);
+  return [c.r, c.g, c.b].map(v => Math.max(0, 1 - a * (1 + 0.9 * (1 - v / m))));
+}
+
 /** Vertex colors that darken a mesh where dark(x, y, z) > 0: a deeper tone of `hex`, never grey. */
 function paintCreases(geometry, hex, dark) {
-  const c = new THREE.Color(hex), m = Math.max(c.r, c.g, c.b, 1e-3), P = geometry.attributes.position, out = new Float32Array(P.count * 3);
+  const c = new THREE.Color(hex), P = geometry.attributes.position, out = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) {
-    const a = dark(P.getX(i), P.getY(i), P.getZ(i));
-    [c.r, c.g, c.b].forEach((v, k) => { out[i * 3 + k] = Math.max(0, 1 - a * (1 + 0.9 * (1 - v / m))); });
+    out.set(creaseTone(c, dark(P.getX(i), P.getY(i), P.getZ(i))), i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
 }
@@ -309,13 +340,27 @@ function raised(pr, by) {
   return { ...pr, args, pos: [x, y + by / 2, z] };
 }
 
-/** Band lying on the front of the body: points [x, y] from the body center, as in the 2D drawing. */
-function strapMesh(L, pr, vars) {
-  const pts = pr.points.map(([x, y]) => {
-    const [th, ph] = surfaceAt(L, x, y);
-    return new THREE.Vector3(...surfacePoint(L, th, ph)).addScaledVector(new THREE.Vector3(...surfaceNormal(L, th, ph)), 0.01);
+/** Padded band with round ends lying on the front of the body: points [x, y] from the body center, as in the 2D drawing. */
+function strapMesh(L, body, pr, vars) {
+  const curve = new THREE.CatmullRomCurve3(pr.points.map(([x, y]) => new THREE.Vector3(x * body.width, y * body.height, 0)));
+  const rows = 41, cols = 17, r = pr.width / 2, len = curve.getLength(), at = [], pos = [];
+  for (let i = 0; i < rows; i++) { // every step sits on the skin
+    const { x, y } = curve.getPointAt(i / (rows - 1)), [th, ph] = surfaceAt(L, x, y);
+    at.push({ p: new THREE.Vector3(...surfacePoint(L, th, ph)), n: new THREE.Vector3(...surfaceNormal(L, th, ph)) });
+  }
+  at.forEach(({ p, n }, i) => {
+    const end = Math.min(i, rows - 1 - i) / (rows - 1) * len, k = end < r ? Math.sqrt(Math.max(1e-6, 1 - (1 - end / r) ** 2)) : 1;
+    const side = new THREE.Vector3().crossVectors(at[Math.min(rows - 1, i + 1)].p.clone().sub(at[Math.max(0, i - 1)].p), n).normalize();
+    for (let j = 0; j < cols; j++) {
+      const w = j / (cols - 1) * Math.PI * 2;
+      pos.push(...p.clone().addScaledVector(side, Math.cos(w) * r * k).addScaledVector(n, Math.sin(w) * r * 0.55 * k + 0.012));
+    }
   });
-  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, pr.width / 2, 10), plainMat(applyTemplate(pr.color, vars)));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(gridIndex(rows, cols));
+  g.computeVertexNormals(); g.setAttribute('normal', smoothNormals(g));
+  return new THREE.Mesh(g, plainMat(applyTemplate(pr.color, vars)));
 }
 
 export class ThreeRenderer {
@@ -323,11 +368,13 @@ export class ThreeRenderer {
    * @param {HTMLElement} container
    * @param {Avatar} avatar
    * @param {Animator} animator
-   * @param {{fit?:'contain'|'world', controls?:boolean, background?:string|null, quality?:'auto'|'high'|'low', maxFps?:number, pixelRatioCap?:number, bleed?:{top?:number, side?:number}}} opts
+   * @param {{fit?:'contain'|'world', controls?:boolean, background?:string|null, quality?:'auto'|'high'|'low', maxFps?:number, pixelRatioCap?:number, bleed?:{top?:number, side?:number}, shadowColor?:string}} opts
    *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
+   *   shadowColor: floor shadow; default is a dark tone of the skin (for light pages)
    *   bleed: how far the canvas reaches outside the container, as a share of its height / width
    */
-  constructor(container, avatar, animator, { fit = 'contain', controls = false, background = null, quality = 'auto', maxFps, pixelRatioCap = 2, bleed } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', controls = false, background = null, quality = 'auto', maxFps, pixelRatioCap = 2, bleed, shadowColor } = {}) {
+    this.shadowColor = shadowColor;
     this.bleed = controls ? {} : bleed || {};
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: background == null, preserveDrawingBuffer: true });
@@ -337,6 +384,7 @@ export class ThreeRenderer {
     this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
     container.appendChild(this.renderer.domElement);
     this.quality = resolveQuality(quality, this.renderer);
+    this.stencil = !!this.renderer.getContext().getContextAttributes()?.stencil; // without it: plain outlines
 
     this.scene = new THREE.Scene();
     if (background) this.scene.background = new THREE.Color(background);
@@ -345,7 +393,7 @@ export class ThreeRenderer {
     this.hemi = new THREE.HemisphereLight(hemi.sky, '#fff', this.quality === 'low' ? hemi.low : hemi.high);
     this.scene.add(this.hemi);
     for (const l of [LOOK.key, LOOK.fill, LOOK.rim]) {
-      const d = new THREE.DirectionalLight(l.color, l.intensity); d.position.set(...l.pos); this.scene.add(d);
+      const d = new THREE.DirectionalLight(l.color, (this.quality === 'low' && l.low) || l.intensity); d.position.set(...l.pos); this.scene.add(d);
     }
     this._envReady = this.quality === 'low' ? Promise.resolve() : this._initEnvironment();
 
@@ -386,6 +434,7 @@ export class ThreeRenderer {
         if (this._disposed) return;
         if (maxFps) this.loop = new FrameLoop(t => this.frame(t), { maxFps, avatar, animator });
         else this.renderer.setAnimationLoop(t => this.frame(t));
+        if (this.paused) this.loop?.setPaused(true);
       });
   }
 
@@ -452,9 +501,9 @@ export class ThreeRenderer {
 
   /** Highest visible point above the character, in units: the top of the canvas or of the window. */
   _airLimit() {
-    if (!this._camGoal) return Infinity;
+    if (!this._view) return Infinity;
     const box = this.container.getBoundingClientRect(), up = Math.min(box.height * (this.bleed.top || 0), Math.max(0, box.top));
-    const { pos, look } = this._camGoal, d = pos.z, down = Math.atan2(pos.y - look.y, d), t = Math.tan(this.camera.fov * DEG / 2);
+    const { pos, look } = this._view, d = pos.z, down = Math.atan2(pos.y - look.y, d), t = Math.tan(this.camera.fov * DEG / 2);
     const edge = Math.atan(t * (1 + 2 * up / (box.height || 1))) - down; // view angle of that edge
     return (pos.y + Math.tan(edge) * (d - 0.35)) / this.avatar.body.scale - 0.08;
   }
@@ -475,6 +524,7 @@ export class ThreeRenderer {
     const t = Math.tan(this.camera.fov * DEG / 2);
     const dist = Math.max((h / 2) / t, (w / 2) / t / this.camera.aspect) * 1.12;
     const cy = this.fit === 'world' ? h * 0.42 : h * 0.44;
+    this._view = { pos: new THREE.Vector3(0, cy + dist * 0.12, dist), look: new THREE.Vector3(0, cy, 0) };
     if (this.controls) {
       this.controls.target.set(0, cy, 0);
       if (!this._userMoved) this.camera.position.set(0, cy + dist * 0.12, dist);
@@ -482,7 +532,7 @@ export class ThreeRenderer {
       this.controls.update();
     } else {
       // eased in frame() so equipment changes don't make the camera jump
-      this._camGoal = { pos: new THREE.Vector3(0, cy + dist * 0.12, dist), look: new THREE.Vector3(0, cy, 0) };
+      this._camGoal = this._view;
       if (!this._camLook) { this._camLook = this._camGoal.look.clone(); this.camera.position.copy(this._camGoal.pos); }
     }
   }
@@ -491,7 +541,7 @@ export class ThreeRenderer {
   build() {
     this._disposeModel();
     const av = this.avatar, b = av.body, p = av.palette, F = av.features, L = layout3D(b);
-    const high = this.quality !== 'low', ol = F.outline ? p.outline : null;
+    const high = this.quality !== 'low', ol = F.outline ? p.outline : null, exact = ol && this.stencil;
     const outline = (m, w = LOOK.outline.part) => (ol ? addOutline(m, ol, w) : m);
     // high: cloth-like sheen; low: plain standard material (fast shader compile)
     const skinMat = (extra = {}, tint = p.primary) => {
@@ -500,7 +550,7 @@ export class ThreeRenderer {
       return edgeLight(new THREE.MeshPhysicalMaterial({ roughness, sheen, sheenRoughness, sheenColor: shade(tint, sheenTint), ...extra }));
     };
     this.hemi.groundColor.set(mix('#FFFFFF', p.primary, LOOK.hemi.ground));
-    for (const m of this.shadows) m.material.color.set(mix(p.outline, p.primary, LOOK.shadow.tint));
+    for (const m of this.shadows) m.material.color.set(this.shadowColor || mix(p.outline, p.primary, LOOK.shadow.tint));
 
     const root = new THREE.Group();
     const tilt = new THREE.Group(); tilt.position.y = L.cy; root.add(tilt); // origin = body center
@@ -508,7 +558,7 @@ export class ThreeRenderer {
     const parts = { root, tilt, feet };
 
     // body (texture painted once per build: base, chin shade, belly)
-    const rings = F.tail ? tailRings(L, b) : null, K = LOOK.crease;
+    const rings = F.tail ? tailRings(L, b, true) : null, K = LOOK.crease;
     const footAt = { x: L.foot.x, y: L.foot.y - L.cy, z: L.foot.z }, [fw, fh, fd] = L.foot.size;
     const bodyGeo = surfaceGeometry(L, { uv: bodyUV, rows: 97, cols: 129 });
     paintCreases(bodyGeo, p.primary, (x, y, z) => {
@@ -539,10 +589,14 @@ export class ThreeRenderer {
       g.position.set(s * L.gill[0], L.gill[1], L.gill[2]);
       g.rotation.y = s * 0.25; // swept back, so the fan also reads from the side
       gillFingers(b).forEach(([up, len, r], i) => {
-        const m = new THREE.Mesh(new Revolved(gillProfile(len, r), { flat: 0.75 }).geometry, skinMat({ color: p.accent }, p.accent));
+        const profile = gillProfile(len, r), m = new THREE.Mesh(new Revolved(profile, { flat: 0.75 }).geometry, skinMat({ color: p.accent }, p.accent));
         m.rotation.z = s * (90 + up) * DEG;
         m.position.z = -0.05 * i;
-        g.add(outline(m));
+        if (ol) { // starts at the root with no width, where the finger leaves the head
+          m.add(outlineMesh(new Revolved(profile, { flat: 0.75, offset: LOOK.outline.part, taper: LOOK.outline.taper }).geometry, ol));
+          if (exact) closeOutline(m, 32, 0.12); // one contour around all three
+        }
+        g.add(m);
       });
       tilt.add(g); parts[s > 0 ? 'gillR' : 'gillL'] = g;
     }
@@ -553,9 +607,10 @@ export class ThreeRenderer {
       const profile = armProfile(b.armLength), skin = new Revolved(profile), shapes = [skin];
 
       const m = new THREE.Mesh(skin.geometry, skinMat({ color: p.primary })); m.frustumCulled = false;
+      arm.userData.rootNormal = blendRoot(m.material, creaseTone(new THREE.Color(p.primary), K.shoulder[0]));
       if (ol) {
-        const o = new Revolved(profile, { offset: LOOK.outline.part, taper: LOOK.outline.taper }), om = outlineMesh(o.geometry, ol); arm.userData.lift = liftOutline(om.material, 0, ARM_LIFT);
-        om.frustumCulled = false; shapes.push(o); m.add(om); outsideOnly(m, om, s > 0 ? 1 : 2);
+        const o = new Revolved(profile, { offset: LOOK.outline.part, taper: LOOK.outline.taper }), om = outlineMesh(o.geometry, ol); if (exact) arm.userData.lift = liftOutline(om.material, 0, ARM_LIFT);
+        om.frustumCulled = false; shapes.push(o); m.add(om); if (exact) outsideOnly(m, om, s > 0 ? 1 : 2);
       }
       arm.add(m);
       const hand = new THREE.Group(); arm.add(hand);
@@ -586,7 +641,7 @@ export class ThreeRenderer {
       const over = new THREE.Mesh(foot.geometry, skinMat({ color: footCol, vertexColors: true, depthWrite: false, ...(F.mud ? { roughness: LOOK.mudRoughness } : {}) }, footCol));
       liftOutline(over.material, LOOK.outline.footLift, FOOT_LIFT); foot.add(over);
       foot.renderOrder = -4; over.renderOrder = -2;
-      if (ol) {
+      if (exact) {
         const line = outlineMesh(foot.children[0].geometry.clone(), ol);
         Object.assign(line.material, { side: THREE.FrontSide, depthWrite: false }); // front faces: the rim lies as near as the foot itself
         liftOutline(line.material, LOOK.outline.footLift, FOOT_LIFT); outsideOnly(foot, line, s > 0 ? 4 : 8);
@@ -609,7 +664,20 @@ export class ThreeRenderer {
     if (F.tail) {
       const tail = new THREE.Group(), o = rings[0].c;
       tail.position.set(...o);
-      tail.add(outline(new THREE.Mesh(tailGeometry(rings, o), skinMat({ color: p.primary })), (n, v) => LOOK.outline.part * smoothstep(0.05, 0.05 + LOOK.outline.taper, v.length() - rings[0].r)));
+      const out = (x, y, z) => { // how far a point is outside the body, and where on the skin
+        const th = Math.acos(THREE.MathUtils.clamp((y + o[1]) / L.ry, -1, 1)), ph = Math.atan2(x + o[0], z + o[2]), q = surfacePoint(L, th, ph);
+        return [Math.hypot(x + o[0], z + o[2]) - Math.hypot(q[0], q[2]), th, ph];
+      };
+      const m = new THREE.Mesh(tailGeometry(rings, o), skinMat({ color: p.primary, vertexColors: true }));
+      outline(m, (n, v) => LOOK.outline.part * smoothstep(0, LOOK.outline.taper, out(v.x, v.y, v.z)[0]));
+      if (exact) closeOutline(m, 128, 0.06);
+      paintCreases(m.geometry, p.primary, (x, y, z) => falloff(K.tail, out(x, y, z)[0]));
+      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal; // lit like the skin around it near the root
+      for (let i = 0; i < P.count; i++) {
+        const [d, th, ph] = out(P.getX(i), P.getY(i), P.getZ(i)), n = new THREE.Vector3(...surfaceNormal(L, th, ph)).lerp(new THREE.Vector3().fromBufferAttribute(N, i), smoothstep(0, 0.18, d)).normalize();
+        N.setXYZ(i, n.x, n.y, n.z);
+      }
+      tail.add(m);
       tilt.add(tail); parts.tail = tail;
     }
 
@@ -634,13 +702,15 @@ export class ThreeRenderer {
     // equipment anchors
     const anchors = {}, fs = b.faceScale;
     for (const k of ['head', 'face', 'neck', 'back']) { anchors[k] = new THREE.Group(); tilt.add(anchors[k]); }
-    anchors.head.position.set(0, L.ry - 0.04, 0); anchors.head.scale.setScalar(b.width);
+    const [hw, hh] = headScale(b, av.character.equipment[av.equipment.head]);
+    anchors.head.position.set(0, L.ry - 0.04 * hh, 0); anchors.head.scale.set(hw, hh, hw);
     anchors.face.position.set(0, L.eye[1], bodyDepth(L, L.eye[1] / L.ry));
     anchors.face.scale.set(L.eye[0] / GLASSES_X, fs, fs); // lenses always sit on the eyes
     anchors.neck.position.set(0, L.neckY, 0);
     anchors.neck.scale.set(bodyWidth(L, NECK_YN), 1, bodyDepth(L, NECK_YN));
     anchors.back.position.set(0, 0, -bodyDepth(L, 0)); anchors.back.scale.setScalar(b.width);
     anchors.handR = parts.handR; anchors.handL = parts.handL;
+    this._hat = { at: anchors.head.position.clone(), node: anchors.head };
 
     for (const [slot, id] of Object.entries(av.equipment)) {
       const it = id && av.character.equipment[id];
@@ -656,7 +726,10 @@ export class ThreeRenderer {
         parts[slot + 'Item'] = g;
       }
       for (let pr of it.mesh) {
-        if (pr.type === 'strap') { tilt.add(outline(strapMesh(L, pr, vars), 0.02)); continue; }
+        if (pr.type === 'strap') {           const band = outline(strapMesh(L, b, pr, vars), 0.022);
+          if (exact) closeOutline(band, 64, 0.04);
+          tilt.add(band); continue;
+        }
         if (pr.rise) pr = raised(pr, L.itemRise);
         const m = buildPrimitive(pr, vars);
         target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) ? outline(m, pr.outline ?? LOOK.outline.item) : m);
@@ -689,8 +762,10 @@ export class ThreeRenderer {
       const arm = this.parts['arm' + k], d = arm.userData, slot = 'hand' + k, id = av.equipment[slot];
       const A = solveArm(this.L, av.body, P['arm' + k], P['hold' + k], id && av.character.equipment[id], d.side, P);
 
+      if (!d.skinNormal) d.skinNormal = new THREE.Vector3(...surfaceNormal(this.L, Math.acos(this.L.shoulder[1] / this.L.ry), d.side * Math.atan2(this.L.shoulder[0], this.L.shoulder[2])));
       arm.position.set(d.side * A.shoulder[0], A.shoulder[1], A.shoulder[2]);
       arm.rotation.set(-A.lean * DEG, 0, d.side * A.angle * DEG);
+      d.rootNormal.value.copy(d.skinNormal).applyQuaternion(arm.quaternion.clone().invert());
       if (Math.abs(A.len - d.len) > 1e-4) {
         d.len = A.len;
         const profile = armProfile(A.len);
@@ -702,7 +777,8 @@ export class ThreeRenderer {
       if (it) {
         const back = arm.quaternion.clone().invert();
         it.position.set(0, 0, 0.17).applyQuaternion(back);
-        if (it.userData.upright) it.quaternion.copy(back); else it.quaternion.identity();
+        it.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -itemSway(P.sway || 0, d.side) * DEG);
+        if (it.userData.upright) it.quaternion.premultiply(back);
       }
     }
   }
@@ -728,7 +804,7 @@ export class ThreeRenderer {
     // shade under the head, so head and body read as two shapes
     const chin = shade(p.primary, -0.25), half = 12 * DEG, sh = ctx.createLinearGradient(0, Y(Math.acos(NECK_YN) - half), 0, Y(Math.acos(NECK_YN) + half));
     const rgba = a => chin + Math.round(a * 255).toString(16).padStart(2, '0');
-    sh.addColorStop(0, rgba(0)); sh.addColorStop(0.5, rgba(0.10)); sh.addColorStop(1, rgba(0));
+    sh.addColorStop(0, rgba(0)); sh.addColorStop(0.5, rgba(0.06)); sh.addColorStop(1, rgba(0));
     ctx.fillStyle = sh; ctx.fillRect(0, Y(Math.acos(NECK_YN) - half), W, Y(2 * half));
 
     // belly: soft edge, a touch lighter in the middle
@@ -768,7 +844,8 @@ export class ThreeRenderer {
 
   _updateFace(now) {
     const av = this.avatar, b = av.body, p = av.palette, F = av.features;
-    const expr = av.currentExpression, blink = this.animator.blinking(now);
+    const expr = av.currentExpression, lids = this.animator.blinking(now);
+    const blink = this.quality === 'low' ? lids && lids.includes(2) : lids; // low: two pictures per face are enough
     const opts = { palette: p, body: b, features: F, blink };
     const fk = faceKey(expr, opts);
     if (fk === this._faceWanted) return;
@@ -838,7 +915,10 @@ export class ThreeRenderer {
     this._yaw += (wantYaw - this._yaw) * follow(0.12);
     Pt.root.rotation.y = (P.turn + P.spin + this._yaw) * DEG;
     const pivot = new THREE.Vector3(0, TILT_PIVOT, 0);
-    Pt.tilt.rotation.set(P.pitch * DEG, 0, -P.tilt * DEG);
+    Pt.tilt.rotation.set((P.pitch - P.lookY * 5) * DEG, P.lookX * 10 * DEG, -P.tilt * DEG); // the feet stay when it looks around
+    const hat = this._hat, mid = new THREE.Vector3(0, HAT_PIVOT * this.L.ry, 0);
+    hat.node.rotation.z = -P.sway * HAT_SWAY * DEG;
+    hat.node.position.copy(hat.at).sub(mid).applyQuaternion(hat.node.quaternion).add(mid);
     Pt.tilt.position.set(0, this.L.cy - TILT_PIVOT, 0).applyQuaternion(Pt.tilt.quaternion).add(pivot);
     Pt.feet.quaternion.identity().slerp(Pt.tilt.quaternion, footLean(y));
     Pt.feet.position.copy(pivot).applyQuaternion(Pt.feet.quaternion).negate().add(pivot);

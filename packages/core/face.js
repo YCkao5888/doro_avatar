@@ -34,14 +34,15 @@ export function faceLayout(body) {
   return { ex: Math.min(FACE.ex * body.eyeSpacing, max), ey: EYE_Y, eyeHalf: FACE.eyeHalf * body.eyeSize, bulge: FACE.bulge };
 }
 
-function eye(style, x, y, s, p, side) {
+function eye(style, x, y, s, p, side, half = false) {
+  if (half && style !== 'lazy') return `<g transform="translate(0,${y * 0.5}) scale(1,0.5)">${eye(style, x, y, s, p, side)}</g>`;
   const ink = p.eye, o = p.outline, lw = FACE.line;
   switch (style) {
     case 'lazy':
     default: {
       // heavy straight lid over a half-round pupil: awake, but not in a hurry
       const e = FACE.lazy, yl = y - 1 + (side > 0 ? e.drop : 0);
-      return `<g transform="rotate(${side * e.sag} ${x} ${yl})"><path d="M ${x - e.rx * s},${yl} A ${e.rx * s},${e.ry * s} 0 0 0 ${x + e.rx * s},${yl} Z" fill="${ink}"/>` +
+      return `<g transform="rotate(${side * e.sag} ${x} ${yl})"><path d="M ${x - e.rx * s},${yl} A ${e.rx * s},${e.ry * s * (half ? 0.45 : 1)} 0 0 0 ${x + e.rx * s},${yl} Z" fill="${ink}"/>` +
         `<path d="M ${x - e.lid * s},${yl} L ${x + e.lid * s},${yl}" stroke="${ink}" stroke-width="${e.lidW}" stroke-linecap="round"/></g>`;
     }
     case 'panic': {
@@ -165,15 +166,15 @@ function brows(style, ex, y, p) {
 const drop = (x, y, p, s = 1) =>
   `<path transform="translate(${x},${y}) scale(${s})" d="M 0,-8 Q 6,0 4,4 A 4.5,4.5 0 1,1 -4,4 Q -6,0 0,-8 Z" fill="#C4EBFF" stroke="${p.outline}" stroke-width="1.8"/>`;
 
-/** Inner SVG markup of a face (no <svg> wrapper). */
+/** Inner SVG markup of a face (no <svg> wrapper). blink: true, or [left, right] with 1 = half shut, 2 = shut. */
 export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
   const s = body.eyeSize, { ex, ey } = faceLayout(body), w = FACE.w * body.mouthWidth, my = FACE.mouthY;
-  const eyes = blink && BLINKABLE.has(expr.eyes) ? 'closed' : expr.eyes;
+  const lids = blink && BLINKABLE.has(expr.eyes) ? (blink === true ? [2, 2] : blink) : [0, 0];
   let out = '';
   // chubby cheeks: always a faint flush, stronger when the expression asks for blush
   const flush = expr.blush ? 0.95 : isCool(palette.primary) ? 0.85 : 0.55; // thin pink over blue skin would turn purple
   for (const k of [-1, 1]) out += `<ellipse cx="${k * (ex + 7)}" cy="8" rx="6" ry="3.6" fill="${palette.cheek}" opacity="${flush}"/>`;
-  out += eye(eyes, -ex, ey, s, palette, -1) + eye(eyes, ex, ey, s, palette, 1);
+  for (const [i, k] of [-1, 1].entries()) out += eye(lids[i] === 2 ? 'closed' : expr.eyes, k * ex, ey, s, palette, k, lids[i] === 1);
   out += brows(expr.brows, ex, ey - 12 * s, palette);
   if (features.nostrils) out += [-2.5, 2.5].map(x => `<ellipse cx="${x}" cy="${my - 8.5}" rx="1" ry="0.8" fill="${palette.eye}" opacity="0.7"/>`).join('');
   out += mouth(expr.mouth, my, w, palette);
@@ -186,7 +187,7 @@ export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
 
 /** Cache key for a rendered face. */
 export function faceKey(expr, { palette, body, features = {}, blink }) {
-  return JSON.stringify([expr, blink && BLINKABLE.has(expr.eyes), palette.eye, palette.outline, palette.cheek, palette.primary,
+  return JSON.stringify([expr, BLINKABLE.has(expr.eyes) && blink, palette.eye, palette.outline, palette.cheek, palette.primary,
     body.eyeSize, body.eyeSpacing, body.mouthWidth, body.faceScale, body.width, !!features.tooth, !!features.nostrils]);
 }
 

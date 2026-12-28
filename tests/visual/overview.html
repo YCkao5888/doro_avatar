@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>LOADING</title>
-<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground|feet|feetgap，每格上 2D、下 3D（equipment / features 另有斜側與背面） -->
+<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground|feet|feetgap，每格上 2D、下 3D（equipment / features 另有斜側與背面）
+     &physics=1：hands 改成連續播兩輪、每秒 30 格，連彈簧甩動一起量；&max=0.03 插入上限，超過就 FAIL -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <style>body{margin:0;background:#f3efe6;font:13px "Microsoft JhengHei",sans-serif}#sheet{padding:8px;display:inline-grid;gap:5px}
 .c{background:#fff}.c b{display:block;padding:2px 5px;height:18px;white-space:nowrap;overflow:hidden}.c>*{vertical-align:top}#live{position:absolute;left:-5000px;top:0}</style></head>
@@ -22,7 +23,7 @@ import * as THREE from 'three';
 import { surfaceAt, surfacePoint } from '../../packages/core/body-shape.js';
 const kind=new URLSearchParams(location.search).get('kind')||'actions', sleep=ms=>new Promise(r=>realTimeout(r,ms));
 const ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href);
-const av=new Avatar(ch), an=new Animator(av); an.nextBlink=Infinity;
+const av=new Avatar(ch), physics=new URLSearchParams(location.search).get('physics')==='1', an=new Animator(av,{physics}); an.nextBlink=Infinity;
 const PPU=62, half=2.05, top={equipment:5.3,actions:4.7,hands:5.3,feetgap:4.9}[kind]||3.6, bottom=-0.35, W=Math.round(2*half*PPU), H=Math.round((top-bottom)*PPU);
 for(const id of['l2','l3'])document.getElementById(id).style.cssText=`width:${W}px;height:${H}px`;
 const r2=new SvgRenderer(document.getElementById('l2'),av,an), r3=new ThreeRenderer(document.getElementById('l3'),av,an,{});
@@ -41,17 +42,17 @@ async function scanHands(){
     r3.parts[slot+'Item'].traverse(o=>{if(!o.isMesh||o.userData.outline)return;meshes.push(o);const P=o.geometry.attributes.position,I=o.geometry.index,V=i=>new THREE.Vector3().fromBufferAttribute(P,i),n=I?I.count:P.count;
       for(let t=0;t<n;t+=3){const T=[0,1,2].map(k=>V(I?I.getX(t+k):t+k));for(let e=0;e<3;e++){const a=T[e],b=T[(e+1)%3],m=Math.max(1,Math.ceil(a.distanceTo(b)/.06));for(let k=0;k<m;k++)pts.push([o,a.clone().lerp(b,k/m)])}}});
     const deep={d:0},cover=[],perAct={};
-    for(const act in ch.actions){const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now;let hit=null,dm=0;
-      for(let k=0;k<24;k++){now=t0+k/24*A.duration*1000;r3._yaw=0;r3._camGoal=null;cam.position.set(0,cy+dist*.12,dist);cam.lookAt(0,cy,0);r3.frame(now);r3.scene.updateMatrixWorld(true);
+    for(const act in ch.actions){const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now;let hit=null,dm=0;const N=physics?Math.ceil(A.duration*60):24;
+      for(let k=0;k<N;k++){now=t0+k/N*A.duration*(physics?2:1)*1000;r3._yaw=0;r3._camGoal=null;cam.position.set(0,cy+dist*.12,dist);cam.lookAt(0,cy,0);r3.frame(now);r3.scene.updateMatrixWorld(true);
         r2.frame(now);r2.svg.setAttribute('viewBox',`${-half*50} ${-top*50} ${half*100} ${(top-bottom)*50}`);
         const inv=r3.parts.tilt.matrixWorld.clone().invert();
-        for(const[o,p]of pts){v.copy(p).applyMatrix4(o.matrixWorld).applyMatrix4(inv);const d=depth(v);dm=Math.max(dm,d);if(d>deep.d)Object.assign(deep,{d,act,p:k/24,at:v.toArray().map(n=>+n.toFixed(2))})}
+        for(const[o,p]of pts){v.copy(p).applyMatrix4(o.matrixWorld).applyMatrix4(inv);const d=depth(v);dm=Math.max(dm,d);if(d>deep.d)Object.assign(deep,{d,act,p:k/N,at:v.toArray().map(n=>+n.toFixed(2))})}
         if(act==='spin'||act==='walk')continue; // front view of the face only
         const L=r3.L,h3=[],h2=[];
         for(const[n,x,y]of[['右眼',L.eye[0],L.eye[1]],['左眼',-L.eye[0],L.eye[1]],['嘴',0,L.faceY-.12]]){
           const q=r3.parts.tilt.localToWorld(new THREE.Vector3(...surfacePoint(L,...surfaceAt(L,x,y)))),dir=q.sub(cam.position);ray.set(cam.position,dir.clone().normalize());ray.far=dir.length()-.02;if(ray.intersectObjects(meshes,false).length)h3.push(n);
           const s=new DOMPoint(x*50,r2.L.cy-y*50).matrixTransform(r2.parts.tilt.getScreenCTM());if(document.elementFromPoint(s.x,s.y)?.closest('[data-part$=Item]'))h2.push(n)}
-        const n=h2.length+h3.length;if(n&&(!hit||n>hit.n))hit={act,p:+(k/24).toFixed(2),n,d2:h2.join(''),d3:h3.join('')};
+        const n=h2.length+h3.length;if(n&&(!hit||n>hit.n))hit={act,p:+(k/N).toFixed(2),n,d2:h2.join(''),d3:h3.join('')};
       }
       perAct[act]=+dm.toFixed(2);if(hit)cover.push(hit)}
     const c=[...cover].sort((a,b)=>b.n-a.n)[0];hands.push({item:id,slot,deepest:+deep.d.toFixed(3),action:deep.act,phase:deep.p,at:deep.at,perAct,cover});
@@ -119,5 +120,7 @@ for(const[i,c]of list.entries()){
   document.getElementById('sheet').append(cell);
   if(kind==='themes'&&c.action==='idle')probe.push(await probeBelly(c.label,frame));
 }
-__qa.result={cells:[],count:list.length,hands,probe,quality:r3.quality,console:logs};__qa.status='ready';
+// held items may not stick into the body
+const checks=[];if(kind==='hands'){const MAX=+(new URLSearchParams(location.search).get('max')||.03);for(const h of hands)if(h.deepest>MAX)checks.push({status:'FAIL',name:`${h.slot}:${h.item} 插進身體`,detail:`${h.deepest}（${h.action} ${(+h.phase).toFixed(2)}），上限 ${MAX}`});if(!hands.length)checks.push({status:'FAIL',name:'沒有量到任何手持物',detail:''});if(!checks.length)checks.push({status:'PASS',name:`${hands.length} 種手持物都沒有插進身體`,detail:'最深 '+Math.max(...hands.map(h=>h.deepest))})}
+__qa.result={cells:[],checks,count:list.length,hands,probe,quality:r3.quality,console:logs};__qa.status='ready';
 </script></body></html>

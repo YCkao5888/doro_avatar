@@ -41,11 +41,13 @@
 
 - `t` 是 0–1 的進度；每個參數各自在有定義的影格之間平滑插值，不必每格都寫。
 - `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒）。
-- 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill, holdL, holdR`（說明見 `animation.js` 開頭）。
+- 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill, holdL, holdR, sway`（說明見 `animation.js` 開頭）。
 - `holdL` / `holdR`（0–1，預設 0）：把手貼到頭側。位置由 `core/body-shape.js` 依身形計算，任何胖瘦、手長都會貼住且不遮眼；該手拿著物品時自動忽略。
 - `fps`（選填）：有開省電（`maxFps`）的頁面播放這個動作時的更新率，慢動作用低一點（閒置 30、睡覺 15）；動作速度不變。
 - 跳躍的 `y` 會依畫面上方剩餘空間等比縮小，角色與頭飾不會超出畫面，不必為小視窗另做動作。
 - `loopRange: [a, b]`（可省略，0 <= a < b <= 1）：循環播放時，起手只播一次，之後只重複 a 到 b。兩端的姿勢要相同才不會跳動；非循環播放時忽略。
+- `look: false`（選填）：播放這個動作時不看滑鼠（抱頭、睡覺、轉圈）。
+- 鰓、尾巴、帽子與手持物會跟著身體自動晃動（彈簧），關鍵影格只要寫主要姿勢；`sway` 是帽子與手持物的額外擺角。
 
 ## 新增裝備
 
@@ -66,6 +68,7 @@
   `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outline`（選填，描邊粗細，預設 0.028；細桿、細框用 0.014）、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
   `text` 型用 `text`、`size:[w,h]`、`color`、`bg`。
 - 手持物：`"orient": "upright"` 讓物品永遠保持直立（雨傘、看板），`rotate` 為傾斜角度。
+- 頭部：貼著頭的物品（頭盔、寬帽）加 `"fit": "head"`，高度也跟著頭型縮放；立在頭頂的（派對帽）不用加。
 - 高的手持物（傘、看板、旗）要跟著身高變長：3D 零件加 `"rise": true`（整件上移），桿子用 `"rise": "stretch"`（圓柱變長）；2D 用 `{{rise}}`（px）上移或加長。身高 1 以下為 0。
 - 背帶用 `{ "type": "strap", "points": [[x, y], …], "width": 0.13, "color": … }`：座標從身體中心算起，自動貼在身體正面。
 - `{{xxx}}` 會被替換為配色（primary、outline…）或 `params` 的值，參數會自動出現在工作室。
@@ -124,6 +127,9 @@ view.setPaused(true); // 手動停止更新，false 恢復
 
 - `maxFps`：更新率上限；動作可用 `fps` 再降低，頁面隱藏時停止。不設則每次螢幕更新都畫。
 - `pixelRatioCap`：3D 畫素比上限（預設 2）。
+- `shadowColor`：地面影子顏色。預設帶膚色，適合淺色頁面；深色頁面或背景不明的桌面用 `'#05070A'`（近黑，深淺底都不會像發光）。執行中可用 `view.setShadowColor('#05070A')` 切換，傳 `null` 恢復預設。
+- `followPointer: true`：看向頁面裡的滑鼠（觸控不理會）。桌寵等自己取得座標的程式改用 `view.lookAt(clientX, clientY)`：頁面座標，可以在視窗外，可以每 100～200 毫秒呼叫一次；停住 0.4 秒後才慢慢看過去，3 秒沒動就轉回。`view.lookAt(null)` 表示沒有目標。
+- `physics: false`：關閉彈簧與視線，畫面只由時間決定，供截圖比對。
 - `bleed`：3D 畫布可超出容器多少（容器高、寬的比例），跳躍與高帽子才不會被切；角色大小不變。工作室的可轉動視角不適用。
 
 ## 離線使用 three.js
