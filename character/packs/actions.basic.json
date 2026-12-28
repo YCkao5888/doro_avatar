@@ -83,7 +83,7 @@
   "sit": {
     "name": "坐下", "duration": 2.4, "loop": true,
     "keys": [
-      { "t": 0,   "squash": 0.82, "legL": 40, "legR": 40, "armL": 25, "armR": 25, "tail": 0 },
+      { "t": 0,   "squash": 0.82, "legL": 16, "legR": 16, "armL": 25, "armR": 25, "tail": 0 },
       { "t": 0.5, "squash": 0.84, "tail": 12 },
       { "t": 1,   "squash": 0.82, "tail": 0 }
     ]

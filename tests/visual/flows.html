@@ -15,7 +15,8 @@ const open=async(path,ready)=>{const f=document.createElement('iframe');f.src=pa
   await until(()=>f.contentWindow.location.pathname!=='blank'&&f.contentDocument.readyState==='complete'&&ready(f.contentWindow),path);return f};
 const cover=c=>{const x=document.createElement('canvas');x.width=x.height=64;const g=x.getContext('2d');g.drawImage(c,0,0,64,64);const d=g.getImageData(0,0,64,64).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>128)n++;return n/4096};
 const old=await(await fetch('fixtures/snapshot-0.2.0.json')).json();
-const CH='/character/doro/character.json';
+const CH='/character/doro/character.json', CUR=(await(await fetch(CH)).json()).version; // 版本由角色檔讀取，不寫死
+if(!/^\d+\.\d+\.\d+$/.test(CUR)||old.custom.version===CUR)throw new Error('版本前提不成立 '+CUR);
 
 async function core(){
   const C=await import('../../packages/core/character.js'),{Avatar}=await import('../../packages/core/avatar.js'),{Animator,samplePose}=await import('../../packages/core/animation.js');
@@ -87,9 +88,9 @@ async function studio(){
   const imp=async o=>{const dt=new w.DataTransfer();dt.items.add(new w.File([JSON.stringify(o)],'s.json'));const i=d.querySelector('#importSnap');i.files=dt.files;i.dispatchEvent(new w.Event('change'));await sleep(150)};
   const exp=async sel=>{let b;const o=w.URL.createObjectURL;w.URL.createObjectURL=x=>{b=x;return 'about:blank#x'};const ck=w.HTMLAnchorElement.prototype.click;w.HTMLAnchorElement.prototype.click=()=>{};d.querySelector(sel).click();w.URL.createObjectURL=o;w.HTMLAnchorElement.prototype.click=ck;return JSON.parse(await b.text())};
   await imp(old.plain);ok('Studio 匯入 0.2.0 預設',w.avatar.palette.primary===w.avatar.character.palette.primary&&w.avatar.body.armLength===w.avatar.character.body.armLength,w.avatar.palette.primary);
-  await imp(old.custom);const s=await exp('#exportSnap');ok('Studio 匯入 0.2.0 自訂後匯出',s.palette.primary==='#c05a5a'&&s.version==='0.3.0'&&s.body.height===w.avatar.character.body.height);
+  await imp(old.custom);const s=await exp('#exportSnap');ok('Studio 匯入 0.2.0 自訂後匯出',s.palette.primary==='#c05a5a'&&s.version===CUR&&s.body.height===w.avatar.character.body.height);
   w.avatar.reset();await imp(s);ok('Studio 再匯入結果相同',eq(await exp('#exportSnap'),s));
-  const full=await exp('#exportChar');ok('Studio 匯出 character.json',full.palette.primary==='#c05a5a'&&full.packs&&full.version==='0.3.0');
+  const full=await exp('#exportChar');ok('Studio 匯出 character.json',full.palette.primary==='#c05a5a'&&full.packs&&full.version===CUR);
   d.querySelector('#saveLocal').click();
   localStorage.setItem('avatar:snapshot:doro',JSON.stringify(old.custom));w.location.reload();await sleep(200);
   await until(()=>f.contentWindow.avatar&&f.contentDocument.readyState==='complete','studio 重載');ok('瀏覽器內舊存檔開啟即遷移',f.contentWindow.avatar.palette.primary==='#c05a5a'&&f.contentWindow.avatar.palette.secondary===f.contentWindow.avatar.character.palette.secondary);

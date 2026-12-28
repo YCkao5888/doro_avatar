@@ -132,7 +132,8 @@ export class Avatar extends EventTarget {
     // to that old default follow the new design; values the user changed are kept.
     const c = this.character, old = !s.character || s.character === c.id ? c.legacyDefaults[s.version || 'unversioned'] : null;
     for (const part of ['body', 'palette', 'features']) for (const [k, v] of Object.entries(s[part] || {})) {
-      this[part][k] = old?.[part]?.[k] === v ? c[part][k] : v;
+      const theme = part === 'palette' && Object.keys(old?.themes || {}).find(t => old.themes[t][k] === v && c.themes[t]);
+      this[part][k] = theme ? c.themes[theme].palette[k] : old?.[part]?.[k] === v ? c[part][k] : v;
     }
     if (s.equipment) for (const slot of SLOTS) {
       const id = s.equipment[slot];

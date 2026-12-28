@@ -75,6 +75,7 @@ export function bodyLayout(body) {
     neckY: NECK_YN * ry,
     belly: { y: -0.72 * ry, rx: 0.50 * rx * body.bellySize, ry: 0.30 * body.height * body.bellySize },
   };
+  L.itemRise = Math.max(0, 1.5 * (ry - 1.27)); // tall held items grow with a tall body
   L.contact = holdContact(L, body);
   return L;
 }
@@ -211,10 +212,11 @@ function holdContact(L, body) {
 /**
  * Pose of one arm. `raise` is the armL/armR pose value, `hold` 0..1 pulls the
  * hand onto the head, `item` is the equipped item definition (or null).
+ * `side` and the body's lean are only used to keep the hand above the floor.
  * Returns values for the right side; mirror x and angle for the left:
  *   shoulder [x, y, z], angle (deg from hanging, outwards), lean (deg towards viewer), len
  */
-export function solveArm(L, body, raise, hold, item) {
+export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0 } = {}) {
   const base = body.armLength, up = item?.orient === 'upright';
   let angle, len, lean;
   if (up) { angle = 62 + raise * 0.3; len = base * 0.72 / 0.27; lean = 8; }
@@ -222,9 +224,12 @@ export function solveArm(L, body, raise, hold, item) {
     const t = smoothstep(60, 120, raise);
     angle = (raise <= 100 ? raise : 100 + (raise - 100) * 0.3) + 6;
     len = base * lerp(1, STRETCH, t); lean = lerp(8, 15, t);
-    // a hanging hand rests on the floor instead of going through it
-    const down = Math.cos(angle * RAD) * Math.cos(lean * RAD);
-    if (down > 0.05) len = Math.min(len, Math.max(0.05, (L.cy + L.shoulder[1] - HAND_R) / down));
+    // a hanging hand rests on the floor instead of going through it, also while the body leans
+    const st = Math.sin(tilt * RAD), ct = Math.cos(tilt * RAD), sp = Math.sin(pitch * RAD), cp = Math.cos(pitch * RAD);
+    const upright = (x, y, z) => (y * ct - x * st) * cp - z * sp;
+    const cl = Math.cos(lean * RAD), down = -upright(side * Math.sin(angle * RAD) * cl, -Math.cos(angle * RAD) * cl, Math.sin(lean * RAD));
+    const room = L.cy + upright(side * L.shoulder[0], L.shoulder[1], L.shoulder[2]) - HAND_R;
+    if (down > 0.05) len = Math.min(len, Math.max(0.05, room / down));
   }
   const h = item ? 0 : clamp(hold || 0, 0, 1), c = L.contact;
   return {
@@ -244,5 +249,7 @@ export function effectAnchor(L, equipment) {
 export const GLASSES_X = 0.42; // lens center used by the face items' drawings; stretched to the real eye distance
 /** Optional spots [x / rx, y / ry, radius], away from the face. */
 export const SPOTS = [[0.62, 0.74, 0.09], [0.86, 0.60, 0.055], [-0.70, 0.72, 0.06], [-0.95, 0.42, 0.075], [0.72, -0.42, 0.07]];
+/** Two short toe lines on a bare foot: x as a part of the foot's half width. */
+export const TOES = { x: 0.34 };
 /** Optional highlight stroke on the head [x / rx, y / ry]. */
 export const SHINE = [[-1.02, 0.60], [-0.88, 0.74], [-0.68, 0.83], [-0.48, 0.87]];

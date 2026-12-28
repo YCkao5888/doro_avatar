@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>0.3.0 存檔產生器</title>
+<!-- 必須在 0.3.0 的程式碼上執行（commit 900b3ff 的副本）。用當時真正的 Avatar 產生存檔，結果存成 fixtures/snapshot-0.3.0.json -->
+</head><body><div id="sheet">x</div><script type="module">
+window.__qa={status:'loading'};
+try{
+const {loadCharacter}=await import('/packages/core/character.js'),{Avatar}=await import('/packages/core/avatar.js');
+const ch=await loadCharacter('/character/doro/character.json');if(ch.version!=='0.3.0')throw new Error('不是 0.3.0：'+ch.version);
+const mk=(t,f)=>{const a=new Avatar(ch);a.setPalette(ch.themes[t].palette);f?.(a);return a.snapshot()};
+const themes=Object.fromEntries(Object.entries(ch.themes).map(([k,v])=>[k,v.palette]));
+__qa.result={cells:[],console:[],fixture:{note:'由 commit 900b3ff 的 Avatar 產生',themes,features:ch.features,body:ch.body,
+ milk:mk('milk'),sky:mk('sky'),peach:mk('peach'),
+ customMilk:mk('milk',a=>{a.setPalette({cheek:'#123456',accent:'#00aa55'});a.setBody({width:1.3,armLength:.5});a.setFeatures({mud:false,spots:true});a.equip('head','fossilHelm');a.equip('handR','sign',{text:'測試'});a.setExpression('happy')}),
+ customSky:mk('sky',a=>{a.setPalette({primary:'#c05a5a',mud:'#112233'});a.setBody({height:1.2,tuft:3});a.setFeatures({gills:false});a.equip('handL','umbrella')}),
+ customSkyAccent:mk('sky',a=>a.setPalette({accent:'#ff00aa'})),
+ customPeach:mk('peach',a=>{a.setPalette({secondary:'#ffd2aa'});a.setFeatures({tooth:false,shine:true})})}};
+__qa.status='ready'}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

@@ -10,7 +10,7 @@ import { applyTemplate, itemVars } from '../core/character.js';
 import { shade } from '../core/color.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
-  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE,
+  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES,
 } from '../core/body-shape.js';
 
 const f = n => +n.toFixed(2);
@@ -112,7 +112,7 @@ export class SvgRenderer {
     const item = slot => {
       const iid = av.equipment[slot]; const it = iid && av.character.equipment[iid];
       if (!it) return null;
-      return { it, vars: itemVars(it, p, av.itemParams[slot], { escape: true }) };
+      return { it, vars: { ...itemVars(it, p, av.itemParams[slot], { escape: true }), rise: f(L.units.itemRise * U) } };
     };
     const itemSvg = (slot, key = 'svg') => {
       const x = item(slot); if (!x || !x.it[key]) return '';
@@ -185,11 +185,12 @@ export class SvgRenderer {
     const spots = F.spots ? SPOTS.map(([x, y, r]) => `<ellipse cx="${f(x * L.rx)}" cy="${f(L.cy - y * L.ry)}" rx="${f(r * U)}" ry="${f(r * U * 0.8)}" fill="${p.spot || shade(p.primary, -0.15)}" opacity="0.8"/>`).join('') : '';
     const shine = F.shine ? `<path d="${smoothPath(SHINE.map(([x, y]) => [x * L.units.rx, y * L.units.ry]))}" transform="translate(0,${f(L.cy)})" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.45"/>` : '';
 
+    const toes = (cx, cy, rx, ry) => [-1, 1].map(k => `<path d="M ${f(cx + k * TOES.x * rx)},${f(cy + 0.12 * ry)} L ${f(cx + k * TOES.x * 1.08 * rx)},${f(cy + 0.72 * ry)}" stroke="${F.outline ? OL : skinDark}" stroke-width="1.9" stroke-linecap="round"/>`).join('');
     const foot = side => {
       const { x, y, size } = L.units.foot, cx = side * x * U, rf = size[0] * U, cy = -y * U, ry = size[1] * U;
       const col = F.mud ? `url(#${id}-mud)` : `url(#${id}-limb)`;
       const leg = b.legLength > 0.38 ? `<rect x="${f(cx - 10)}" y="${f(-L.legH - 6)}" width="20" height="${f(L.legH + 2)}" fill="${F.mud ? mudCol : p.primary}"/>` : '';
-      return `<g data-part="leg${side > 0 ? 'R' : 'L'}">${leg}<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rf)}" ry="${f(ry)}" fill="${col}" ${stroke(2.8)}/></g>`;
+      return `<g data-part="leg${side > 0 ? 'R' : 'L'}">${leg}<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rf)}" ry="${f(ry)}" fill="${col}" ${stroke(2.8)}/>${F.mud ? '' : toes(cx, cy, rf, ry)}</g>`;
     };
 
     // position, angle and length are set in _poseArms()
@@ -237,7 +238,7 @@ export class SvgRenderer {
     const av = this.avatar, L = this.L, P_ = this.parts;
     for (const [k, side] of [['R', 1], ['L', -1]]) {
       const id = av.equipment['hand' + k], it = id && av.character.equipment[id];
-      const A = solveArm(L.units, av.body, P['arm' + k], P['hold' + k], it), a = -side * A.angle;
+      const A = solveArm(L.units, av.body, P['arm' + k], P['hold' + k], it, side, P), a = -side * A.angle;
       const len = A.len * Math.cos(A.lean * Math.PI / 180); // seen from the front
       P_['arm' + k].setAttribute('transform', `translate(${f(side * A.shoulder[0] * U)},${f(L.cy - A.shoulder[1] * U)}) rotate(${f(a)})`);
       if (!(Math.abs(len - this._armLen[k]) < 1e-4)) {
@@ -264,7 +265,7 @@ export class SvgRenderer {
     // yaw: 2D fakes turning by squeezing horizontally; facing flips while walking
     const yaw = (P.turn + P.spin) * Math.PI / 180;
     let k = Math.cos(yaw);
-    if (Math.abs(k) < 0.12) k = 0.12 * Math.sign(k || 1);
+    if (Math.abs(k) < 0.35) k = 0.35 * Math.sign(k || 1); // never as thin as a needle
     const sy = P.squash, sx = (1 + (1 - P.squash) * 0.8) * k * av.facing;
     P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-P.y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${f(L.cy)}) translate(0,${f(P.pitch * 0.25)})`);

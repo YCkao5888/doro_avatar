@@ -8,8 +8,8 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 界線:使用者已授權「該commit就commit」(分支 doro-redesign,每個驗證過的階段一次);「該push也要push」(只推 doro-redesign,不推 main、不強制推送);不發布、不安裝到系統、不動使用者的 VS Code 與 Edge、Three.js 0.170.0 不升級、不大重構、造型原創。
 
 ## 工作
-- [ ] A. 第二輪複驗(QA):含跳躍切頭
-- [ ] B. 裸腳等精緻化:Dev 1 完成,成品凍結在 scratchpad\r3(13 檔),等 QA(A)收工後合併;QA 需把 flows.html 90、92 行版本改 0.4.0;README 第 3 行「泥巴腳」要改
+- [x] A. 第二輪複驗通過;跳躍 3D 切頭為必修,已交 Dev 1
+- [x] B. 裸腳等精緻化:QA 通過,已 commit+push;剩餘小項(存檔混色、加寬體型頭盔、背帶、腳肚交界)交 Dev 1
 - [ ] C. Windows/macOS/VS Code 桌寵(Dev 2)
 - [ ] D. 3D 精緻化:方案完成(plan-3d.md,分三批),Dev 1 交完 B 後依序實作
 - [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
@@ -22,3 +22,5 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 00:58 第二輪成果 commit 到 doro-redesign。測試檔與對照圖等 QA 收工後再 commit。
 - 01:0x 美術 3D 方案完成並核定;使用者授權 push。
 - 01:02 第三輪看過實圖通過,Dev 1 開始 3D 第一批(起點 next-base4)。
+- 01:10 commit d6f8c96(測試與對照圖)並 push。第三輪合併到工作樹,等 QA。Dev 1 做 3D 第一批+切頭;Dev 2 做桌寵。
+- 第三輪 QA 通過(headache 25/25、flows 16/16、accept 12/12,唯一 FAIL 為大寫鰓色存檔混色,低)。

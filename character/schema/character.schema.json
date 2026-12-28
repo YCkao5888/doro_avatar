@@ -42,7 +42,7 @@
     },
     "legacyDefaults": {
       "type": "object",
-      "description": "Old defaults by snapshot version (unversioned = saves without a version). Saved values equal to them follow the current defaults."
+      "description": "Old defaults by snapshot version (unversioned = saves without a version). Saved values equal to them follow the current defaults; `themes` does the same per named palette."
     },
     "features": {
       "type": "object",

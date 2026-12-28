@@ -79,11 +79,15 @@ if(kind==='features'){
 }
 if(kind==='themes')for(const t of Object.values(ch.themes))for(const a of['idle','headache'])list.push({label:t.name+' '+a,palette:t.palette,action:a,p:.6,yaws:[0,45,180]});
 if(kind==='hands')await scanHands();
-if(kind==="ground")for(const arm of[.27,.65,.8])for(const act in ch.actions){ // lowest point of both arms over the whole action, 0 = floor (shown when below -0.02, or arm 0.8)
+if(kind==="ground")for(const arm of[.27,.5,.65,.8])for(const act in ch.actions){ // lowest point of both arms over the whole action, 0 = floor (shown when below -0.02, or arm 0.8)
   av.reset();av.setBody({armLength:arm});const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now,w={y:9};
-  for(let k=0;k<24;k++){now=t0+k/24*A.duration*1000;r3.frame(now);r3.scene.updateMatrixWorld(true);for(const s of["armR","armL"]){const m=r3.parts[s].children[0];const P=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<P.count;i++){q.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);if(q.y<w.y)Object.assign(w,{y:q.y,k})}}}
-  hands.push({arm,act,lowest:+w.y.toFixed(3)});if(arm===.8)list.push({label:`手0.8 ${act} 最低 ${w.y.toFixed(2)}`,body:{armLength:arm},action:act,p:w.k/24});}
-const cols={actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
+  for(let k=0;k<24;k++){now=t0+k/24*A.duration*1000;r3.frame(now);r3.scene.updateMatrixWorld(true);for(const s of["armR","armL"]){const m=r3.parts[s].children[0];const P=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<P.count;i++){q.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);if(q.y<w.y)Object.assign(w,{y:q.y,k})}}
+    r2.frame(now);for(const s of["armR","armL"]){const p=r2.parts[s].querySelector("path"),M=r2.svg.getScreenCTM().inverse().multiply(p.getScreenCTM()),n=p.getTotalLength();for(let i=0;i<=40;i++){const o=p.getPointAtLength(n*i/40);w.y2=Math.min(w.y2??9,-new DOMPoint(o.x,o.y).matrixTransform(M).y/50)}}}
+  hands.push({arm,act,lowest:+w.y.toFixed(3),lowest2d:+w.y2.toFixed(3)});if(arm===.8)list.push({label:`手0.8 ${act} 最低 ${w.y.toFixed(2)}`,body:{armLength:arm},action:act,p:w.k/24});}
+if(kind==='feet')for(const act in ch.actions){av.reset();const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now;let m={d:0};
+  for(let k=0;k<12;k++){now=t0+k/12*A.duration*1000;r3._yaw=0;r3.frame(now);r2.frame(now);r3.scene.updateMatrixWorld(true);for(const s of['legR','legL']){const e=r2.parts[s].querySelector('ellipse'),M=r2.svg.getScreenCTM().inverse().multiply(e.getScreenCTM()),p=new DOMPoint(+e.getAttribute('cx'),+e.getAttribute('cy')).matrixTransform(M),v=r3.parts[s].children[0].getWorldPosition(new THREE.Vector3()),d=Math.abs(-p.y/50-v.y);if(d>m.d)m={d,s,p:k/12,y2:-p.y/50,y3:v.y,x2:p.x/50,x3:v.x}}}
+  hands.push({act,dy:+m.d.toFixed(3),...m});if(act==='sit'||m.d>.08)list.push({label:`${act} 腳高差 ${m.d.toFixed(2)}`,action:act,p:m.p??0,yaws:[0,45]})}
+const cols={actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8,feet:6}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
 for(const[i,c]of list.entries()){
   av.reset();for(const[s,id]of Object.entries(c.equip||{}))av.equip(s,id);
   av.setPalette(c.palette||{});av.setFeatures(c.features||{});av.setBody(c.body||{});av.setExpression(c.expr||'neutral');

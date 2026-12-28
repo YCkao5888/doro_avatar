@@ -1,0 +1,437 @@
+{
+    "note":  "由 commit 900b3ff 的 Avatar 產生",
+    "themes":  {
+                   "milk":  {
+                                "primary":  "#FFF3DE",
+                                "secondary":  "#FFFDF6",
+                                "accent":  "#FF7B54",
+                                "outline":  "#4A3230",
+                                "cheek":  "#FFA3A3",
+                                "eye":  "#2A1F22",
+                                "spike":  "#F2C9A0",
+                                "mud":  "#A0673F",
+                                "spot":  "#F2D3A8"
+                            },
+                   "sky":  {
+                               "primary":  "#7CCBF3",
+                               "secondary":  "#FFF4DA",
+                               "accent":  "#FFD25E",
+                               "outline":  "#2B4058",
+                               "cheek":  "#FF9FB0",
+                               "eye":  "#1C2333",
+                               "spike":  "#3E93C6",
+                               "mud":  "#8A5A3C",
+                               "spot":  "#3E93C6"
+                           },
+                   "peach":  {
+                                 "primary":  "#FF9F7A",
+                                 "secondary":  "#FFF1DA",
+                                 "accent":  "#2FB5AC",
+                                 "outline":  "#5A2D33",
+                                 "cheek":  "#FF6B7D",
+                                 "eye":  "#2C1A22",
+                                 "spike":  "#E8734F",
+                                 "mud":  "#8A4B3A",
+                                 "spot":  "#E8734F"
+                             }
+               },
+    "features":  {
+                     "gills":  true,
+                     "tail":  true,
+                     "backSpikes":  false,
+                     "outline":  true,
+                     "mud":  true,
+                     "spots":  false,
+                     "tooth":  true,
+                     "nostrils":  false,
+                     "shine":  false
+                 },
+    "body":  {
+                 "scale":  1,
+                 "height":  1,
+                 "width":  1,
+                 "bellySize":  1,
+                 "armLength":  0.27,
+                 "legLength":  0.16,
+                 "tailLength":  0.95,
+                 "gillSize":  1,
+                 "eyeSize":  1.05,
+                 "eyeSpacing":  1.5,
+                 "mouthWidth":  1.5,
+                 "faceScale":  1,
+                 "tuft":  0
+             },
+    "milk":  {
+                 "character":  "doro",
+                 "version":  "0.3.0",
+                 "body":  {
+                              "scale":  1,
+                              "height":  1,
+                              "width":  1,
+                              "bellySize":  1,
+                              "armLength":  0.27,
+                              "legLength":  0.16,
+                              "tailLength":  0.95,
+                              "gillSize":  1,
+                              "eyeSize":  1.05,
+                              "eyeSpacing":  1.5,
+                              "mouthWidth":  1.5,
+                              "faceScale":  1,
+                              "tuft":  0
+                          },
+                 "palette":  {
+                                 "primary":  "#FFF3DE",
+                                 "secondary":  "#FFFDF6",
+                                 "accent":  "#FF7B54",
+                                 "outline":  "#4A3230",
+                                 "cheek":  "#FFA3A3",
+                                 "eye":  "#2A1F22",
+                                 "spike":  "#F2C9A0",
+                                 "mud":  "#A0673F",
+                                 "spot":  "#F2D3A8"
+                             },
+                 "features":  {
+                                  "gills":  true,
+                                  "tail":  true,
+                                  "backSpikes":  false,
+                                  "outline":  true,
+                                  "mud":  true,
+                                  "spots":  false,
+                                  "tooth":  true,
+                                  "nostrils":  false,
+                                  "shine":  false
+                              },
+                 "equipment":  {
+                                   "head":  null,
+                                   "face":  null,
+                                   "neck":  null,
+                                   "back":  null,
+                                   "handR":  null,
+                                   "handL":  null
+                               },
+                 "itemParams":  {
+
+                                },
+                 "expression":  "neutral"
+             },
+    "sky":  {
+                "character":  "doro",
+                "version":  "0.3.0",
+                "body":  {
+                             "scale":  1,
+                             "height":  1,
+                             "width":  1,
+                             "bellySize":  1,
+                             "armLength":  0.27,
+                             "legLength":  0.16,
+                             "tailLength":  0.95,
+                             "gillSize":  1,
+                             "eyeSize":  1.05,
+                             "eyeSpacing":  1.5,
+                             "mouthWidth":  1.5,
+                             "faceScale":  1,
+                             "tuft":  0
+                         },
+                "palette":  {
+                                "primary":  "#7CCBF3",
+                                "secondary":  "#FFF4DA",
+                                "accent":  "#FFD25E",
+                                "outline":  "#2B4058",
+                                "cheek":  "#FF9FB0",
+                                "eye":  "#1C2333",
+                                "spike":  "#3E93C6",
+                                "mud":  "#8A5A3C",
+                                "spot":  "#3E93C6"
+                            },
+                "features":  {
+                                 "gills":  true,
+                                 "tail":  true,
+                                 "backSpikes":  false,
+                                 "outline":  true,
+                                 "mud":  true,
+                                 "spots":  false,
+                                 "tooth":  true,
+                                 "nostrils":  false,
+                                 "shine":  false
+                             },
+                "equipment":  {
+                                  "head":  null,
+                                  "face":  null,
+                                  "neck":  null,
+                                  "back":  null,
+                                  "handR":  null,
+                                  "handL":  null
+                              },
+                "itemParams":  {
+
+                               },
+                "expression":  "neutral"
+            },
+    "peach":  {
+                  "character":  "doro",
+                  "version":  "0.3.0",
+                  "body":  {
+                               "scale":  1,
+                               "height":  1,
+                               "width":  1,
+                               "bellySize":  1,
+                               "armLength":  0.27,
+                               "legLength":  0.16,
+                               "tailLength":  0.95,
+                               "gillSize":  1,
+                               "eyeSize":  1.05,
+                               "eyeSpacing":  1.5,
+                               "mouthWidth":  1.5,
+                               "faceScale":  1,
+                               "tuft":  0
+                           },
+                  "palette":  {
+                                  "primary":  "#FF9F7A",
+                                  "secondary":  "#FFF1DA",
+                                  "accent":  "#2FB5AC",
+                                  "outline":  "#5A2D33",
+                                  "cheek":  "#FF6B7D",
+                                  "eye":  "#2C1A22",
+                                  "spike":  "#E8734F",
+                                  "mud":  "#8A4B3A",
+                                  "spot":  "#E8734F"
+                              },
+                  "features":  {
+                                   "gills":  true,
+                                   "tail":  true,
+                                   "backSpikes":  false,
+                                   "outline":  true,
+                                   "mud":  true,
+                                   "spots":  false,
+                                   "tooth":  true,
+                                   "nostrils":  false,
+                                   "shine":  false
+                               },
+                  "equipment":  {
+                                    "head":  null,
+                                    "face":  null,
+                                    "neck":  null,
+                                    "back":  null,
+                                    "handR":  null,
+                                    "handL":  null
+                                },
+                  "itemParams":  {
+
+                                 },
+                  "expression":  "neutral"
+              },
+    "customMilk":  {
+                       "character":  "doro",
+                       "version":  "0.3.0",
+                       "body":  {
+                                    "scale":  1,
+                                    "height":  1,
+                                    "width":  1.3,
+                                    "bellySize":  1,
+                                    "armLength":  0.5,
+                                    "legLength":  0.16,
+                                    "tailLength":  0.95,
+                                    "gillSize":  1,
+                                    "eyeSize":  1.05,
+                                    "eyeSpacing":  1.5,
+                                    "mouthWidth":  1.5,
+                                    "faceScale":  1,
+                                    "tuft":  0
+                                },
+                       "palette":  {
+                                       "primary":  "#FFF3DE",
+                                       "secondary":  "#FFFDF6",
+                                       "accent":  "#00aa55",
+                                       "outline":  "#4A3230",
+                                       "cheek":  "#123456",
+                                       "eye":  "#2A1F22",
+                                       "spike":  "#F2C9A0",
+                                       "mud":  "#A0673F",
+                                       "spot":  "#F2D3A8"
+                                   },
+                       "features":  {
+                                        "gills":  true,
+                                        "tail":  true,
+                                        "backSpikes":  false,
+                                        "outline":  true,
+                                        "mud":  false,
+                                        "spots":  true,
+                                        "tooth":  true,
+                                        "nostrils":  false,
+                                        "shine":  false
+                                    },
+                       "equipment":  {
+                                         "head":  "fossilHelm",
+                                         "face":  null,
+                                         "neck":  null,
+                                         "back":  null,
+                                         "handR":  "sign",
+                                         "handL":  null
+                                     },
+                       "itemParams":  {
+                                          "handR":  {
+                                                        "text":  "測試"
+                                                    }
+                                      },
+                       "expression":  "happy"
+                   },
+    "customSky":  {
+                      "character":  "doro",
+                      "version":  "0.3.0",
+                      "body":  {
+                                   "scale":  1,
+                                   "height":  1.2,
+                                   "width":  1,
+                                   "bellySize":  1,
+                                   "armLength":  0.27,
+                                   "legLength":  0.16,
+                                   "tailLength":  0.95,
+                                   "gillSize":  1,
+                                   "eyeSize":  1.05,
+                                   "eyeSpacing":  1.5,
+                                   "mouthWidth":  1.5,
+                                   "faceScale":  1,
+                                   "tuft":  3
+                               },
+                      "palette":  {
+                                      "primary":  "#c05a5a",
+                                      "secondary":  "#FFF4DA",
+                                      "accent":  "#FFD25E",
+                                      "outline":  "#2B4058",
+                                      "cheek":  "#FF9FB0",
+                                      "eye":  "#1C2333",
+                                      "spike":  "#3E93C6",
+                                      "mud":  "#112233",
+                                      "spot":  "#3E93C6"
+                                  },
+                      "features":  {
+                                       "gills":  false,
+                                       "tail":  true,
+                                       "backSpikes":  false,
+                                       "outline":  true,
+                                       "mud":  true,
+                                       "spots":  false,
+                                       "tooth":  true,
+                                       "nostrils":  false,
+                                       "shine":  false
+                                   },
+                      "equipment":  {
+                                        "head":  null,
+                                        "face":  null,
+                                        "neck":  null,
+                                        "back":  null,
+                                        "handR":  null,
+                                        "handL":  "umbrella"
+                                    },
+                      "itemParams":  {
+
+                                     },
+                      "expression":  "neutral"
+                  },
+    "customSkyAccent":  {
+                            "character":  "doro",
+                            "version":  "0.3.0",
+                            "body":  {
+                                         "scale":  1,
+                                         "height":  1,
+                                         "width":  1,
+                                         "bellySize":  1,
+                                         "armLength":  0.27,
+                                         "legLength":  0.16,
+                                         "tailLength":  0.95,
+                                         "gillSize":  1,
+                                         "eyeSize":  1.05,
+                                         "eyeSpacing":  1.5,
+                                         "mouthWidth":  1.5,
+                                         "faceScale":  1,
+                                         "tuft":  0
+                                     },
+                            "palette":  {
+                                            "primary":  "#7CCBF3",
+                                            "secondary":  "#FFF4DA",
+                                            "accent":  "#ff00aa",
+                                            "outline":  "#2B4058",
+                                            "cheek":  "#FF9FB0",
+                                            "eye":  "#1C2333",
+                                            "spike":  "#3E93C6",
+                                            "mud":  "#8A5A3C",
+                                            "spot":  "#3E93C6"
+                                        },
+                            "features":  {
+                                             "gills":  true,
+                                             "tail":  true,
+                                             "backSpikes":  false,
+                                             "outline":  true,
+                                             "mud":  true,
+                                             "spots":  false,
+                                             "tooth":  true,
+                                             "nostrils":  false,
+                                             "shine":  false
+                                         },
+                            "equipment":  {
+                                              "head":  null,
+                                              "face":  null,
+                                              "neck":  null,
+                                              "back":  null,
+                                              "handR":  null,
+                                              "handL":  null
+                                          },
+                            "itemParams":  {
+
+                                           },
+                            "expression":  "neutral"
+                        },
+    "customPeach":  {
+                        "character":  "doro",
+                        "version":  "0.3.0",
+                        "body":  {
+                                     "scale":  1,
+                                     "height":  1,
+                                     "width":  1,
+                                     "bellySize":  1,
+                                     "armLength":  0.27,
+                                     "legLength":  0.16,
+                                     "tailLength":  0.95,
+                                     "gillSize":  1,
+                                     "eyeSize":  1.05,
+                                     "eyeSpacing":  1.5,
+                                     "mouthWidth":  1.5,
+                                     "faceScale":  1,
+                                     "tuft":  0
+                                 },
+                        "palette":  {
+                                        "primary":  "#FF9F7A",
+                                        "secondary":  "#ffd2aa",
+                                        "accent":  "#2FB5AC",
+                                        "outline":  "#5A2D33",
+                                        "cheek":  "#FF6B7D",
+                                        "eye":  "#2C1A22",
+                                        "spike":  "#E8734F",
+                                        "mud":  "#8A4B3A",
+                                        "spot":  "#E8734F"
+                                    },
+                        "features":  {
+                                         "gills":  true,
+                                         "tail":  true,
+                                         "backSpikes":  false,
+                                         "outline":  true,
+                                         "mud":  true,
+                                         "spots":  false,
+                                         "tooth":  false,
+                                         "nostrils":  false,
+                                         "shine":  true
+                                     },
+                        "equipment":  {
+                                          "head":  null,
+                                          "face":  null,
+                                          "neck":  null,
+                                          "back":  null,
+                                          "handR":  null,
+                                          "handL":  null
+                                      },
+                        "itemParams":  {
+
+                                       },
+                        "expression":  "neutral"
+                    }
+}

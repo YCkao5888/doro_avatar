@@ -165,7 +165,53 @@ async function bubble(){ // every line of the script: bubble against title, subt
     say.call(r.avatar,lines.reduce((a,b)=>a.length>b.length?a:b),9999);await sleep(300);
   }
 }
-const fn={mutate,race,pet,themes,kiosk,bubble};
+async function migrate(){ // user data: every field of every save, against an expectation written from the rules, not from the code under test
+  const {loadCharacter}=await import('/packages/core/character.js'),{Avatar}=await import('/packages/core/avatar.js'),ch=await loadCharacter('/character/doro/character.json');
+  const v3=await(await fetch('fixtures/snapshot-0.3.0.json')).json(),clone=o=>JSON.parse(JSON.stringify(o)),base={milk:'milk',sky:'sky',peach:'peach',customMilk:'milk',customSky:'sky',customSkyAccent:'sky',customPeach:'peach'};
+  ok('前提：fixture 是 0.3.0、現行版本不同',Object.keys(base).every(k=>v3[k].version==='0.3.0')&&ch.version!=='0.3.0',ch.version);
+  const want=k=>{const s=v3[k],t=base[k],w=clone(s);w.version=ch.version;for(const c in s.palette)if(s.palette[c]===v3.themes[t][c])w.palette[c]=ch.themes[t].palette[c];for(const f in s.features)if(s.features[f]===v3.features[f])w.features[f]=ch.features[f];for(const b in s.body)if(s.body[b]===v3.body[b])w.body[b]=ch.body[b];return w};
+  const diff=(a,b,p='')=>Object.keys({...a,...b}).flatMap(k=>a?.[k]&&typeof a[k]==='object'?diff(a[k],b?.[k],p+k+'.'):a?.[k]===b?.[k]?[]:[`${p}${k}: 得到 ${a?.[k]}，應為 ${b?.[k]}`]);
+  const from=(s,pre)=>{const a=new Avatar(ch);if(pre)a.setPalette(ch.themes[pre].palette),a.setFeatures({mud:true});a.applySnapshot(clone(s));return a.snapshot()};
+  for(const k in base){const d=diff(from(v3[k]),want(k));ok(`0.3.0 ${k} 逐欄位符合規則`,!d.length,d.join('；')||JSON.stringify(from(v3[k]).palette).replace(/["{}]/g,''))}
+  for(const k in base)for(const pre of['milk','sky','peach']){const d=diff(from(v3[k],pre),want(k));if(d.length)ok(`0.3.0 ${k} 載入前是 ${pre}`,false,d.join('；'))}ok('載入前的配色與泥巴鞋狀態不影響結果（21 種組合）',!checks.some(c=>/載入前是/.test(c.name)));
+  for(const k in base){const once=from(v3[k]),d=diff(from(once),once);if(d.length)ok(`${k} 存檔後再載入`,false,d.join('；'))}ok('遷移後再存再載入不再變動',!checks.some(c=>/存檔後再載入/.test(c.name)));
+  const o2=from(old.plain),m=ch.themes.milk.palette;ok('0.2.0 預設存檔 → 牛奶白、裸腳',eq(o2.palette,m)&&eq(o2.features,ch.features)&&eq(o2.body,ch.body),JSON.stringify(o2.features));
+  const o2c=from(old.custom);ok('0.2.0 自訂存檔保留改過的值，泥巴鞋關',o2c.palette.primary==='#c05a5a'&&o2c.palette.eye==='#103010'&&!o2c.features.mud&&eq({...o2c.palette,primary:0,eye:0},{...m,primary:0,eye:0})&&o2c.body.width===1.3&&o2c.body.armLength===.5&&o2c.equipment.handR==='sign'&&o2c.itemParams.handR.text==='測試');
+  const n=new Avatar(ch);n.setFeatures({mud:true});n.setPalette({accent:'#FFD25E'});const ns=n.snapshot();ok('現行版存檔：刻意開的泥巴鞋與舊鰓色不會被改',!diff(from(ns),ns).length);
+  const tr=clone(v3.milk);tr.palette.accent='#ffd25e';ok('牛奶白使用者用色票自選 #ffd25e（天空藍舊鰓色）要保留',from(tr).palette.accent==='#ffd25e',from(tr).palette.accent);
+  const tr2=clone(v3.milk);tr2.palette.accent='#FFD25E';ok('同上，大寫（只可能來自手寫或程式設定的存檔）',from(tr2).palette.accent==='#FFD25E',from(tr2).palette.accent);
+  // negative control: without the legacy table the same expectation must fail
+  const nc={...ch,legacyDefaults:{}},a=new Avatar(nc);a.applySnapshot(clone(v3.sky));const bad=diff(a.snapshot(),want('sky'));ok('反向驗證：拿掉 legacyDefaults 會被抓到',bad.length===3,bad.join('；'));
+  const vs=new Avatar({...ch,version:'0.3.0'}).snapshot().version;ok('反向驗證：匯出版本若停在舊版會被抓到',vs!==ch.version);
+  // real pages reading localStorage
+  const K='avatar:snapshot:doro';
+  for(const k of['sky','customMilk']){localStorage.setItem(K,JSON.stringify(v3[k]));
+    for(const[p,css]of[['/apps/studio/','width:1200px;height:700px'],['/apps/embed/demo.html','width:900px;height:340px'],['/apps/kiosk/','width:1000px;height:700px']]){
+      const f=await open(p,w=>w.document.querySelector('svg.avatar-2d,canvas.avatar-3d'),css),w=f.contentWindow;let A=w.avatar||(p.includes('embed')&&(await until(()=>w.AvatarPet,'pet')).avatar);
+      if(!A){const M=await w.eval("import('/packages/renderer-3d/three-renderer.js')");let r;const o=M.ThreeRenderer.prototype.frame;M.ThreeRenderer.prototype.frame=function(...x){r=this;return o.apply(this,x)};A=(await until(()=>r,'kiosk')).avatar}
+      await sleep(500);const s=A.snapshot(),x=want(k),d=['palette','features','body'].flatMap(q=>diff(s[q],x[q],q+'.'));ok(`真實頁面 ${p} 讀到 0.3.0 ${k}`,!d.length&&localStorage.getItem(K)===JSON.stringify(v3[k]),d.join('；')||'原存檔未被改寫');
+      if(p.includes('studio')){const on=[...w.document.querySelectorAll('#themes button.on')].map(b=>b.title).join();ok(`Studio 配色按鈕（${k}）`,on===(k==='sky'?'sky':''),on||'無')}
+    }}
+  localStorage.clear();
+}
+async function shoes(){
+  localStorage.clear();const f=await open('/apps/studio/?view=both',w=>w.avatar&&w.document.querySelector('canvas.avatar-3d')&&w.document.querySelector('#themes button'),'width:1400px;height:800px'),w=f.contentWindow,d=w.document,A=w.avatar;
+  const T=await w.eval("import('/packages/renderer-3d/three-renderer.js')");let r;const o=T.ThreeRenderer.prototype.frame;T.ThreeRenderer.prototype.frame=function(...a){r=this;return o.apply(this,a)};await until(()=>r,'renderer');
+  const lab=[...d.querySelectorAll('label')].filter(l=>/泥巴/.test(l.textContent)),box=lab.find(l=>l.querySelector('[type=checkbox]'))?.querySelector('input'),sw=lab.find(l=>l.querySelector('[type=color]'))?.querySelector('input');
+  ok('開關與色票都叫「泥巴鞋」',box&&sw&&lab.every(l=>l.textContent.trim()==='泥巴鞋'),lab.map(l=>l.textContent.trim()).join());
+  const feet=()=>{const L=d.querySelector('#pane2d [data-part=legR]'),m=[];r.parts.legR.traverse(x=>{if(x.isMesh&&!x.userData.outline)m.push(x)});return{fill:L.querySelector('ellipse').getAttribute('fill'),toes2:L.querySelectorAll('path').length,toes3:m.length-1,c3:'#'+m.find(x=>/Sphere/.test(x.geometry.type)||x.geometry.attributes.position.count>300)?.material.color.getHexString()}};
+  await sleep(300);const cur=()=>[...d.querySelectorAll('label')].filter(l=>/泥巴/.test(l.textContent)).find(l=>l.querySelector('[type=checkbox]')).querySelector('input');
+  let x=feet();ok('預設裸腳：關閉、兩條趾線、膚色',!A.features.mud&&!box.checked&&x.toes2===2&&x.toes3===2&&/limb/.test(x.fill)&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x));
+  const btn=id=>[...d.querySelectorAll('#themes button')].find(b=>b.title===id);
+  for(const id of['sky','peach','milk']){btn(id).click();await sleep(200);x=feet();ok(`切 ${id} 不會打開泥巴鞋、腳跟著膚色`,!A.features.mud&&!cur().checked&&x.toes2===2&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x))}
+  sw.value='#335577';sw.dispatchEvent(new w.Event('input',{bubbles:true}));await sleep(100);ok('改泥巴鞋色票不會打開它',!A.features.mud);btn('milk').click();
+  cur().click();await sleep(250);x=feet();ok('打開泥巴鞋：無趾線、泥巴色',A.features.mud&&!x.toes2&&!x.toes3&&/mud/.test(x.fill)&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x));
+  for(const id of['sky','peach']){btn(id).click();await sleep(200);x=feet();ok(`已打開時切 ${id} 仍保持，並換成該配色的泥巴色`,A.features.mud&&cur().checked&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x))}
+  d.querySelector('#saveLocal').click();w.location.reload();await sleep(300);await until(()=>f.contentWindow.avatar&&f.contentWindow.avatar!==A&&f.contentDocument.readyState==='complete','重載');ok('存檔重開仍開著',f.contentWindow.avatar.features.mud===true);
+  f.contentDocument.querySelector('#reset').click();ok('重設後關閉',f.contentWindow.avatar.features.mud===false);localStorage.clear();
+  const ch=A.character;ok('天空藍鰓 #FFE45C',ch.themes.sky.palette.accent==='#FFE45C');
+}
+const fn={mutate,race,pet,themes,kiosk,bubble,migrate,shoes};
 for(const p of parts)try{await fn[p]()}catch(e){ok(p+' 流程中斷',false,e.stack||e)}
 R.console=(window.__frameLogs||[]).filter(l=>!window.__expect?.test(l));ok('console 無非預期訊息（'+parts+'）',!R.console.length,R.console.length+' 則');
 __qa.result=R;__qa.status='ready';

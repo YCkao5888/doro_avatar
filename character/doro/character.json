@@ -2,14 +2,14 @@
   "$schema": "../schema/character.schema.json",
   "id": "doro",
   "name": "嘟嚕 Doro",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "profile": {
     "species": "泥沼蠑螈（原創）",
     "baseHeightCm": 40,
     "personality": "慢半拍、愛發呆、遇到難題會抱頭，但其實很可靠",
     "likes": ["泥巴浴", "下雨天", "午睡", "撿漂亮的骨頭化石"],
-    "intro": "我是嘟嚕！住在沼澤邊的泥沼蠑螈，腳上的泥巴是剛泡完澡的證明。",
-    "signature": "圓滾滾的大頭、懶得理你的平眼皮、一顆小歪牙、圓指外鰓、泥巴腳"
+    "intro": "我是嘟嚕！住在沼澤邊的泥沼蠑螈，走到哪都光著腳。",
+    "signature": "圓滾滾的大頭、懶得理你的平眼皮、一顆小歪牙、圓指外鰓、光腳丫"
   },
   "palette": {
     "primary": "#FFF3DE",
@@ -24,7 +24,7 @@
   },
   "themes": {
     "milk": { "name": "牛奶白", "palette": { "primary": "#FFF3DE", "secondary": "#FFFDF6", "accent": "#FF7B54", "outline": "#4A3230", "cheek": "#FFA3A3", "eye": "#2A1F22", "spike": "#F2C9A0", "mud": "#A0673F", "spot": "#F2D3A8" } },
-    "sky": { "name": "天空藍", "palette": { "primary": "#7CCBF3", "secondary": "#FFF4DA", "accent": "#FFD25E", "outline": "#2B4058", "cheek": "#FF9FB0", "eye": "#1C2333", "spike": "#3E93C6", "mud": "#8A5A3C", "spot": "#3E93C6" } },
+    "sky": { "name": "天空藍", "palette": { "primary": "#7CCBF3", "secondary": "#FFF4DA", "accent": "#FFE45C", "outline": "#2B4058", "cheek": "#FF9A8C", "eye": "#1C2333", "spike": "#3E93C6", "mud": "#8A5A3C", "spot": "#3E93C6" } },
     "peach": { "name": "蜜桃橘", "palette": { "primary": "#FF9F7A", "secondary": "#FFF1DA", "accent": "#2FB5AC", "outline": "#5A2D33", "cheek": "#FF6B7D", "eye": "#2C1A22", "spike": "#E8734F", "mud": "#8A4B3A", "spot": "#E8734F" } }
   },
   "body": {
@@ -47,13 +47,17 @@
     "tail": true,
     "backSpikes": false,
     "outline": true,
-    "mud": true,
+    "mud": false,
     "spots": false,
     "tooth": true,
     "nostrils": false,
     "shine": false
   },
   "legacyDefaults": {
+    "0.3.0": {
+      "features": { "mud": true },
+      "themes": { "sky": { "accent": "#FFD25E", "cheek": "#FF9FB0" } }
+    },
     "unversioned": {
       "palette": { "primary": "#84bcd0", "secondary": "#f4ecd6", "accent": "#ef8aa0", "outline": "#34404e", "cheek": "#ff9aae", "eye": "#201b26", "spike": "#6a9ab0", "mud": "#8b6b50", "spot": "#5d93a9" },
       "body": { "scale": 1, "height": 0.96, "width": 1.06, "bellySize": 1, "armLength": 0.34, "legLength": 0.22, "tailLength": 0.95, "gillSize": 1.05, "eyeSize": 0.85, "eyeSpacing": 1.32, "mouthWidth": 1.5, "faceScale": 1, "tuft": 0 },

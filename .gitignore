@@ -6,6 +6,7 @@ Thumbs.db
 
 # 測試原始截圖(可用 tests/visual/run-visual.ps1 重新產生);精選對照圖仍納入版本
 artifacts/doro/round1/*/
-!artifacts/doro/round1/round2/
-artifacts/doro/round1/round2/*/
+!artifacts/doro/round1/round[0-9]*/
+artifacts/doro/round1/round[0-9]*/*/
+artifacts/doro/round1/round[0-9]*/*.json
 artifacts/**/manifest-*.json

@@ -61,9 +61,11 @@
 - `slots`: head, face, neck, back, handR, handL（手持物通常寫兩隻手）。
 - `svg`: 2D 圖形，以掛點為原點、50px＝1 單位。`back` 可另加 `svgFront`（畫在身體前面，例如背帶）。
 - `mesh`: 3D 基本形狀清單：`sphere / box / cylinder / cone / torus / capsule / plane / text`，
-  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用，例如頭盔邊 0.14）。
+  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
   `text` 型用 `text`、`size:[w,h]`、`color`、`bg`。
 - 手持物：`"orient": "upright"` 讓物品永遠保持直立（雨傘、看板），`rotate` 為傾斜角度。
+- 高的手持物（傘、看板、旗）要跟著身高變長：3D 零件加 `"rise": true`（整件上移），桿子用 `"rise": "stretch"`（圓柱變長）；2D 用 `{{rise}}`（px）上移或加長。身高 1 以下為 0。
+- 背帶用 `{ "type": "strap", "points": [[x, y], …], "width": 0.13, "color": … }`：座標從身體中心算起，自動貼在身體正面。
 - `{{xxx}}` 會被替換為配色（primary、outline…）或 `params` 的值，參數會自動出現在工作室。
 
 各掛點原點：
@@ -90,9 +92,9 @@
 
 ## 外觀特徵與配色
 
-`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（只在 3D 背面）、`outline` 描邊、`mud` 泥巴腳、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 高光線。
+`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（只在 3D 背面）、`outline` 描邊、`mud` 泥巴鞋（預設關，光腳）、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 高光線。
 
-`palette`：`primary` 主色、`secondary` 肚子、`accent` 鰓、`outline`、`cheek`、`eye`、`spike` 背鰭、`mud` 泥巴、`spot` 斑點。陰影與高光由主色自動推算（`packages/core/color.js`），不用另外設定。
+`palette`：`primary` 主色、`secondary` 肚子、`accent` 鰓、`outline`、`cheek`、`eye`、`spike` 背鰭、`mud` 泥巴鞋、`spot` 斑點。陰影與高光由主色自動推算（`packages/core/color.js`），不用另外設定。
 
 `themes`：內建配色組，例如 `"milk": { "name": "牛奶白", "palette": { ... } }`，會變成工作室「配色」上方的按鈕；`palette` 仍是預設配色。
 
@@ -118,5 +120,5 @@
 ## 存檔格式
 
 - `snapshot.json`：使用者客製（身形、配色、裝備、表情），`Avatar.snapshot()` / `applySnapshot()`。
-- 改版時若更動預設造型，把舊預設放進 `character.json` 的 `legacyDefaults`（鍵為存檔的 `version`；沒有版本的舊存檔用 `unversioned`）。讀檔時仍等於舊預設的欄位會改用新預設，使用者改過的值保留。
+- 改版時若更動預設造型，把舊預設放進 `character.json` 的 `legacyDefaults`（鍵為存檔的 `version`；沒有版本的舊存檔用 `unversioned`）。讀檔時仍等於舊預設的欄位會改用新預設，使用者改過的值保留。配色組改色時寫在同一處的 `themes`（例如 `"themes": { "sky": { "accent": "舊色" } }`），會換成該配色組的新色。
 - `character.json`：完整角色定義；工作室的「匯出完整 character.json」會把客製結果寫進 defaults。

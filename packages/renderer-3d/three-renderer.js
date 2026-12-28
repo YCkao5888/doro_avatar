@@ -13,7 +13,7 @@ import { applyTemplate, itemVars } from '../core/character.js';
 import { shade } from '../core/color.js';
 import {
   bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
-  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE,
+  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES,
 } from '../core/body-shape.js';
 
 const DEG = Math.PI / 180;
@@ -248,6 +248,30 @@ export function buildPrimitive(pr, vars) {
   return m;
 }
 
+/** GLSL weight for "outlineLift": one depth for the whole outline, or [upper half, lower half]. */
+function liftWeight(pr, mesh) {
+  const [up, low] = [].concat(pr.outlineLift, pr.outlineLift), n = v => v.toFixed(4);
+  const y = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion.clone().invert());
+  return `mix(${n(low)}, ${n(up)}, smoothstep(-0.02, 0.02, dot(position, vec3(${n(y.x)}, ${n(y.y)}, ${n(y.z)}))))`;
+}
+
+/** Item part marked "rise": moved up with a tall body, or ("stretch") a pole made longer. */
+function raised(pr, by) {
+  const [x, y, z] = pr.pos || [0, 0, 0];
+  if (pr.rise !== 'stretch') return { ...pr, pos: [x, y + by, z] };
+  const args = [...pr.args]; args[2] += by; // cylinder height
+  return { ...pr, args, pos: [x, y + by / 2, z] };
+}
+
+/** Band lying on the front of the body: points [x, y] from the body center, as in the 2D drawing. */
+function strapMesh(L, pr, vars) {
+  const pts = pr.points.map(([x, y]) => {
+    const [th, ph] = surfaceAt(L, x, y);
+    return new THREE.Vector3(...surfacePoint(L, th, ph)).addScaledVector(new THREE.Vector3(...surfaceNormal(L, th, ph)), 0.01);
+  });
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, pr.width / 2, 10), plainMat(applyTemplate(pr.color, vars)));
+}
+
 export class ThreeRenderer {
   /**
    * @param {HTMLElement} container
@@ -456,6 +480,10 @@ export class ThreeRenderer {
       foot.scale.set(...size);
       foot.position.set(s * x, y - L.cy, z);
       leg.add(outline(foot));
+      if (!F.mud) for (const k of [-1, 1]) { // toe lines over the front of the foot
+        const w = Math.sqrt(1 - TOES.x ** 2), pts = [28, 8, -12].map(a => new THREE.Vector3(k * TOES.x, Math.sin(a * DEG) * w, Math.cos(a * DEG) * w).multiply(foot.scale).add(foot.position));
+        leg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.016, 6), new THREE.MeshBasicMaterial({ color: ol || shade(p.primary, -0.2) })));
+      }
       if (b.legLength > 0.38) {
         const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, L.legH + 0.2, 18), footMat);
         c.position.set(s * x, y - L.cy + (L.legH + 0.2) / 2, z * 0.5);
@@ -514,10 +542,12 @@ export class ThreeRenderer {
         g.userData.upright = it.orient === 'upright';
         parts[slot + 'Item'] = g;
       }
-      for (const pr of it.mesh) {
+      for (let pr of it.mesh) {
+        if (pr.type === 'strap') { tilt.add(outline(strapMesh(L, pr, vars), 0.02)); continue; }
+        if (pr.rise) pr = raised(pr, L.itemRise);
         const m = buildPrimitive(pr, vars);
         target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) ? outline(m) : m);
-        if (pr.outlineLift && ol) liftOutline(m.children[0].material, pr.outlineLift);
+        if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr, m));
       }
       anchors[slot].add(g);
     }
@@ -544,7 +574,7 @@ export class ThreeRenderer {
     const av = this.avatar;
     for (const k of ['R', 'L']) {
       const arm = this.parts['arm' + k], d = arm.userData, slot = 'hand' + k, id = av.equipment[slot];
-      const A = solveArm(this.L, av.body, P['arm' + k], P['hold' + k], id && av.character.equipment[id]);
+      const A = solveArm(this.L, av.body, P['arm' + k], P['hold' + k], id && av.character.equipment[id], d.side, P);
       if (d.lift) d.lift.value = P['hold' + k] > 0 && !id ? LOOK.outline.holdLift * Math.min(1, P['hold' + k]) : 0;
       arm.position.set(d.side * A.shoulder[0], A.shoulder[1], A.shoulder[2]);
       arm.rotation.set(-A.lean * DEG, 0, d.side * A.angle * DEG);

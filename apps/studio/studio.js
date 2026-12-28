@@ -30,8 +30,8 @@ async function ensure3D() {
 }
 ensure3D();
 
-const LABELS = { gills: '鰓', tail: '尾巴', backSpikes: '背鰭', outline: '描邊', mud: '泥巴腳', spots: '斑點', tooth: '歪牙', nostrils: '鼻孔', shine: '高光線' };
-const PALETTE_LABELS = { primary: '主色', secondary: '肚子', accent: '鰓色', outline: '描邊', cheek: '腮紅', eye: '眼睛', spike: '背鰭', mud: '泥巴', spot: '斑點' };
+const LABELS = { gills: '鰓', tail: '尾巴', backSpikes: '背鰭', outline: '描邊', mud: '泥巴鞋', spots: '斑點', tooth: '歪牙', nostrils: '鼻孔', shine: '高光線' };
+const PALETTE_LABELS = { primary: '主色', secondary: '肚子', accent: '鰓色', outline: '描邊', cheek: '腮紅', eye: '眼睛', spike: '背鰭', mud: '泥巴鞋', spot: '斑點' };
 
 // ---------- header ----------
 $('#charName').textContent = character.name;

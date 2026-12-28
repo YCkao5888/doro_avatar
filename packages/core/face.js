@@ -5,6 +5,8 @@
 // To add a new eye/mouth style: add a case below and use its name in an
 // expressions pack. Nothing else needs to change.
 
+import { isCool } from './color.js';
+
 export const U = 50;
 export const FACE_BOX = [-90, -60, 180, 120]; // viewBox that contains every face part
 
@@ -16,7 +18,7 @@ const BLINKABLE = new Set(['lazy', 'panic', 'dot', 'blank', 'wide', 'sleepy']);
 
 // ---------- face proportions (px, before eyeSize / mouthWidth) ----------
 const FACE = {
-  ex: 15.2, w: 8, mouthY: 4, line: 2.4, eyeHalf: 9.6, sweat: [9, -17], bulge: 0,
+  ex: 15.2, w: 8, mouthY: 4, line: 2.4, eyeHalf: 9.6, sweat: [9, -19], bulge: 0,
   lazy: { rx: 5.2, ry: 5.6, lid: 7, lidW: 2.4, drop: 0.8, sag: 4 },
   panic: { rx: 8.5, ry: 10, dx: 1.8, dy: 1.6, r: 2.1 },
   dull: w => `M ${-0.55 * w},0 Q 0,0.6 ${0.55 * w},1.2`,
@@ -160,8 +162,8 @@ function brows(style, ex, y, p) {
   }
 }
 
-const drop = (x, y, s = 1) =>
-  `<path transform="translate(${x},${y}) scale(${s})" d="M 0,-8 Q 6,0 4,4 A 4.5,4.5 0 1,1 -4,4 Q -6,0 0,-8 Z" fill="#7cc8ff" stroke="#3d8fd1" stroke-width="1.2"/>`;
+const drop = (x, y, p, s = 1) =>
+  `<path transform="translate(${x},${y}) scale(${s})" d="M 0,-8 Q 6,0 4,4 A 4.5,4.5 0 1,1 -4,4 Q -6,0 0,-8 Z" fill="#C4EBFF" stroke="${p.outline}" stroke-width="1.8"/>`;
 
 /** Inner SVG markup of a face (no <svg> wrapper). */
 export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
@@ -169,14 +171,15 @@ export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
   const eyes = blink && BLINKABLE.has(expr.eyes) ? 'closed' : expr.eyes;
   let out = '';
   // chubby cheeks: always a faint flush, stronger when the expression asks for blush
-  for (const k of [-1, 1]) out += `<ellipse cx="${k * (ex + 7)}" cy="8" rx="6" ry="3.6" fill="${palette.cheek}" opacity="${expr.blush ? 0.95 : 0.55}"/>`;
+  const flush = expr.blush ? 0.95 : isCool(palette.primary) ? 0.85 : 0.55; // thin pink over blue skin would turn purple
+  for (const k of [-1, 1]) out += `<ellipse cx="${k * (ex + 7)}" cy="8" rx="6" ry="3.6" fill="${palette.cheek}" opacity="${flush}"/>`;
   out += eye(eyes, -ex, ey, s, palette, -1) + eye(eyes, ex, ey, s, palette, 1);
   out += brows(expr.brows, ex, ey - 12 * s, palette);
   if (features.nostrils) out += [-2.5, 2.5].map(x => `<ellipse cx="${x}" cy="${my - 8.5}" rx="1" ry="0.8" fill="${palette.eye}" opacity="0.7"/>`).join('');
   out += mouth(expr.mouth, my, w, palette);
   if (features.tooth) out += tooth(expr.mouth, my, w, palette);
-  if (expr.tear) out += drop(ex + 1, ey + 12, 0.7);
-  if (expr.sweat) out += drop(ex + FACE.sweat[0], ey + FACE.sweat[1], 0.8);
+  if (expr.tear) out += drop(ex + 1, ey + 12, palette, 0.7);
+  if (expr.sweat) out += drop(ex + FACE.sweat[0], ey + FACE.sweat[1], palette, 0.8);
   const fs = body.faceScale;
   return fs === 1 ? out : `<g transform="scale(${fs})">${out}</g>`;
 }
