@@ -4,15 +4,24 @@
 import { AvatarView } from '../../packages/ui/view.js';
 import { PetBrain } from '../../packages/core/behavior.js';
 import { SLOTS, SLOT_LABELS } from '../../packages/core/character.js';
+import { bodyLayout, gillFingers } from '../../packages/core/body-shape.js';
+import { U } from '../../packages/core/face.js';
 
 const host = window.petHost || {
   settings: async () => ({ mode: new URLSearchParams(location.search).get('mode') || '2d', size: 1 }),
-  saveSnapshot() {}, setIgnoreMouse() {}, walkBy() {}, dragStart() {}, dragEnd() {},
+  saveSnapshot() {}, setBody() {}, setAsleep() {}, setIgnoreMouse() {}, walkBy() {}, dragStart() {}, dragEnd() {},
   setMenuModel() {}, showMenu() {}, onCommand() {},
 };
 
 const settings = await host.settings();
-const view = await AvatarView.create(document.getElementById('pet'), { mode: settings.mode, snapshot: settings.snapshot, maxFps: 60 });
+const box = document.getElementById('pet'), hit = document.getElementById('hit');
+const { stage = { width: 1, height: 1 }, margin = { side: 0, top: 0 } } = settings;
+box.style.inset = `${100 * margin.top / (stage.height + margin.top)}% ${100 * margin.side / (stage.width + 2 * margin.side)}% 0`;
+const view = await AvatarView.create(box, {
+  mode: settings.mode, snapshot: settings.snapshot, maxFps: 60, pixelRatioCap: 1.5,
+  bleed: { top: margin.top / stage.height, side: margin.side / stage.width },
+  shadowColor: '#05070A', // the desktop behind it may be dark
+});
 const av = view.avatar;
 const C = av.character;
 
@@ -35,15 +44,22 @@ function tick(now) {
 }
 brain.start();
 
-// ---------- mouse: click-through except over the pet ----------
-const hit = document.getElementById('hit');
+// ---------- mouse: click-through except on the drawn character ----------
+function onCharacter(x, y) {
+  if (view.mode !== '3d') return document.elementsFromPoint(x, y).some(el => el.closest('.avatar-2d') && !el.closest('svg.avatar-2d > [data-part="shadow"], [data-part="effect"]') && el.localName !== 'svg');
+  const canvas = box.querySelector('canvas'), gl = view.renderer?.renderer.getContext();
+  if (!canvas || !gl) return false;
+  const r = canvas.getBoundingClientRect(), k = canvas.width / r.width, px = new Uint8Array(4);
+  gl.readPixels((x - r.x) * k, canvas.height - 1 - (y - r.y) * k, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return px[3] > 200; // the ground shadow is fainter
+}
 let over = false, down = null;
-const setOver = v => { if (v !== over && !down) { over = v; host.setIgnoreMouse(!v); } };
-addEventListener('mousemove', e => setOver(e.target === hit));
+const setOver = v => { if (v !== over && !down) { over = v; hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
+addEventListener('mousemove', e => { if (!down) setOver(onCharacter(e.clientX, e.clientY)); }); // the browser sends at most one per frame
 document.documentElement.addEventListener('mouseleave', () => setOver(false));
 
 hit.addEventListener('pointerdown', e => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || !over) return;
   down = { x: e.screenX, y: e.screenY, dragging: false };
   hit.setPointerCapture(e.pointerId); // keep receiving the release even if the window lags behind the cursor
 });
@@ -56,11 +72,53 @@ hit.addEventListener('pointermove', e => {
 function release(e) {
   if (!down) return;
   const { dragging } = down;
-  down = null; hit.style.cursor = '';
+  down = null; hit.style.cursor = over ? 'grab' : '';
   if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') brain.poke();
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.addEventListener(type, release);
-hit.addEventListener('contextmenu', e => { e.preventDefault(); host.showMenu(); });
+hit.addEventListener('contextmenu', e => { e.preventDefault(); if (over) host.showMenu(); });
+
+// ---------- where the body is, for screen edges ----------
+/** Screen edges are checked against the body: gills, head and feet at rest, without hats or held items. */
+function measureBody() {
+  if (!view.renderer?.loop?.frames) return measureSoon(); // nothing drawn yet
+  const L = bodyLayout(av.body), s = av.body.scale, R = view.renderer;
+  const half = (av.features.gills ? Math.max(L.headHalf, L.gill[0] + Math.max(...gillFingers(av.body).map(f => f[1]))) : L.headHalf) * s, top = L.top * s;
+  const st = box.getBoundingClientRect();
+  let at; // units (x right, y up from the floor) -> page
+  if (view.mode === '3d') {
+    const c = box.querySelector('canvas')?.getBoundingClientRect();
+    if (!c || !R.camera) return;
+    const V = R.camera.matrixWorldInverse.elements, P = R.camera.projectionMatrix.elements;
+    const mul = (m, v) => [0, 1, 2, 3].map(i => m[i] * v[0] + m[i + 4] * v[1] + m[i + 8] * v[2] + m[i + 12] * v[3]);
+    at = (x, y) => { const p = mul(P, mul(V, [x, y, y ? 0 : L.foot.z + L.foot.size[2], 1])); return [c.x + (p[0] / p[3] + 1) / 2 * c.width, c.y + (1 - p[1] / p[3]) / 2 * c.height]; };
+  } else {
+    const m = box.querySelector('svg.avatar-2d')?.getScreenCTM();
+    if (!m) return;
+    at = (x, y) => [m.e + x * U * m.a, m.f - y * U * m.d];
+  }
+  const [l, t] = at(-half, top), [r, b] = at(half, 0), lim = v => Math.max(0, Math.min(1, v));
+  host.setBody({ left: lim((l - st.x) / st.width), right: lim((r - st.x) / st.width), top: lim((t - st.y) / st.height), bottom: lim((b - st.y) / st.height) });
+}
+let bodyTimer;
+const measureSoon = () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(measureBody, 1500); }; // the 3D camera eases to its new place first
+
+// ---------- speech bubble: stay on the screen when the pet is near an edge ----------
+av.addEventListener('speech', () => {
+  const el = view.speech, st = box.getBoundingClientRect(), pad = 6;
+  const up = av.equipment.head ? st.height * 0.12 : 0, base = st.height * 0.22 - up; // above a hat
+  const half = el.offsetWidth / 2 + pad, mid = screenX + st.x + st.width / 2, top = screenY + st.y + base - el.offsetHeight;
+  el.style.marginLeft = Math.max(screen.availLeft + half, Math.min(screen.availLeft + screen.availWidth - half, mid)) - mid + 'px';
+  el.style.marginTop = Math.max(0, screen.availTop + pad - top) - up + 'px';
+});
+
+// ---------- looking at the mouse: main.js polls it, except while asleep ----------
+let asleep = false;
+av.addEventListener('action', e => {
+  const now = e.detail.id === 'sleep';
+  if (now !== asleep) { asleep = now; host.setAsleep(now); }
+});
+host.setAsleep(false); // also after a reload
 
 // ---------- tray / context menu ----------
 const themeColors = id => ({ ...C.palette, ...C.themes[id].palette });
@@ -86,21 +144,25 @@ let saved = JSON.stringify(av.snapshot());
 av.addEventListener('change', e => {
   if (!['equipment', 'body', 'expression'].includes(e.detail.type)) return;
   sendMenuModel();
+  if (e.detail.type !== 'expression') measureSoon();
   const snap = av.snapshot(), key = JSON.stringify(snap);
   if (key !== saved) { saved = key; host.saveSnapshot(snap); } // temporary faces do not change the snapshot
 });
 sendMenuModel();
+measureSoon();
 
 host.onCommand(async cmd => {
   if (cmd.type === 'edge') { if (cmd.dir === walkDir) brain.bounce(); return; } // ignore edges reported before we already turned
+  if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
   if (cmd.type === 'size') { size = cmd.size; return; }
+  if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
   brain.wake();
   switch (cmd.type) {
     case 'expression': av.setExpression(cmd.id); break;
     case 'action': av.play(cmd.id); break;
     case 'equip': av.equip(cmd.slot, cmd.id); break;
     case 'theme': if (C.themes[cmd.id]) av.setPalette(themeColors(cmd.id)); break;
-    case 'mode': await view.setMode(cmd.mode); sendMenuModel(); break;
+    case 'mode': await view.setMode(cmd.mode); sendMenuModel(); measureSoon(); break;
     case 'walk': brain.canWalk = cmd.enabled; break;
     case 'snapshot': av.applySnapshot(cmd.snapshot); break;
     case 'talk': {

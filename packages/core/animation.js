@@ -154,13 +154,14 @@ class Gaze {
   target(x, y, now) {
     if (x == null) { this.seen = this.goal = null; return; }
     if (this.seen && Math.hypot(x - this.seen.x, y - this.seen.y) < 0.03) return;
-    this.seen = { x, y, at: now };
+    const k = v => Math.max(-1, Math.min(1, v));
+    this.seen = { x, y, at: now, look: { x: k(x), y: k(y) } }; // far targets still count as moving
   }
 
   apply(pose, now, awake) {
     const dt = (now - this.now) / 1000, t = this.seen ? now - this.seen.at : Infinity;
     this.now = now;
-    if (t > 3400) this.goal = null; else if (t > 400) this.goal = this.seen;
+    if (t > 3400) this.goal = null; else if (t > 400) this.goal = this.seen.look;
     const g = awake && this.goal ? this.goal : { x: 0, y: 0 };
     if (!(dt > 0 && dt <= PAUSE)) { this.x.rest(g.x); this.y.rest(g.y); }
     pose.lookX += this.x.step(g.x, Math.max(0, dt <= PAUSE ? dt : 0)); pose.lookY += this.y.step(g.y, Math.max(0, dt <= PAUSE ? dt : 0));
@@ -216,7 +217,7 @@ export class Animator {
     return pose;
   }
 
-  /** Something to look at, -1..1 from the character (x right, y up); null = nothing. May be called as often as you like. */
+  /** Something to look at, from the character (x right, y up; 1 = full turn, may be more); null = nothing. May be called as often as you like. */
   lookAt(x, y, now = performance.now()) { this.gaze.target(x, y, now); }
 
   /** True while springs or gaze are still moving: draw at full rate. */

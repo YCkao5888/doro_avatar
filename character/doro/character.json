@@ -46,6 +46,7 @@
     "gills": true,
     "tail": true,
     "backSpikes": false,
+    "backMark": false,
     "outline": true,
     "mud": false,
     "spots": false,

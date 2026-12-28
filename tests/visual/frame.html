@@ -11,14 +11,19 @@ const q=new URLSearchParams(location.search),sheet=document.getElementById('shee
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=f()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
 const PAGES=[['studio','/apps/studio/?view=2d','2d',1200,750],['studio','/apps/studio/?view=3d','3d',1200,750],['studio 並排','/apps/studio/?view=both','2d',1400,800],['studio 並排','/apps/studio/?view=both','3d',1400,800],
  ['kiosk','/apps/kiosk/?mode=2d','2d',1200,750],['kiosk','/apps/kiosk/','3d',1200,750],['kiosk 直立','/apps/kiosk/','3d',540,960],
- ['kiosk 大','/apps/kiosk/','3d',1920,1080],['embed','/apps/embed/demo.html','2d',800,340],['embed','/apps/embed/demo.html','3d',800,340],['desktop-pet','/apps/desktop-pet/pet.html','2d',260,300],['desktop-pet','/apps/desktop-pet/pet.html?mode=3d','3d',260,300]];
+ ['kiosk 大','/apps/kiosk/','3d',1920,1080],['embed','/apps/embed/demo.html','2d',800,340],['embed','/apps/embed/demo.html','3d',800,340],['desktop-pet','/apps/desktop-pet/pet.html','2d'],['desktop-pet','/apps/desktop-pet/pet.html','3d']];
 const EQ={無:{},頭盔:{head:'fossilHelm'},派對帽:{head:'partyHat'},雨傘:{handR:'umbrella'},看板:{handR:'sign'},左看板:{handL:'sign'},旗:{handR:'flag'},頭盔加左傘:{head:'fossilHelm',handL:'umbrella'}};
+// the desktop pet gets the same stage and margin as main.js gives it, read from lib.js
+const LIB=await(await fetch('/apps/desktop-pet/lib.js')).text(),num=(n,k)=>+new RegExp('\\b'+n+'\\s*=\\s*\\{[^}]*\\b'+k+':\\s*([\\d.]+)').exec(LIB)[1];
+const STAGE={width:num('STAGE','width'),height:num('STAGE','height')},MARGIN={side:num('MARGIN','side'),top:num('MARGIN','top')};
+const petDoc=async mode=>(await(await fetch('/apps/desktop-pet/pet.html')).text()).replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>(${JSON.stringify({mode,size:1,walk:false,snapshot:null,stage:STAGE,margin:MARGIN})}),saveSnapshot(){},setBody(){},setAsleep(){},setIgnoreMouse(){},walkBy(){},dragStart(){},dragEnd(){},setMenuModel(){},showMenu(){},onCommand(){}}<\/script>`);
 const sides=['top','left','right','bottom'];
 try{
- for(const[name,url,mode,W,H]of PAGES){
+ for(let[name,url,mode,W,H]of PAGES){
   if(q.get('pages')&&!q.get('pages').split(',').includes(name))continue;
-  const box=document.createElement('div');box.className='b';box.innerHTML=`<p>${name} ${mode} ${W}×${H}</p>`;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px`;f.src=url;box.append(f);sheet.append(box);
-  await until(()=>f.contentWindow.location.pathname!=='blank'&&f.contentDocument.readyState==='complete'&&f.contentDocument.querySelector('svg.avatar-2d,canvas.avatar-3d'),url);
+  const pet=name==='desktop-pet';if(pet){W=STAGE.width+2*MARGIN.side;H=STAGE.height+MARGIN.top}
+  const box=document.createElement('div');box.className='b';box.innerHTML=`<p>${name} ${mode} ${W}×${H}</p>`;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px`;if(pet)f.srcdoc=await petDoc(mode);else f.src=url;box.append(f);sheet.append(box);
+  await until(()=>f.contentDocument.readyState==='complete'&&f.contentDocument.querySelector('svg.avatar-2d,canvas.avatar-3d'),url);
   const w=f.contentWindow,d=w.document;if(name==='embed'){await until(()=>w.AvatarPet,'pet');await w.AvatarPet.setMode(mode)}
   const M=mode==='3d'?(await w.eval("import('/packages/renderer-3d/three-renderer.js')")).ThreeRenderer:(await w.eval("import('/packages/renderer-2d/svg-renderer.js')")).SvgRenderer;
   let r,T=null;const o=M.prototype.frame;M.prototype.frame=function(now){r=this;return o.call(this,T??now)};await until(()=>r,'renderer '+name+mode);

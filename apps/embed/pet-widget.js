@@ -26,7 +26,7 @@ export async function mountPet(opts = {}) {
   document.body.appendChild(host);
 
   const view = await AvatarView.create(host, {
-    character: opts.character, mode: opts.mode || '2d', speechOptions: { top: '18%' }, maxFps: 60, followPointer: true, pixelRatioCap: 1.5, bleed: { top: 0.5, side: 0.2 },
+    character: opts.character, mode: opts.mode || '2d', speechOptions: { top: '18%' }, maxFps: 60, followPointer: true, pixelRatioCap: 1.5, bleed: { top: 0.5, side: 0.2, hold: false }, // held items stay inside: the page edge is near
   });
   const av = view.avatar;
   av.applySnapshot(loadSnapshot(av.character.id));

@@ -64,14 +64,21 @@
 
 - `slots`: head, face, neck, back, handR, handL（手持物通常寫兩隻手）。
 - `svg`: 2D 圖形，以掛點為原點、50px＝1 單位。`back` 可另加 `svgFront`（畫在身體前面，例如背帶）。
-- `mesh`: 3D 基本形狀清單：`sphere / box / cylinder / cone / torus / capsule / plane / text`，
-  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outline`（選填，描邊粗細，預設 0.028；細桿、細框用 0.014）、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
-  `text` 型用 `text`、`size:[w,h]`、`color`、`bg`。
+- `mesh`: 3D 基本形狀清單：`sphere / box / cylinder / cone / torus / capsule / plane / text`，以及下面的 `shape / rbox / tube / lathe / strap`，
+  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outline`（選填，描邊粗細，預設 0.034，0 為不描邊；細桿、細框用 0.014）、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
+  `text` 型用 `text`、`size:[w,h]`、`color`、`bg`（`"none"` 為透明，疊在板子上用）、`fontSize`（單位，2D 的 px ÷ 50）。
+- 圓潤的配件用這四種（路徑是 2D 的同一段 SVG，只用大寫 `M L Q C Z`、一筆畫完，單位 px，自動換算）：
+  - `shape`：`path` 封閉輪廓做成圓邊厚板；`depth` 厚度、`bevel` 倒角（預設 0.05）、`puff` 表面鼓起。輪廓從中央要看得到每一段邊。
+  - `rbox`：圓角厚板，`args: [寬, 高, 厚]`、`radius` 圓角；也可用 `bevel`、`puff`。
+  - `tube`：沿 `path` 的圓頭繩，`radius` 粗細（葉脈、握柄、螺旋、鏡架）。
+  - `lathe`：車削，`points: [[半徑, 高, 波浪權重], …]` 由上往下、可再繞回內側；`wave: [瓣數, 半徑變化, 高度變化, 圓鈍度]` 做傘緣或皇冠尖；`stripes` 隔瓣第二色；`twist` 斜紋圈數。
+  - 任何零件可加 `"bend": 半徑`（繞直立圓柱彎曲，貼合臉或肚子）；貼著身體的薄零件加 `"hug": true`（或描邊往前移的深度，預設 0.3；繞一圈的零件用 0.05），輪廓線才不會被身體吃掉。臉上的零件加 `"snap": true`，會自動貼上頭部表面並轉向（`pos` 的 z 是離表面的距離）。
 - 手持物：`"orient": "upright"` 讓物品永遠保持直立（雨傘、看板），`rotate` 為傾斜角度。
-- 頭部：貼著頭的物品（頭盔、寬帽）加 `"fit": "head"`，高度也跟著頭型縮放；立在頭頂的（派對帽）不用加。
+- 頭部：貼著頭的物品（頭盔、寬帽）加 `"fit": "head"`，高度也跟著頭型縮放；立在頭頂的（派對帽）不用加，改寫 `"rim": 帽緣半徑`：帽緣會自動降到碰得到頭的高度，頭再尖再圓都不留縫；圖形的 y＝0 就是帽緣貼頭的高度。
 - 高的手持物（傘、看板、旗）要跟著身高變長：3D 零件加 `"rise": true`（整件上移），桿子用 `"rise": "stretch"`（圓柱變長）；2D 用 `{{rise}}`（px）上移或加長。身高 1 以下為 0。
 - 背帶用 `{ "type": "strap", "points": [[x, y], …], "width": 0.13, "color": … }`：座標從身體中心算起，自動貼在身體正面。
-- `{{xxx}}` 會被替換為配色（primary、outline…）或 `params` 的值，參數會自動出現在工作室。
+- `{{xxx}}` 會被替換為配色（primary、outline…）或 `params` 的值，參數會自動出現在工作室。文字參數可加 `"maxLength": 字數` 限制輸入（只限制輸入欄，程式給的長文字仍會縮排）。
+- 板子上的字：2D 的 `<text>` 加 `data-fit="寬 高"`（px，底板內可用的範圍），3D 的範圍就是 `text` 的 `size`。放不下時先縮小，換成兩行能較大就分兩行；兩邊用同一套規則。
 
 各掛點原點：
 
@@ -97,7 +104,7 @@
 
 ## 外觀特徵與配色
 
-`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（只在 3D 背面）、`outline` 描邊、`mud` 泥巴鞋（預設關，光腳）、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 高光線。
+`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭、`backMark` 後腦三顆柔邊圓斑（這兩個只在 3D 背面，預設關；圓斑用 `spot` 色）、`outline` 描邊、`mud` 泥巴鞋（預設關，光腳）、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 高光線。
 
 `palette`：`primary` 主色、`secondary` 肚子、`accent` 鰓、`outline`、`cheek`、`eye`、`spike` 背鰭、`mud` 泥巴鞋、`spot` 斑點。陰影與高光由主色自動推算（`packages/core/color.js`），不用另外設定。
 
@@ -130,7 +137,7 @@ view.setPaused(true); // 手動停止更新，false 恢復
 - `shadowColor`：地面影子顏色。預設帶膚色，適合淺色頁面；深色頁面或背景不明的桌面用 `'#05070A'`（近黑，深淺底都不會像發光）。執行中可用 `view.setShadowColor('#05070A')` 切換，傳 `null` 恢復預設。
 - `followPointer: true`：看向頁面裡的滑鼠（觸控不理會）。桌寵等自己取得座標的程式改用 `view.lookAt(clientX, clientY)`：頁面座標，可以在視窗外，可以每 100～200 毫秒呼叫一次；停住 0.4 秒後才慢慢看過去，3 秒沒動就轉回。`view.lookAt(null)` 表示沒有目標。
 - `physics: false`：關閉彈簧與視線，畫面只由時間決定，供截圖比對。
-- `bleed`：3D 畫布可超出容器多少（容器高、寬的比例），跳躍與高帽子才不會被切；角色大小不變。工作室的可轉動視角不適用。
+- `bleed`：3D 畫布可超出容器多少（容器高、寬的比例），跳躍與高帽子才不會被切；角色大小不變。工作室的可轉動視角不適用。拿傘、看板、旗時 2D 與 3D 也會用到這塊空間，角色最多縮到原本的 75%，再放不下就讓手持物略微出界；容器外沒有空間的頁面加 `hold: false`，手持物整件留在容器內。
 
 ## 離線使用 three.js
 

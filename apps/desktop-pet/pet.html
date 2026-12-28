@@ -11,9 +11,8 @@
 </script>
 <style>
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none}
-  #pet{position:absolute;inset:0}
-  /* hit area: only this region captures the mouse, the rest of the window is click-through */
-  #hit{position:absolute;left:22%;right:22%;top:30%;bottom:2%;border-radius:45%;cursor:grab;z-index:4}
+  #pet{position:absolute;inset:0} /* pet.js leaves a margin for poses and hats that reach further out */
+  #hit{position:absolute;inset:0;z-index:4} /* receives the mouse only where pet.js finds the character */
   .avatar-speech{font-size:13px !important;top:22% !important}
 </style>
 </head>

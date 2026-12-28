@@ -1,0 +1,6 @@
+{ "cases": [
+  { "name": "pet-frame", "page": "frame.html", "query": "pages=desktop-pet&actions=all" },
+  { "name": "pet-hit", "page": "pet-hit.html", "query": "" },
+  { "name": "gear", "page": "overview.html", "query": "kind=gear&set=0,1" },
+  { "name": "studio-gear", "page": "studio-gear.html", "query": "" }
+] }

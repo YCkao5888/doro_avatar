@@ -46,7 +46,7 @@
     },
     "features": {
       "type": "object",
-      "properties": { "gills": { "type": "boolean" }, "tail": { "type": "boolean" }, "backSpikes": { "type": "boolean" }, "outline": { "type": "boolean" } }
+      "properties": { "gills": { "type": "boolean" }, "tail": { "type": "boolean" }, "backSpikes": { "type": "boolean" }, "backMark": { "type": "boolean" }, "outline": { "type": "boolean" } }
     },
     "defaults": {
       "type": "object",

@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { U, FACE_BOX, faceSVG, faceKey, effectSVG } from '../core/face.js';
 import { svgDocument, svgToImage } from '../core/svg-image.js';
 import { applyTemplate, itemVars } from '../core/character.js';
+import { fitText, textMeter } from '../core/text-fit.js';
 import { shade, mix } from '../core/color.js';
 import { airRoom } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
-  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, HAT_SWAY, HAT_PIVOT, itemSway, smoothstep,
+  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, headSink, HOLD_MIN, HAT_SWAY, HAT_PIVOT, itemSway, smoothstep,
 } from '../core/body-shape.js';
 
 const DEG = Math.PI / 180;
@@ -33,7 +34,7 @@ const LOOK = {
   crease: { shoulder: [0.14, 0.20], foot: [0.26, 0.24], tail: [0.18, 0.30], gill: [0.16, 0.24], onFoot: [0.26, 0.16] }, // [darkness, reach] where parts meet
   shadow: { tint: 0.35, body: [1.25, 0.95, 0.42], foot: [0.44, 0.46, 0.34] }, // [width, depth, opacity]
   // width: thinner on top, heavier below. lift: how far a contour is kept in front of the body it sinks into
-  outline: { body: 0.046, part: 0.036, item: 0.028, top: 0.80, bottom: 1.15, max: 0.05, armLift: 0.36, armLiftHolding: 0.06, footLift: 0.6, taper: 0.18 },
+  outline: { body: 0.046, part: 0.036, item: 0.034, top: 0.80, bottom: 1.15, max: 0.05, armLift: 0.36, armLiftHolding: 0.06, footLift: 0.6, taper: 0.18 },
 };
 
 export const layout3D = bodyLayout;
@@ -233,11 +234,39 @@ function paintCreases(geometry, hex, dark) {
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
 }
+/** Profile with more steps, for painted details. */
+const finer = (profile, n) => Array.from({ length: n }, (_, i) => profileAt(profile, i / (n - 1) * (profile.length - 1)));
+function profileAt(profile, k) {
+  const i = Math.min(profile.length - 2, Math.floor(k)), t = k - i;
+  return profile[i].map((v, c) => v + (profile[i + 1][c] - v) * t);
+}
+
+/** Paint a thin line where revolved parts of one group meet each other; it fades out towards their common root. */
+function paintSeams(parts, flat, hex, line) {
+  const base = new THREE.Color(hex), ink = new THREE.Color(line), v = new THREE.Vector3();
+  for (const m of parts) m.updateMatrix();
+  for (const m of parts) {
+    const P = m.geometry.attributes.position, out = new Float32Array(P.count * 3).fill(1);
+    const others = parts.filter(o => o !== m).map(o => [o.matrix.clone().invert().multiply(m.matrix), o.userData.profile]);
+    for (let i = 0; i < P.count; i++) {
+      let near = 1;
+      for (const [to, pr] of others) {
+        v.fromBufferAttribute(P, i).applyMatrix4(to);
+        const k = pr.findIndex(q => q[0] >= -v.y);
+        if (k > 0) near = Math.min(near, Math.abs(Math.hypot(v.x, v.z / flat) - profileAt(pr, k - 1 + (-v.y - pr[k - 1][0]) / (pr[k][0] - pr[k - 1][0] || 1))[1]));
+      }
+      const a = smoothstep(0.034, 0.018, near) * smoothstep(0.08, 0.2, -P.getY(i));
+      ['r', 'g', 'b'].forEach((c, k) => { out[i * 3 + k] = 1 + (ink[c] / Math.max(base[c], 0.02) - 1) * a; });
+    }
+    m.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  }
+}
 const falloff = ([strength, reach], d) => strength * Math.exp(-((Math.max(0, d) / reach) ** 2));
 
 /** Outline: a copy of the mesh pushed out along its normals. `width` is a number or (normal, position) => number. */
 function addOutline(mesh, color, width) {
-  const g = new THREE.BufferGeometry(), src = mesh.geometry.attributes.position, n = smoothNormals(mesh.geometry);
+  const from = mesh.geometry.userData.contour || mesh.geometry; // e.g. the same shape without twisted stripes
+  const g = new THREE.BufferGeometry(), src = from.attributes.position, n = smoothNormals(from);
   const pos = new Float32Array(src.count * 3), s = mesh.scale;
   for (let i = 0; i < src.count; i++) {
     // the mesh may be scaled unevenly: work out the true normal, then undo the scale
@@ -246,7 +275,7 @@ function addOutline(mesh, color, width) {
     pos.set([src.getX(i) + v.x / s.x, src.getY(i) + v.y / s.y, src.getZ(i) + v.z / s.z], i * 3);
   }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(mesh.geometry.index?.clone() ?? null);
+  g.setIndex(from.index?.clone() ?? null);
   mesh.add(outlineMesh(g, color));
   return mesh;
 }
@@ -272,18 +301,16 @@ const blankTexture = () => {
 
 const plainMat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
 
-function textTexture(text, w, h, color, bg) {
-  const cw = 512, ch = Math.round(512 * h / w);
+function textTexture(text, w, h, color, bg, fontSize = h * 0.55) {
+  const cw = 1024, ch = Math.round(1024 * h / w);
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = bg || '#fff'; ctx.fillRect(0, 0, cw, ch);
-  let size = ch * 0.55;
-  const font = s => `900 ${s}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-  ctx.font = font(size);
-  while (ctx.measureText(text).width > cw * 0.9 && size > 8) ctx.font = font(size -= 2);
+  if (bg !== 'none') { ctx.fillStyle = bg || '#fff'; ctx.fillRect(0, 0, cw, ch); }
+  const family = '"Noto Sans TC", "Microsoft JhengHei", sans-serif', { size, lines } = fitText(text, cw * 0.95, ch * 0.96, ch * fontSize / h, textMeter(family));
+  ctx.font = `700 ${size}px ${family}`;
   ctx.fillStyle = color || '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, cw / 2, ch / 2);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  lines.forEach((line, i) => ctx.fillText(line.trim(), cw / 2, ch / 2 + size * 1.15 * (i - (lines.length - 1) / 2)));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
@@ -293,6 +320,127 @@ function shadowTexture() {
   for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(1 - smoothstep(0.3, 1, i / 8)).toFixed(3)})`);
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
+}
+
+/** Points of an SVG path (absolute M L Q C Z, one line) in units, y up: items share the drawing of their 2D version. */
+function pathPoints(d) {
+  const num = d.match(/[MLQCZ]|-?\d*\.?\d+/g) || [], out = [], mix2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  let cmd = 'M', at = null;
+  while (num.length) {
+    if (/[A-Z]/.test(num[0])) { cmd = num.shift(); continue; }
+    const p = Array.from({ length: { M: 1, L: 1, Q: 2, C: 3 }[cmd] || 1 }, () => [+num.shift(), +num.shift()]);
+    if (cmd !== 'M') p.unshift(at);
+    const n = p.length > 2 ? 12 : 1;
+    for (let i = 1; i <= n; i++) { // de Casteljau
+      let q = p;
+      while (q.length > 1) q = q.slice(1).map((b, k) => mix2(q[k], b, i / n));
+      out.push(new THREE.Vector2(q[0][0] / U, -q[0][1] / U));
+    }
+    at = p[p.length - 1];
+  }
+  return out.filter((p, i) => !i || p.distanceTo(out[i - 1]) > 1e-3);
+}
+
+function roundedRect(w, h, r) {
+  const out = [];
+  r = Math.min(r, w / 2, h / 2);
+  [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([x, y], q) => {
+    for (let i = 0; i <= 8; i++) { const a = (q + i / 8) * Math.PI / 2; out.push(new THREE.Vector2(x * (w / 2 - r) + Math.cos(a) * r, y * (h / 2 - r) + Math.sin(a) * r)); }
+  });
+  return out;
+}
+
+function gridGeometry(pos, rows, cols) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(gridIndex(rows, cols));
+  g.computeVertexNormals(); g.setAttribute('normal', smoothNormals(g));
+  return g;
+}
+
+/**
+ * Plate with rounded edges around a closed contour, centered on z = 0. The contour is the outer silhouette
+ * and must be visible as a whole from its middle. `puff`: how much the faces bulge.
+ */
+function plateGeometry(contour, depth, { bevel = 0.05, puff = 0 } = {}) {
+  const line = contour[0].distanceTo(contour[contour.length - 1]) < 1e-3 ? contour : [...contour, contour[0].clone()];
+  if (THREE.ShapeUtils.area(line) < 0) line.reverse();
+  // even steps along the contour
+  const run = [0]; line.forEach((p, i) => { if (i) run.push(run[i - 1] + p.distanceTo(line[i - 1])); });
+  const cols = 73, len = run[run.length - 1], pts = [];
+  for (let j = 0, k = 1; j < cols; j++) {
+    const s = len * j / (cols - 1); while (k < run.length - 1 && run[k] < s) k++;
+    pts.push(line[k - 1].clone().lerp(line[k], (s - run[k - 1]) / (run[k] - run[k - 1] || 1)));
+  }
+  const box = new THREE.Box2().setFromPoints(pts), mid = box.getCenter(new THREE.Vector2()), half = depth / 2, b = Math.min(bevel, half);
+  // the inset line: from each point towards the middle until it is `b` away from the contour (never crosses itself)
+  const gap = (x, y) => {
+    let d = 9;
+    for (let k = 1; k < cols; k++) {
+      const a = pts[k - 1], u = pts[k].x - a.x, v = pts[k].y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v || 1)));
+      d = Math.min(d, Math.hypot(x - a.x - t * u, y - a.y - t * v));
+    }
+    return d;
+  };
+  const inner = pts.map(p => {
+    let lo = 0, hi = 0.05;
+    while (hi < 0.9 && gap(p.x + (mid.x - p.x) * hi, p.y + (mid.y - p.y) * hi) < b) { lo = hi; hi += 0.05; }
+    for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (gap(p.x + (mid.x - p.x) * m, p.y + (mid.y - p.y) * m) < b) lo = m; else hi = m; }
+    return p.clone().lerp(mid, hi);
+  });
+  const rows = [], face = [0, 0.3, 0.6, 0.85, 1];
+  const cap = side => face.map(s => inner.map(p => [mid.x + (p.x - mid.x) * s, mid.y + (p.y - mid.y) * s, side * (half + puff * (1 - s * s))]));
+  const edge = side => [1, 2, 3, 4].map(i => { const a = i * Math.PI / 8; return inner.map((p, j) => [p.x + (pts[j].x - p.x) * Math.sin(a), p.y + (pts[j].y - p.y) * Math.sin(a), side * (half - b + b * Math.cos(a))]); });
+  rows.push(...cap(1), ...edge(1), ...edge(-1).reverse(), ...cap(-1).reverse());
+  return gridGeometry(rows.flat(2), rows.length, cols);
+}
+
+/** Rope with round ends along a path. */
+function ropeGeometry(points, r) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, p.y, 0)), false, 'centripetal');
+  const n = Math.max(8, Math.min(90, points.length * 2)), cols = 13, rings = [], pos = [], z = new THREE.Vector3(0, 0, 1);
+  const ring = (t, along, k) => { const T = curve.getTangentAt(t); rings.push({ p: curve.getPointAt(t).addScaledVector(T, along * r), side: new THREE.Vector3().crossVectors(z, T), r: r * Math.max(1e-3, k) }); };
+  const end = [0, 1, 2, 3].map(k => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+  for (const [a, k] of end) ring(0, -a, k);
+  for (let i = 0; i <= n; i++) ring(i / n, 0, 1);
+  for (const [a, k] of end.reverse()) ring(1, a, k);
+  for (const { p, side, r } of rings) for (let j = 0; j < cols; j++) {
+    const w = j / (cols - 1) * Math.PI * 2;
+    pos.push(...p.clone().addScaledVector(side, Math.cos(w) * r).addScaledVector(z, -Math.sin(w) * r));
+  }
+  return gridGeometry(pos, rings.length, cols);
+}
+
+/**
+ * Turned shape: points [radius, y, weight = 0] from the top down the outside (and back up the inside).
+ * wave [count, dr, dy, power = 1]: between `count` corners the rim moves by dr / dy where weight = 1.
+ * stripes: second color for every other section; twist: turns of the sections from the top to the lowest point.
+ */
+function latheGeometry({ points, wave: [count, dr, dy, power = 1] = [8, 0, 0], twist = 0 }, color, stripe) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([r, y, w = 0]) => new THREE.Vector3(r, y, w)), false, 'centripetal');
+  const sub = Math.max(6, Math.ceil((twist ? 96 : 48) / count)), rows = Math.max(16, points.length * 5, Math.ceil(Math.abs(twist) * 48) + 1), at = [], pos = [], col = [], cs = [color, stripe || color].map(c => new THREE.Color(c));
+  for (let k = 0; k < count; k++) for (let i = 0; i <= sub; i++) at.push([(k + i / sub) / count, Math.sin(i / sub * Math.PI) ** power, cs[k % 2]]); // corners twice: clean color edges
+  const y0 = points[0][1], y1 = Math.min(...points.map(p => p[1]));
+  for (let i = 0; i < rows; i++) {
+    const p = curve.getPoint(i / (rows - 1)), w = Math.max(0, p.z), turn = twist * (y0 - p.y) / (y0 - y1);
+    for (const [t, f, c] of at) {
+      const r = Math.max(0, p.x + dr * f * w), a = (t + turn) * Math.PI * 2;
+      pos.push(Math.sin(a) * r, p.y + dy * f * w, Math.cos(a) * r); col.push(c.r, c.g, c.b);
+    }
+  }
+  const g = gridGeometry(pos, rows, at.length);
+  if (stripe) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (twist) g.userData.contour = latheGeometry({ points, wave: [count, 0, 0] }, color);
+  return g;
+}
+
+/** Bend a geometry around an upright cylinder of this radius, so it follows the body or the face. */
+function bendGeometry(g, R) {
+  const P = g.attributes.position, N = g.attributes.normal;
+  for (let i = 0; i < P.count; i++) {
+    const a = P.getX(i) / R, s = Math.sin(a), c = Math.cos(a), z = P.getZ(i) + R, nx = N.getX(i), nz = N.getZ(i);
+    P.setXYZ(i, z * s, P.getY(i), z * c - R); N.setXYZ(i, nx * c + nz * s, N.getY(i), nz * c - nx * s);
+  }
 }
 
 /** Build one equipment primitive. See docs/EXTENDING.md for the format. */
@@ -309,15 +457,25 @@ export function buildPrimitive(pr, vars) {
     case 'torus': geo = new THREE.TorusGeometry(...a); break;
     case 'capsule': geo = new THREE.CapsuleGeometry(...a); break;
     case 'plane': geo = new THREE.PlaneGeometry(...a); break;
+    case 'shape': geo = plateGeometry(pathPoints(pr.path), pr.depth ?? 0.1, pr); break;
+    case 'rbox': geo = plateGeometry(roundedRect(a[0], a[1], pr.radius ?? 0.1), a[2], pr); break;
+    case 'tube': geo = ropeGeometry(pathPoints(pr.path), pr.radius ?? 0.04); break;
+    case 'lathe': {
+      const stripe = pr.stripes && applyTemplate(pr.stripes, vars);
+      geo = latheGeometry(pr, color, stripe);
+      if (stripe) mat = plainMat('#ffffff', { side, vertexColors: true });
+      break;
+    }
     case 'text': {
-      const [w, h] = pr.size || [1, 0.5];
-      geo = new THREE.PlaneGeometry(w, h);
-      mat = new THREE.MeshBasicMaterial({ map: textTexture(applyTemplate(pr.text, vars), w, h, applyTemplate(pr.color || '#000', vars), applyTemplate(pr.bg || '#fff', vars)) });
+      const [w, h] = pr.size || [1, 0.5], bg = applyTemplate(pr.bg || '#fff', vars);
+      geo = new THREE.PlaneGeometry(w, h, 12, 1);
+      mat = new THREE.MeshBasicMaterial({ map: textTexture(applyTemplate(pr.text, vars), w, h, applyTemplate(pr.color || '#000', vars), bg, pr.fontSize), ...(bg === 'none' && { transparent: true, depthWrite: false }) });
       break;
     }
     default: console.warn('unknown primitive', pr.type); return new THREE.Group();
   }
   mat ||= plainMat(color, { side, transparent: pr.opacity < 1, opacity: pr.opacity ?? 1 });
+  if (pr.bend) bendGeometry(geo, pr.bend);
   const m = new THREE.Mesh(geo, mat);
   if (pr.pos) m.position.fromArray(pr.pos);
   if (pr.rot) m.rotation.set(pr.rot[0] * DEG, pr.rot[1] * DEG, pr.rot[2] * DEG);
@@ -353,7 +511,7 @@ function strapMesh(L, body, pr, vars) {
     const side = new THREE.Vector3().crossVectors(at[Math.min(rows - 1, i + 1)].p.clone().sub(at[Math.max(0, i - 1)].p), n).normalize();
     for (let j = 0; j < cols; j++) {
       const w = j / (cols - 1) * Math.PI * 2;
-      pos.push(...p.clone().addScaledVector(side, Math.cos(w) * r * k).addScaledVector(n, Math.sin(w) * r * 0.55 * k + 0.012));
+      pos.push(...p.clone().addScaledVector(side, Math.cos(w) * r * k).addScaledVector(n, Math.sin(w) * r * 0.55 * k + 0.04));
     }
   });
   const g = new THREE.BufferGeometry();
@@ -368,7 +526,7 @@ export class ThreeRenderer {
    * @param {HTMLElement} container
    * @param {Avatar} avatar
    * @param {Animator} animator
-   * @param {{fit?:'contain'|'world', controls?:boolean, background?:string|null, quality?:'auto'|'high'|'low', maxFps?:number, pixelRatioCap?:number, bleed?:{top?:number, side?:number}, shadowColor?:string}} opts
+   * @param {{fit?:'contain'|'world', controls?:boolean, background?:string|null, quality?:'auto'|'high'|'low', maxFps?:number, pixelRatioCap?:number, bleed?:{top?:number, side?:number, hold?:boolean}, shadowColor?:string}} opts
    *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
    *   shadowColor: floor shadow; default is a dark tone of the skin (for light pages)
    *   bleed: how far the canvas reaches outside the container, as a share of its height / width
@@ -442,6 +600,7 @@ export class ThreeRenderer {
   async _initEnvironment() {
     try {
       const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+      if (this._disposed) return; // switched back to 2D while loading
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       this.scene.environmentIntensity = LOOK.environment;
@@ -471,6 +630,7 @@ export class ThreeRenderer {
     for (const t of this.faceTextures.values()) t.dispose();
     for (const t of this.effectTextures.values()) t.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss(); // free the GPU memory now; browsers keep up to 16 dropped contexts alive
     this.renderer.domElement.remove();
   }
 
@@ -511,18 +671,28 @@ export class ThreeRenderer {
   _frameCamera() {
     this._airFor = null;
     const b = this.avatar.body, L = layout3D(b);
-    let h, w, s = b.scale;
+    let h, w, s = b.scale, bare; // bare: [height, width] without held items
     if (this.fit === 'world') { h = 6.6; w = 6; s = 1; }
     else {
       // fit the real model (incl. held items) measured at rest in build(), plus room for effects
-      const bb = this._bounds;
-      const eq = this.avatar.equipment, swing = eq.handL || eq.handR ? 0.55 : 0; // tall held items swing with the body
-      const top = Math.max(bb ? bb.max.y + swing : 0, L.top + 0.5) + 0.12;
-      const half = Math.max(bb ? Math.max(-bb.min.x, bb.max.x) : 0, L.headHalf + 0.3) + 0.12;
-      h = top * s; w = 2 * half * s;
+      const eq = this.avatar.equipment, held = eq.handL || eq.handR;
+      const size = (bb, swing) => {
+        const top = Math.max(bb ? bb.max.y + swing : 0, L.top + 0.5) + 0.12;
+        const half = Math.max(bb ? Math.max(-bb.min.x, bb.max.x) : 0, L.headHalf + 0.3) + 0.12 + (swing && 0.1);
+        return [top * s, 2 * half * s];
+      };
+      [h, w] = size(this._bounds, held ? 0.55 : 0); // tall held items swing with the body
+      if (held && this._boundsBare && this.bleed.hold !== false && (this.bleed.top || this.bleed.side)) bare = size(this._boundsBare, 0);
     }
     const t = Math.tan(this.camera.fov * DEG / 2);
-    const dist = Math.max((h / 2) / t, (w / 2) / t / this.camera.aspect) * 1.12;
+    const distFor = (h, w) => Math.max((h / 2) / t, (w / 2) / t / this.camera.aspect) * 1.12;
+    let dist = distFor(h, w);
+    if (bare) { // held items may use the free space around the container, so the character stays large
+      const near = distFor(...bare), { top = 0, side = 0 } = this.bleed, floor = 0.44 * bare[0] / near;
+      const need = Math.max(h / (floor + t * (1 + 2 * top)), (w / 2) / (t * this.camera.aspect * (1 + 2 * side))) * 1.05;
+      dist = Math.min(Math.max(near, need), near / HOLD_MIN);
+      h = bare[0] * dist / near; // the floor stays where it is without the item
+    }
     const cy = this.fit === 'world' ? h * 0.42 : h * 0.44;
     this._view = { pos: new THREE.Vector3(0, cy + dist * 0.12, dist), look: new THREE.Vector3(0, cy, 0) };
     if (this.controls) {
@@ -589,15 +759,16 @@ export class ThreeRenderer {
       g.position.set(s * L.gill[0], L.gill[1], L.gill[2]);
       g.rotation.y = s * 0.25; // swept back, so the fan also reads from the side
       gillFingers(b).forEach(([up, len, r], i) => {
-        const profile = gillProfile(len, r), m = new THREE.Mesh(new Revolved(profile, { flat: 0.75 }).geometry, skinMat({ color: p.accent }, p.accent));
-        m.rotation.z = s * (90 + up) * DEG;
-        m.position.z = -0.05 * i;
+        const profile = gillProfile(len, r), m = new THREE.Mesh(new Revolved(finer(profile, 36), { flat: 0.75, cols: 49 }).geometry, skinMat({ color: p.accent, vertexColors: true }, p.accent));
+        m.rotation.order = 'YZX'; m.rotation.set(0, s * 0.2 * i, s * (90 + up) * DEG); // fanned backwards, so the three also read from the side
         if (ol) { // starts at the root with no width, where the finger leaves the head
           m.add(outlineMesh(new Revolved(profile, { flat: 0.75, offset: LOOK.outline.part, taper: LOOK.outline.taper }).geometry, ol));
-          if (exact) closeOutline(m, 32, 0.12); // one contour around all three
+          if (exact) closeOutline(m, 32, 0.12); // one contour around all three; the lines between them are painted
         }
+        m.userData.profile = profile;
         g.add(m);
       });
+      paintSeams(g.children, 0.75, p.accent, ol || shade(p.accent, -0.35));
       tilt.add(g); parts[s > 0 ? 'gillR' : 'gillL'] = g;
     }
 
@@ -703,7 +874,7 @@ export class ThreeRenderer {
     const anchors = {}, fs = b.faceScale;
     for (const k of ['head', 'face', 'neck', 'back']) { anchors[k] = new THREE.Group(); tilt.add(anchors[k]); }
     const [hw, hh] = headScale(b, av.character.equipment[av.equipment.head]);
-    anchors.head.position.set(0, L.ry - 0.04 * hh, 0); anchors.head.scale.set(hw, hh, hw);
+    anchors.head.position.set(0, L.ry - 0.04 * hh - headSink(L, b, av.character.equipment[av.equipment.head]), 0); anchors.head.scale.set(hw, hh, hw);
     anchors.face.position.set(0, L.eye[1], bodyDepth(L, L.eye[1] / L.ry));
     anchors.face.scale.set(L.eye[0] / GLASSES_X, fs, fs); // lenses always sit on the eyes
     anchors.neck.position.set(0, L.neckY, 0);
@@ -725,15 +896,25 @@ export class ThreeRenderer {
         g.userData.upright = it.orient === 'upright';
         parts[slot + 'Item'] = g;
       }
+      const holder = target;
       for (let pr of it.mesh) {
-        if (pr.type === 'strap') {           const band = outline(strapMesh(L, b, pr, vars), 0.022);
+        if (pr.type === 'strap') {
+          const band = outline(strapMesh(L, b, pr, vars), 0.022);
           if (exact) closeOutline(band, 64, 0.04);
           tilt.add(band); continue;
         }
         if (pr.rise) pr = raised(pr, L.itemRise);
         const m = buildPrimitive(pr, vars);
-        target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) ? outline(m, pr.outline ?? LOOK.outline.item) : m);
-        if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr, m));
+        if (pr.snap) { // lies on the head where the anchor puts it, turned along the surface
+          const a = anchors[slot], [x, y, out] = m.position.toArray(), [th, ph] = surfaceAt(L, a.position.x + x * a.scale.x, a.position.y + y * a.scale.y);
+          const q = surfacePoint(L, th, ph), n = surfaceNormal(L, th, ph), yaw = Math.atan2(n[0], n[2]);
+          m.scale.multiply(a.scale); m.rotation.y += yaw;
+          m.position.set(q[0] + Math.sin(yaw) * out, q[1], q[2] + Math.cos(yaw) * out);
+          target = new THREE.Group(); tilt.add(target);
+        } else target = holder;
+        target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) && pr.outline !== 0 ? outline(m, pr.outline ?? LOOK.outline.item) : m);
+        if (pr.hug && exact) closeOutline(m, 32, pr.hug === true ? 0.3 : pr.hug); // shares the bit of the gills, which never touch it
+        else if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr, m));
       }
       anchors[slot].add(g);
     }
@@ -749,6 +930,14 @@ export class ThreeRenderer {
     this.scene.add(root);
     root.updateMatrixWorld(true);
     this._bounds = new THREE.Box3().setFromObject(tilt);
+    this._boundsBare = null;
+    const held = [parts.handLItem, parts.handRItem].filter(Boolean);
+    if (held.length) { // the same without held items, see _frameCamera()
+      const at = held.map(o => o.parent);
+      held.forEach(o => o.removeFromParent());
+      this._boundsBare = new THREE.Box3().setFromObject(tilt);
+      held.forEach((o, i) => at[i].add(o));
+    }
     this._faceWanted = null;
     this._effectId = undefined;
     this._frameCamera();
@@ -801,6 +990,16 @@ export class ThreeRenderer {
     ctx.globalAlpha = 1;
     ctx.fillStyle = p.primary; ctx.fillRect(0, 0, W, H);
 
+    if (F.backMark) for (const [x, y, r] of [[-0.24, 0.47, 0.19], [0.12, 0.31, 0.145], [0.36, 0.06, 0.1]]) { // three soft dots on the back of the head
+      const w = r / bodyWidth(L, y) / (2 * Math.PI) * W, h = r / L.ry / Math.PI * H, col = p.spot || shade(p.primary, -0.25);
+      for (const side of [0, W]) { // the back is where the texture meets itself
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, col + 'CC'); g.addColorStop(0.78, col + 'CC'); g.addColorStop(1, col + '00');
+        ctx.save(); ctx.translate(side - x / bodyWidth(L, y) / (2 * Math.PI) * W, Y(Math.acos(y))); ctx.scale(w, h);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+    }
+
     // shade under the head, so head and body read as two shapes
     const chin = shade(p.primary, -0.25), half = 12 * DEG, sh = ctx.createLinearGradient(0, Y(Math.acos(NECK_YN) - half), 0, Y(Math.acos(NECK_YN) + half));
     const rgba = a => chin + Math.round(a * 255).toString(16).padStart(2, '0');
@@ -851,16 +1050,16 @@ export class ThreeRenderer {
     if (fk === this._faceWanted) return;
     this._faceWanted = fk;
     const cached = this.faceTextures.get(fk);
-    if (cached) { this.faceMesh.material.map = cached; return; }
+    if (cached) { this.faceMesh.material.map = cached; this.faceTextures.delete(fk); this.faceTextures.set(fk, cached); return; } // newest last
     const [, , bw, bh] = FACE_BOX;
     svgToImage(svgDocument(faceSVG(expr, opts), FACE_BOX, bw * 4, bh * 4), 'face3d' + fk)
       .then(img => {
         let tex = this.faceTextures.get(fk);
         if (!tex) {
           tex = new THREE.Texture(img);
-          tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+          tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
           this.faceTextures.set(fk, tex);
-          if (this.faceTextures.size > 32) { // drop the oldest unused face
+          if (this.faceTextures.size > 12) { // drop the oldest unused face
             const [k, t] = this.faceTextures.entries().next().value;
             if (t !== this.faceMesh?.material.map) { t.dispose(); this.faceTextures.delete(k); }
           }

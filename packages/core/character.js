@@ -37,7 +37,7 @@ export const BODY_RANGES = {
 };
 
 export const FEATURE_DEFAULTS = {
-  gills: true, tail: true, backSpikes: false, outline: true,
+  gills: true, tail: true, backSpikes: false, backMark: false, outline: true,
   mud: false, spots: false, tooth: false, nostrils: false, shine: true,
 };
 

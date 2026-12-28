@@ -5,15 +5,15 @@
 const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, dialog, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { startServer, clampToDisplays, cleanSnapshot, cleanSettings } = require('./lib.js');
+const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, isLoginItemOn, windowRect, STAGE, MARGIN } = require('./lib.js');
 
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
 // Packaged: electron-builder copies the web files to resources/web (see package.json).
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.resolve(__dirname, '..', '..');
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'pet-settings.json');
-const BASE_W = 220, BASE_H = 250;
 
 let win, tray, settings, origin, dragTimer, saveTimer, menuModel = null;
+let gazeTimer = null, gazeAt = null, asleep = false;
 
 // ---------- settings ----------
 function loadSettings() {
@@ -32,31 +32,31 @@ function saveNow() {
 function save() { saveTimer ??= setTimeout(saveNow, 500); } // walking changes the position every frame
 
 // ---------- window ----------
-const winSize = () => [Math.round(BASE_W * settings.size), Math.round(BASE_H * settings.size)];
-const clamp = (x, y) => clampToDisplays(x, y, ...winSize(), screen.getAllDisplays().map(d => d.workArea));
+// settings.x / y: top left corner of the stage the character stands in (see lib.js)
+const clamp = (x, y) => clampToDisplays(x, y, settings.size, settings.body, screen.getAllDisplays().map(d => d.workArea));
 
 /** The only place that moves the window. Sets the size too: position alone makes it grow on scaled Windows displays. */
 function moveTo(x, y) {
-  const [width, height] = winSize();
   settings.x = Math.round(x); settings.y = Math.round(y);
-  win.setBounds({ x: settings.x, y: settings.y, width, height });
+  win.setBounds(windowRect(settings.x, settings.y, settings.size));
   save();
 }
 const keepVisible = () => { if (win && !dragTimer) moveTo(...clamp(settings.x, settings.y)); };
 
 function createWindow() {
-  const [width, height] = winSize();
   if (settings.x === null || settings.y === null) {
     const wa = screen.getPrimaryDisplay().workArea;
-    settings.x = wa.x + wa.width - width - 40; settings.y = wa.y + wa.height - height;
+    settings.x = Math.round(wa.x + wa.width - STAGE.width * settings.size - 40); settings.y = wa.y + wa.height;
   }
   [settings.x, settings.y] = clamp(settings.x, settings.y);
   win = new BrowserWindow({
-    width, height, x: settings.x, y: settings.y, title: 'Doro Pet',
+    ...windowRect(settings.x, settings.y, settings.size), title: 'Doro Pet',
     show: false, transparent: true, frame: false, resizable: false, maximizable: false, minimizable: false,
     fullscreenable: false, hasShadow: false, alwaysOnTop: true, skipTaskbar: true,
     acceptFirstMouse: true,
-    ...(MAC ? { type: 'panel' } : {}), // a panel can float over full-screen apps and does not take focus
+    // a panel can float over full-screen apps and does not take focus; the second option
+    // lets the empty margins reach past the menu bar and the screen edges
+    ...(MAC ? { type: 'panel', enableLargerThanScreen: true } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, devTools: !app.isPackaged,
@@ -69,9 +69,8 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.once('ready-to-show', () => win.showInactive());
-  win.on('show', refreshMenu);
-  win.on('hide', refreshMenu);
-  win.on('closed', () => { stopDrag(); win = null; });
+  for (const [ev, on] of [['show', true], ['hide', false]]) win.on(ev, () => { refreshMenu(); send({ type: 'visible', on }); updateGaze(); });
+  win.on('closed', () => { win = null; stopDrag(); }); // stopDrag also ends the gaze timer
   win.loadURL(`${origin}/apps/desktop-pet/pet.html`);
 }
 
@@ -79,19 +78,36 @@ function showPet() { if (win) { keepVisible(); win.showInactive(); } }
 const toggleVisible = () => (win?.isVisible() ? win.hide() : showPet());
 
 function setSize(size) {
-  const [w0, h0] = winSize();
+  const less = settings.size - size;
   settings.size = size;
-  const [w, h] = winSize();
-  moveTo(...clamp(settings.x + (w0 - w) / 2, settings.y + h0 - h)); // keep the feet in place
+  moveTo(...clamp(settings.x + STAGE.width * less / 2, settings.y + STAGE.height * less)); // keep the feet in place
   send({ type: 'size', size });
 }
 
+// ---------- looking at the mouse ----------
+/** Only while it matters: nothing is polled when hidden, asleep, dragged or switched off. The position is not stored. */
+function updateGaze() {
+  const on = !!win && settings.gaze && win.isVisible() && !asleep && !dragTimer;
+  if (on === !!gazeTimer) return;
+  clearInterval(gazeTimer); gazeTimer = null; gazeAt = null;
+  if (!on) return send({ type: 'look', at: null });
+  gazeTimer = setInterval(() => {
+    const c = screen.getCursorScreenPoint();
+    if (gazeAt && c.x === gazeAt.x && c.y === gazeAt.y) return;
+    gazeAt = c;
+    // both are in device-independent pixels, which are the page's CSS pixels, whatever each display's scale
+    const b = win.getBounds();
+    send({ type: 'look', at: [c.x - b.x, c.y - b.y] });
+  }, 180);
+}
+
 // ---------- launch at login (off by default, never changed unless the user clicks it) ----------
+const LOGIN_NAME = 'DoroPet'; // also used by build/installer.nsh
 const loginItem = () => ({
   // the portable build runs from a temporary folder; register the .exe the user started
-  ...(WIN ? { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, name: 'DoroPet' } : {}),
+  ...(WIN ? { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, name: LOGIN_NAME } : {}),
 });
-const opensAtLogin = () => app.isPackaged && app.getLoginItemSettings(loginItem()).openAtLogin;
+const opensAtLogin = () => app.isPackaged && isLoginItemOn(app.getLoginItemSettings(loginItem()), WIN ? LOGIN_NAME : null);
 function setOpenAtLogin(on) {
   app.setLoginItemSettings({ ...loginItem(), openAtLogin: on });
   refreshMenu();
@@ -127,6 +143,7 @@ function buildMenu() {
       })),
     },
     { label: '會走動', type: 'checkbox', checked: settings.walk, click: i => { settings.walk = i.checked; save(); send({ type: 'walk', enabled: i.checked }); } },
+    { label: '看著滑鼠', type: 'checkbox', checked: settings.gaze, click: i => { settings.gaze = i.checked; save(); updateGaze(); } },
     {
       label: `滑鼠完全穿透（只能從${MAC ? '選單列' : '系統匣'}操作）`, type: 'checkbox', checked: settings.passThrough,
       click: i => { settings.passThrough = i.checked; save(); if (i.checked) stopDrag(); win?.setIgnoreMouseEvents(true, { forward: true }); refreshMenu(); },
@@ -161,13 +178,19 @@ function createTray() {
 }
 
 // ---------- messages from the page ----------
-function stopDrag() { clearInterval(dragTimer); dragTimer = null; }
+function stopDrag() { clearInterval(dragTimer); dragTimer = null; updateGaze(); }
 
 function setupIPC() {
   const trusted = e => !!win && e.senderFrame === win.webContents.mainFrame && e.senderFrame.origin === origin;
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (trusted(e)) fn(...a); });
-  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, snapshot: settings.snapshot } : null));
+  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, snapshot: settings.snapshot, stage: STAGE, margin: MARGIN } : null));
   on('pet:save-snapshot', snap => { const s = cleanSnapshot(snap); if (s) { settings.snapshot = s; save(); } });
+  on('pet:body', raw => {
+    const body = cleanBody(raw);
+    settings.y += Math.round((settings.body.bottom - body.bottom) * STAGE.height * settings.size); // 2D and 3D stand at different heights
+    settings.body = body;
+    if (!dragTimer) moveTo(...clamp(settings.x, settings.y));
+  });
   on('pet:set-ignore', ignore => win.setIgnoreMouseEvents(settings.passThrough || !!ignore, { forward: true }));
   on('pet:walk-by', dx => {
     if (dragTimer || !Number.isFinite(dx) || Math.abs(dx) > 200) return;
@@ -180,8 +203,10 @@ function setupIPC() {
     const c = screen.getCursorScreenPoint(), dx = settings.x - c.x, dy = settings.y - c.y;
     stopDrag();
     dragTimer = setInterval(() => { const p = screen.getCursorScreenPoint(); moveTo(p.x + dx, p.y + dy); }, 16);
+    updateGaze();
   });
   on('pet:drag-end', () => { stopDrag(); keepVisible(); });
+  on('pet:asleep', v => { asleep = v === true; updateGaze(); });
   on('pet:menu-model', model => { menuModel = model; refreshMenu(); });
   on('pet:show-menu', () => buildMenu().popup({ window: win }));
 }

@@ -8,6 +8,8 @@
 import { U, faceLayout } from './face.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Held items never make the character smaller than this share of its size (views with free space around, see bleed). */
+export const HOLD_MIN = 0.75;
 /** The body leans around this height above the floor (units), so the feet stay planted. */
 export const TILT_PIVOT = 0.25;
 /** 0 = feet planted, 1 = feet lean with the body: only once the character is in the air. */
@@ -250,6 +252,15 @@ export const HAT_SWAY = 0.6, HAT_PIVOT = 0.2;
 export const itemSway = (sway, side) => sway * (sway * side < 0 ? 0.2 : 1);
 /** Scale of the head anchor. Items made to hug the head ("fit": "head") follow its height, too. */
 export const headScale = (body, item) => [body.width, item?.fit === 'head' ? body.height : body.width];
+
+/** How far a hat with this "rim" radius sinks (units) until the rim touches the head, whatever its shape. */
+export function headSink(L, body, item) {
+  if (!item?.rim) return 0;
+  const x = Math.min(item.rim * body.width, bodyWidth(L, 0.3));
+  let lo = 0.3, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bodyWidth(L, m) > x) lo = m; else hi = m; }
+  return (1 - lo) * L.ry;
+}
 
 /** Where the floating effect goes (units, y from the feet): away from held items. */
 export function effectAnchor(L, equipment) {

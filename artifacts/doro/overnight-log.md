@@ -11,8 +11,8 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - [x] A. 第二輪複驗通過;跳躍 3D 切頭為必修,已交 Dev 1
 - [x] B. 裸腳等精緻化:QA 通過,已 commit+push;剩餘小項(存檔混色、加寬體型頭盔、背帶、腳肚交界)交 Dev 1
 - [ ] C. 桌寵:已 commit;QA 查出自動啟動選單狀態、鰓被切、戴高帽幾乎不跳,Dev 2 修。macOS 打包 workflow 要先進 main 才能手動觸發且用 Actions 額度,交使用者決定
-- [ ] D. 3D 精緻化:第一批已 commit(26b5ad6);第二批程式寫完、Dev 1 測試中,將凍結為 scratchpad\deliver-2;第三批(領結、皇冠、葉子、名牌、圍巾、墨鏡、雨傘、鰓、背面標記對照)待排
-- [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
+- [x] D. 3D 精緻化三批完成,QA round7 通過;背斑預設關,待使用者選
+- [x] E. 合併後五套測試、美術與 QA 複驗完成
 - [ ] F. 桌寵長時間執行:Dev 2 進行中(視窗加寬、30 分鐘長測)
 - [ ] G. 64px 縮圖、三色搭配每件裝備、動作連續播放節奏
 - [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事(①英文名 Doro 撞名,見 name-check.md;②背面斑點;③macOS 打包/簽章;④是否合併 main)
@@ -38,3 +38,14 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 04:06 第三批 A+B(12 件裝備)交件 scratchpad\deliver-3(6 檔),統籌看圖通過;待 QA round5 收工、第二批 commit 後合併。Dev 1 續做 C–F。
 - 04:07 美術通過裝備(5 件小修已交 Dev 1,草帽紅帶改色)。查證英文名 Doro 與 NIKKE 官方角色撞名,待使用者決定。
 - 04:09 QA round5:3D 省電迴圈重複(高)已修並重測通過;第二批 commit+push。遠處視線判定、kiosk 看板 7px 交 Dev 1。接著合併 deliver-3。
+- 04:10 第二批已 push(5ab9f72)。裝備 deliver-3 合併到工作樹,headache/flows 過,accept/frame 在背景跑(scratchpad\r6-*)。
+- 桌寵長測:JS heap 正常,但 GPU 記憶體升到 2D 700MB/3D 940MB 且不釋放,Dev 2 隔離原因中(必修)。
+- 04:12 Dev 2 分段交件(視窗加寬、自動啟動、視線、側邊欄)凍結在 scratchpad\deliver-pet;等 r6-accept/frame 跑完再合併。GPU 記憶體處理中。
+- 04:15 四套測試:headache 25/25、flows 16/16、accept 只剩已知遠處視線、frame 只剩桌寵舊視窗大小(測試用 260×300,要改用新的 stage/margin)。deliver-pet 已合併到工作樹,單元 5/5。等 Dev 1 交 C–F 後 QA round6 一次驗(裝備+桌寵+C–F),再 commit+push、最終打包。
+- 04:17 定時檢查。
+- 04:30 QA round6:桌寵取景與點擊區通過、程式審查無 bug;裝備 6 項(圍巾黑線必修)交 Dev 1 併入 deliver-4。新增 suite-gear.json。
+- 04:31 deliver-4(第三批 A–F 不含 E)合併到工作樹。決定:臉貼圖 8 倍退回 4 倍(省約 58MB)。背斑對照 round6/back-spots.png 待使用者選。Dev 1 修 round6 項目 → deliver-5,QA round7 驗完 commit。
+- 04:32 QA 更新 backMark 測試預期;applySnapshot 補 features 預設交 Dev 1(併 deliver-5)。
+- 04:47 定時檢查。
+- 04:55 deliver-5(12 檔)合併,QA round7 驗收中,通過即 commit+push。Dev 1 待命。Dev 2 查 GPU 記憶體中。
+- 05:12 QA round7 通過,commit+push。剩:Dev 2 GPU 記憶體、最終打包、低度問題(鰓溝鋸齒、矮寬體型領結)。

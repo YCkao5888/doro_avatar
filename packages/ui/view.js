@@ -31,8 +31,9 @@ export class AvatarView {
    * @param {boolean} [opts.controls]  orbit controls in 3D
    * @param {number} [opts.maxFps]     power saving: at most this many frames per second, fewer while idle or asleep, none while hidden
    * @param {number} [opts.pixelRatioCap]  3D: highest device pixel ratio to render at (default 2)
-   * @param {{top?:number, side?:number}} [opts.bleed]  3D: let the canvas reach outside the container (share of its
+   * @param {{top?:number, side?:number, hold?:boolean}} [opts.bleed]  3D: let the canvas reach outside the container (share of its
    *   height / width), so jumps and hats are not cut off; the character keeps its size. 2D always may.
+   *   Tall held items use that space too (character at least 75% of its size); hold: false keeps them inside.
    * @param {string} [opts.shadowColor]  floor shadow. '#05070A' never glows: use it on dark pages and where the
    *   background is unknown (desktop). Default: tinted by the skin, for light pages.
    * @param {boolean} [opts.physics]   false: no springs and no gaze, every frame depends on the time alone (screenshots)
@@ -90,8 +91,8 @@ export class AvatarView {
    */
   lookAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return this.animator.lookAt(null);
-    const r = this.container.getBoundingClientRect(), k = v => Math.max(-1, Math.min(1, v));
-    this.animator.lookAt(k((x - r.left - r.width / 2) / (r.width || 1)), k((r.top + r.height * 0.55 - y) / (r.height || 1)));
+    const r = this.container.getBoundingClientRect();
+    this.animator.lookAt((x - r.left - r.width / 2) / (r.width || 1), (r.top + r.height * 0.55 - y) / (r.height || 1));
   }
 
   /** Change the floor shadow at runtime, e.g. when the page switches to a dark theme; null = default. */

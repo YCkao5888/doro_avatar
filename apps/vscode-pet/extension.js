@@ -68,7 +68,13 @@ function activate(context) {
 <script type="importmap" nonce="${nonce}">${JSON.stringify({ imports })}</script>
 <style>
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:transparent}
-  @media (max-height:200px){.avatar-pet .avatar-speech{font-size:11px;padding:.4em .8em}} /* leave room in a short view */
+  @media (max-height:200px){.avatar-pet .avatar-speech{font-size:11px;padding:.4em .8em;box-sizing:border-box}}
+  /* short view: the bubble sits beside the head, its tail points at the pet */
+  .avatar-pet .avatar-speech.beside{top:45%!important;left:calc(90% + 10px);transform:translateY(-50%) scale(.6)}
+  .avatar-pet .avatar-speech.beside.to-left{left:auto;right:calc(90% + 10px)}
+  .avatar-pet .avatar-speech.beside.show{transform:translateY(-50%)}
+  .avatar-pet .avatar-speech.beside::after{width:9px;height:9px;left:-6.5px;bottom:calc(50% - 6px);transform:rotate(135deg)}
+  .avatar-pet .avatar-speech.beside.to-left::after{left:auto;right:-6.5px;transform:rotate(-45deg)}
   #error{padding:1em;color:var(--vscode-descriptionForeground)}
 </style>
 </head>

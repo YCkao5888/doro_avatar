@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>Studio 裝備與文字參數</title>
+<!-- 開真正的 Studio（並排），用選單換每一件裝備、改文字參數，再放一件只用基本形狀的自訂裝備。
+     2D 文字量 <text> 外框與底板；3D 文字量貼圖上非透明像素離邊緣多遠。截圖要看。 -->
+<style>body{margin:0;background:#bbb;font:14px "Microsoft JhengHei",sans-serif}#sheet{display:grid;grid-template-columns:repeat(4,330px);gap:6px;padding:8px}#sheet div{background:#fff}#sheet img{width:330px;display:block}iframe{width:1400px;height:800px;border:0;background:#fff}</style></head><body><div id="sheet"></div><iframe id="f"></iframe>
+<script type="module">
+window.__qa={status:'loading'};const checks=[],S=document.getElementById("sheet"),f=document.getElementById('f'),texts=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(g,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=g()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
+const ok=(c,name,detail='')=>checks.push({status:c?'PASS':'FAIL',name,detail:String(detail)});
+try{
+ f.src='/apps/studio/?view=both';await until(()=>f.contentDocument.querySelector('svg.avatar-2d')&&f.contentDocument.querySelector('canvas.avatar-3d'),'studio');const w=f.contentWindow,d=w.document,errs=[];
+ w.addEventListener('error',e=>errs.push(e.message));w.addEventListener('unhandledrejection',e=>errs.push(String(e.reason)));const ce=w.console.error;w.console.error=(...a)=>{errs.push(a.join(' '));ce(...a)};
+ const M3=(await w.eval("import('/packages/renderer-3d/three-renderer.js')")).ThreeRenderer,M2=(await w.eval("import('/packages/renderer-2d/svg-renderer.js')")).SvgRenderer;let r3,r2;
+ for(const[M,s]of[[M3,x=>r3=x],[M2,x=>r2=x]]){const o=M.prototype.frame;M.prototype.frame=function(n){s(this);return o.call(this,n)}}await until(()=>r2&&r3,'renderers');const av=r2.avatar,ch=av.character;r2.animator.physics=false;
+ const box=i=>d.querySelectorAll('#equipment .slot')[i],slots=['head','face','neck','back','handR','handL'];
+ const n=box(0).parentNode.children.length;ok(n>=5,'裝備欄位',n);
+ const slotOf=i=>{const o=box(i).querySelectorAll('option')[1]?.value;return ch.equipment[o]?.slots};
+ let changed=0,bare=0;av.reset();await sleep(400);r3.model.traverse(o=>{if(o.isMesh)bare++});
+ for(let i=0;i<n;i++)for(const v of[...box(i).querySelectorAll('option')].map(o=>o.value)){const s=box(i).querySelector('select');s.value=v;s.dispatchEvent(new w.Event('change'));await sleep(120);changed++;
+  const slot=Object.keys(av.equipment).find(k=>v&&av.equipment[k]===v);if(v){ok(slot,`換上 ${v}`);const p2=r2.svg.querySelector(`[data-part="${slot}Item"]`);let m=0;r3.model.traverse(o=>{if(o.isMesh)m++});m-=bare;if(!m||!(p2?.childElementCount??1))ok(false,`${v} 沒有畫出來`,`3D ${m} 2D ${p2?.childElementCount}`)}else ok(box(i).querySelector('select').value==='','卸下')}
+ const shot=async(label)=>{await sleep(500);const c=document.createElement('div');c.innerHTML=`<b>${label}</b>`;const a=new Image(),x=r2.svg.cloneNode(true);const b=r2.svg.getBoundingClientRect();x.setAttribute('width',b.width);x.setAttribute('height',b.height);x.style.cssText='';a.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(x));await a.decode().catch(()=>{});const g=new Image();g.src=r3.snapshot();await g.decode();c.append(a,g);S.append(c)};
+ const T={短:'Hi',中文長:'今天全館八折歡迎光臨請往右邊走謝謝',英文長:'WELCOME TO OUR LITTLE SHOP EVERYONE',符號:'<b>&"\'{{x}}',表情:'🎉嘟嚕👨‍👩‍👧',注入:'</text><image href=x onerror="parent.__pwn=1"/><text>',超長:'長'.repeat(300),空:''};
+ for(const[slot,id,board]of[['neck','nameBadge','rect'],['handR','sign','rect'],['handL','flag','path']]){
+  av.reset();const i=[...Array(n).keys()].find(k=>[...box(k).querySelectorAll('option')].some(o=>o.value===id)&&(id!=='flag'||k===n-1||true)&&(()=>{const s=box(k).querySelector('select');s.value=id;s.dispatchEvent(new w.Event('change'));return true})());
+  const sl=Object.keys(av.equipment).find(k=>av.equipment[k]===id);
+  for(const[tn,t]of Object.entries(T)){const inp=box(i).querySelector('input[type=text]');if(!inp){ok(false,`${id} 沒有文字欄`);break}inp.value=t;const t0=performance.now();inp.dispatchEvent(new w.Event('change'));r2.frame(performance.now());r3.frame(performance.now());const ms=performance.now()-t0;ok(ms<500,`${id} ${tn} 更新時間`,ms.toFixed(0)+' ms');await sleep(250);
+   const el=r2.svg.querySelector(`[data-part="${sl}Item"] text`)||[...r2.svg.querySelectorAll('text')][0];if(!el){ok(false,`${id} ${tn} 2D 找不到文字`,r2.svg.querySelectorAll('text').length);continue}
+   const bd=[...el.parentNode.querySelectorAll(board)].filter(e=>e.getAttribute('fill')!=='none')[0],a=el.getBBox(),b=bd.getBBox(),over=Math.max(b.x-a.x,a.x+a.width-b.x-b.width);if(t)ok(over<=0,`${id} ${tn} 2D 文字在底板內`,`超出 ${over.toFixed(1)}（底板寬 ${b.width.toFixed(0)}）`);
+   ok(el.textContent.replace(/\s/g,'')===t.replace(/\s/g,''),`${id} ${tn} 2D 內容`,el.textContent.slice(0,80));ok(!r2.svg.querySelector('image')&&!window.__pwn,`${id} ${tn} 沒有注入標記`);if(t)ok(Math.max(b.y-a.y,a.y+a.height-b.y-b.height)<=1,`${id} ${tn} 2D 文字高度在底板內`,`${a.height.toFixed(1)} / ${b.height.toFixed(1)}`);
+   const tm=ch.equipment[id].mesh.find(m=>m.type==='text'),ratio=tm.size[1]/tm.size[0];let tx;r3.model.traverse(o=>{if(o.isMesh&&o.geometry.type&&o.material.map?.isCanvasTexture&&Math.abs(o.material.map.image.height/o.material.map.image.width-ratio)<.01)tx=o.material.map.image});if(!tx)ok(false,`${id} 3D 沒有文字貼圖`);else{const g=tx.getContext('2d').getImageData(0,0,tx.width,tx.height).data;let l=1e9,r=-1,y0=1e9,y1=-1;for(let y=0;y<tx.height;y++)for(let x=0;x<tx.width;x++)if(g[(y*tx.width+x)*4+3]>40){l=Math.min(l,x);r=Math.max(r,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}if(!t)ok(r<0,`${id} 空字串 3D 沒有殘留文字`,r);else ok(l>3&&r<tx.width-4&&y0>0&&y1<tx.height-1,`${id} ${tn} 3D 文字在貼圖內`,`${l}-${r}/${tx.width} 高 ${y1-y0+1}`)}
+   if(tn!=='短')await shot(`${id} ${tn}`)}
+ }
+ // a damaged save may hold any text length
+ for(const n of[1000,5000]){av.reset();av.equip('handR','sign');await sleep(300);const t0=performance.now();av.setItemParams('handR',{text:'長'.repeat(n)});r2.frame(performance.now());const a=performance.now()-t0;await sleep(300);const b=performance.now()-t0-a;ok(a<1000&&b<1300,`存檔裡 ${n} 字不會卡住`,`2D ${a.toFixed(0)} ms，之後 ${b.toFixed(0)} ms`)}
+ // a custom item made only of the older mesh types
+ av.reset();ch.equipment.qaOld={name:'舊格式',slots:['head'],svg:"<circle r='20' fill='#3a8'/>",mesh:[{type:'sphere',args:[.2,16,12],color:'#e33',pos:[-.9,.3,0]},{type:'box',args:[.3,.3,.3],color:'#3a3',pos:[-.45,.3,0]},{type:'cylinder',args:[.15,.15,.4,16],color:'#33e',pos:[0,.3,0]},{type:'cone',args:[.2,.4,16],color:'#ea3',pos:[.45,.3,0]},{type:'torus',args:[.17,.06,10,20],color:'#a3e',pos:[.9,.3,0]},{type:'capsule',args:[.1,.25,6,12],color:'#3ae',pos:[-.5,.85,0]},{type:'plane',args:[.3,.3],color:'#888',pos:[0,.85,0]},{type:'text',text:'OLD',size:[.7,.35],color:'#fff',bg:'#a33',pos:[.6,.85,0]}]};
+ av.equip('head','qaOld');await sleep(400);const types=[];r3.model.traverse(o=>{if(o.isMesh&&!o.userData.outline)types.push(o.geometry.type)});ok(['Sphere','Box','Cylinder','Cone','Torus','Capsule','Plane'].every(t=>types.some(x=>x.startsWith(t))),'舊格式 8 種形狀都建立',types.join());await shot('舊格式 mesh');
+ ok(!errs.length,'沒有錯誤訊息',errs.slice(0,3).join(' | '));
+ __qa.result={cells:[],console:[],checks,changed};f.style.height='4px';__qa.status='ready';
+}catch(e){__qa.error=String(e.stack||e);__qa.status='error';__qa.result={cells:[],console:[],checks}}
+</script></body></html>

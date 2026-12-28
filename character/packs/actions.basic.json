@@ -23,7 +23,7 @@
     "name": "跳躍", "duration": 0.9, "loop": false,
     "keys": [
       { "t": 0,    "y": 0,   "squash": 1,    "armL": 5,   "armR": 5 },
-      { "t": 0.15, "y": 0,   "squash": 0.8,  "armL": 25,  "armR": 25 },
+      { "t": 0.15, "y": 0,   "squash": 0.85,  "armL": 25,  "armR": 25 },
       { "t": 0.4,  "y": 0.9, "squash": 1.12, "armL": 150, "armR": 150, "gill": 1 },
       { "t": 0.7,  "y": 0.3, "squash": 1 },
       { "t": 0.85, "y": 0,   "squash": 0.85, "armL": 30,  "armR": 30, "gill": -1 },

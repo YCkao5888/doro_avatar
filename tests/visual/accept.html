@@ -177,7 +177,9 @@ async function migrate(){ // user data: every field of every save, against an ex
   const {loadCharacter}=await import('/packages/core/character.js'),{Avatar}=await import('/packages/core/avatar.js'),ch=await loadCharacter('/character/doro/character.json');
   const v3=await(await fetch('fixtures/snapshot-0.3.0.json')).json(),clone=o=>JSON.parse(JSON.stringify(o)),base={milk:'milk',sky:'sky',peach:'peach',customMilk:'milk',customSky:'sky',customSkyAccent:'sky',customPeach:'peach'};
   ok('前提：fixture 是 0.3.0、現行版本不同',Object.keys(base).every(k=>v3[k].version==='0.3.0')&&ch.version!=='0.3.0',ch.version);
-  const want=k=>{const s=v3[k],t=base[k],w=clone(s);w.version=ch.version;for(const c in s.palette)if(s.palette[c]===v3.themes[t][c])w.palette[c]=ch.themes[t].palette[c];for(const f in s.features)if(s.features[f]===v3.features[f])w.features[f]=ch.features[f];for(const b in s.body)if(s.body[b]===v3.body[b])w.body[b]=ch.body[b];return w};
+  const want=k=>{const s=v3[k],t=base[k],w=clone(s);w.version=ch.version;for(const c in s.palette)if(s.palette[c]===v3.themes[t][c])w.palette[c]=ch.themes[t].palette[c];for(const f in s.features)if(s.features[f]===v3.features[f])w.features[f]=ch.features[f];for(const b in s.body)if(s.body[b]===v3.body[b])w.body[b]=ch.body[b];
+    for(const[g,now]of[['palette',ch.themes[t].palette],['features',ch.features],['body',ch.body]])for(const f in now)if(!(f in s[g]))w[g][f]=now[f]; // a field added after the save was made: today's default
+    return w};
   const diff=(a,b,p='')=>Object.keys({...a,...b}).flatMap(k=>a?.[k]&&typeof a[k]==='object'?diff(a[k],b?.[k],p+k+'.'):a?.[k]===b?.[k]?[]:[`${p}${k}: 得到 ${a?.[k]}，應為 ${b?.[k]}`]);
   const from=(s,pre)=>{const a=new Avatar(ch);if(pre)a.setPalette(ch.themes[pre].palette),a.setFeatures({mud:true});a.applySnapshot(clone(s));return a.snapshot()};
   for(const k in base){const d=diff(from(v3[k]),want(k));ok(`0.3.0 ${k} 逐欄位符合規則`,!d.length,d.join('；')||JSON.stringify(from(v3[k]).palette).replace(/["{}]/g,''))}
@@ -193,6 +195,10 @@ async function migrate(){ // user data: every field of every save, against an ex
   for(const t of['milk','peach'])for(const c of['#FF8A5C','#ff8a5c']){const x=clone(v3[t]);x.palette.accent=c;ok(`${t} 自選 ${c} 要保留`,from(x).palette.accent===c,from(x).palette.accent)}
   for(const t of['milk','sky','peach']){const w={...ch.themes[t].palette,...(t==='milk'?{secondary:'#FFFFFF'}:{})}; // decided: a white belly may be the user's own choice, keep it
     const d=diff(from(dr[t]).palette,w);ok(`試作版 0.3.0 ${t} 整組配色 → 新配色（牛奶白的白肚子保留）`,!d.length,d.join('；'))}
+  // fields newer than the save: also when the avatar on screen had them changed before loading
+  const added=Object.keys(ch.features).filter(f=>!(f in v3.milk.features));
+  {const a=new Avatar(ch);a.setFeatures(Object.fromEntries(added.map(f=>[f,!ch.features[f]])));a.applySnapshot(clone(v3.milk));const d=diff(a.snapshot(),want('milk'));ok('載入舊檔前改過新開關，載入後回到預設',!d.length,d.join('；'))}
+  for(const f of added)for(const[n,v]of[['相反',!ch.features[f]],['缺少',undefined]]){const g=from(v3.milk);g.features[f]=v;ok(`反向驗證：新欄位 ${f} ${n}會被抓到`,diff(g,want('milk')).length===1)}
   // negative control: without the legacy table the same expectation must fail
   const nc={...ch,legacyDefaults:{}},a=new Avatar(nc);a.applySnapshot(clone(v3.sky));const bad=diff(a.snapshot(),want('sky'));ok('反向驗證：拿掉 legacyDefaults 會被抓到',bad.length===3,bad.join('；'));
   const vs=new Avatar({...ch,version:'0.3.0'}).snapshot().version;ok('反向驗證：匯出版本若停在舊版會被抓到',vs!==ch.version);

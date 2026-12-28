@@ -3,7 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('petHost', {
   settings: () => ipcRenderer.invoke('pet:settings'),
   saveSnapshot: snap => ipcRenderer.send('pet:save-snapshot', snap),
+  setBody: box => ipcRenderer.send('pet:body', box),
   setIgnoreMouse: ignore => ipcRenderer.send('pet:set-ignore', ignore),
+  setAsleep: asleep => ipcRenderer.send('pet:asleep', asleep),
   walkBy: dx => ipcRenderer.send('pet:walk-by', dx),
   dragStart: () => ipcRenderer.send('pet:drag-start'),
   dragEnd: () => ipcRenderer.send('pet:drag-end'),

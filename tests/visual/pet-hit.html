@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>桌寵可點擊區</title>
+<!-- 用假的 petHost 開真正的 pet.html，對整個視窗每 7px 送一次 mousemove，紀錄頁面要不要接滑鼠。
+     藍點 = 接滑鼠（可點），橘點 = 穿透。看圖核對藍點只落在角色、頭飾、手持物上；影子、特效、空白要是橘點。 -->
+<style>body{margin:0;background:#bbb;font:14px "Microsoft JhengHei",sans-serif}#sheet{display:inline-flex;flex-wrap:wrap;width:1660px;gap:8px;padding:8px}.b{background:#fff;position:relative}.b p{margin:0;padding:2px 6px;height:20px}iframe{border:0;display:block}.b i{position:absolute;width:3px;height:3px;border-radius:2px;margin:-1px}</style></head><body><div id="sheet"></div>
+<script type="module">
+window.__qa={status:'loading'};const sheet=document.getElementById('sheet'),checks=[],K=1.3;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=f()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
+const ok=(c,name,detail='')=>checks.push({status:c?'PASS':'FAIL',name,detail});
+try{
+ const LIB=await(await fetch('/apps/desktop-pet/lib.js')).text(),num=(n,k)=>+new RegExp('\\b'+n+'\\s*=\\s*\\{[^}]*\\b'+k+':\\s*([\\d.]+)').exec(LIB)[1];
+ const stage={width:num('STAGE','width'),height:num('STAGE','height')},margin={side:num('MARGIN','side'),top:num('MARGIN','top')};
+ const W=stage.width+2*margin.side,H=stage.height+margin.top,html=await(await fetch('/apps/desktop-pet/pet.html')).text();
+ for(const mode of['2d','3d'])for(const c of[{t:'站立'},{t:'派對帽＋雨傘＋背包',eq:{head:'partyHat',handR:'umbrella',back:'backpack'}},{t:'睡覺',a:'sleep',p:.4},{t:'跳躍',a:'jump',p:.45},{t:'抱頭',a:'headache',p:.4}]){
+  const b=document.createElement('div');b.className='b';b.innerHTML=`<p>${mode} ${c.t}</p>`;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px`;
+  f.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.__ig=true;window.petHost={settings:async()=>(${JSON.stringify({mode,size:1,walk:false,snapshot:null,stage,margin})}),saveSnapshot(){},setBody(){},setAsleep(){},setIgnoreMouse(v){window.__ig=v},walkBy(){},dragStart(){window.__drag=1},dragEnd(){window.__drag=0},setMenuModel(){},showMenu(){window.__menu=(window.__menu||0)+1},onCommand(f){window.__cmd=f}}<\/script>`);
+  b.append(f);sheet.append(b);await until(()=>f.contentWindow.__cmd&&f.contentDocument.querySelector('svg.avatar-2d,canvas.avatar-3d'),'pet');const w=f.contentWindow,d=w.document;
+  const M=mode==='3d'?(await w.eval("import('/packages/renderer-3d/three-renderer.js')")).ThreeRenderer:(await w.eval("import('/packages/renderer-2d/svg-renderer.js')")).SvgRenderer;
+  let r,T=null;const o=M.prototype.frame;M.prototype.frame=function(n){r=this;return o.call(this,T??n)};await until(()=>r,'renderer');const av=r.avatar,an=r.animator;an.nextBlink=Infinity;an.physics=false;
+  for(const[s,id]of Object.entries(c.eq||{}))av.equip(s,id);const play=av.play.bind(av);av.play=()=>{};av.setExpression=()=>{};av.say=()=>{};await sleep(2500);d.querySelector('.avatar-speech')?.style.setProperty('display','none');
+  play(c.a||'idle',{loop:true});an.from=null;T=av.actionStartedAt+(c.p||0)*av.character.actions[c.a||'idle'].duration*1000;await sleep(400);
+  const move=(x,y)=>{d.elementFromPoint(x,y)?.dispatchEvent(new w.MouseEvent('mousemove',{clientX:x,clientY:y,bubbles:true}));return !w.__ig};
+  let n=0,edge=0;for(let y=3;y<H;y+=7)for(let x=3;x<W;x+=7){const h=move(x,y);n+=h;if(h&&(x<8||x>W-8||y<4))edge++;const i=document.createElement('i');i.style.cssText=`left:${x}px;top:${y+22}px;background:${h?'#06f':'#f80'}`;b.append(i)}
+  // body centre and blank corners
+  const cx=W/2,cy=margin.top+stage.height*(c.a==='sleep'?.8:.6);ok(move(cx,cy),`${mode} ${c.t} 身體中央可點`);ok(!move(2,2)&&!move(W-3,2)&&!move(2,H-3),`${mode} ${c.t} 空白角落穿透`,`可點 ${n} 點`);
+  if(c.t==='站立'){const hit=d.getElementById('hit'),pe=(t,x,y,b=0)=>hit.dispatchEvent(new w.PointerEvent(t,{clientX:x,clientY:y,screenX:x,screenY:y,button:b,pointerId:1,bubbles:true}));hit.setPointerCapture=()=>{};
+   move(2,2);pe('pointerdown',2,2);pe('pointermove',30,30);ok(!w.__drag,`${mode} 空白處不能拖`);pe('pointerup',30,30);hit.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true}));ok(!w.__menu,`${mode} 空白處沒有選單`);
+   move(cx,cy);pe('pointerdown',cx,cy);pe('pointermove',cx+20,cy);ok(w.__drag===1,`${mode} 身體可拖`);move(2,2);ok(!w.__ig,`${mode} 拖曳中不會變穿透`);pe('pointerup',cx+20,cy);ok(w.__drag===0,`${mode} 放開結束拖曳`);hit.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true}));ok(w.__menu===1,`${mode} 身體有選單`);
+   d.documentElement.dispatchEvent(new w.MouseEvent('mouseleave'));ok(w.__ig,`${mode} 離開視窗後穿透`)}
+ }
+ __qa.result={cells:[],console:[],checks};__qa.status='ready';
+}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

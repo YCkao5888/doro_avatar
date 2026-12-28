@@ -57,18 +57,35 @@ function startServer(root) {
   });
 }
 
-// The drawing leaves empty space at the window's sides, so the window may hang
-// over a side edge by this share of its width while the pet stays in view.
-const OVERHANG = 0.08;
+// Layout at 100%. The character stands in the stage; the margins around it are only
+// used by leaning poses, high jumps and hats (measured over every action and item).
+// Positions (x, y) always mean the stage's top left corner, not the window's.
+const STAGE = { width: 220, height: 250 }, MARGIN = { side: 44, top: 72 };
+const DEFAULT_BODY = { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 }; // share of the stage, until the page has measured it
 
-/** Nearest position that keeps the pet visible on the display closest to it. */
-function clampToDisplays(x, y, w, h, workAreas) {
-  const cx = x + w / 2, cy = y + h / 2;
+/** Window rectangle for a stage position. */
+function windowRect(x, y, size) {
+  const side = Math.round(MARGIN.side * size), top = Math.round(MARGIN.top * size);
+  return {
+    x: Math.round(x) - side, y: Math.round(y) - top,
+    width: Math.round(STAGE.width * size) + 2 * side, height: Math.round(STAGE.height * size) + top,
+  };
+}
+
+function cleanBody(b) {
+  const ok = isObj(b) && ['left', 'right', 'top', 'bottom'].every(k => Number.isFinite(b[k]) && b[k] >= 0 && b[k] <= 1);
+  return ok && b.right - b.left > 0.1 && b.bottom - b.top > 0.1 ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom } : DEFAULT_BODY;
+}
+
+/** Nearest stage position that keeps the character's body on the display closest to it. */
+function clampToDisplays(x, y, size, body, workAreas) {
+  const W = STAGE.width * size, H = STAGE.height * size;
+  const left = body.left * W, top = body.top * H, w = body.right * W - left, h = body.bottom * H - top;
+  const cx = x + left + w / 2, cy = y + top + h / 2;
   const dist = a => Math.hypot(Math.max(a.x - cx, 0, cx - a.x - a.width), Math.max(a.y - cy, 0, cy - a.y - a.height));
   const a = workAreas.reduce((best, r) => (dist(r) < dist(best) ? r : best));
-  const o = w * OVERHANG;
   const lim = (v, lo, hi) => Math.round(Math.max(lo, Math.min(Math.max(lo, hi), v)));
-  return [lim(x, a.x - o, a.x + a.width - w + o), lim(y, a.y, a.y + a.height - h)];
+  return [lim(x, a.x - left, a.x + a.width - w - left), lim(y, a.y - top, a.y + a.height - h - top)];
 }
 
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -88,18 +105,28 @@ function cleanSnapshot(s) {
   return out;
 }
 
-const DEFAULTS = { mode: '2d', size: 1, walk: true, passThrough: false, x: null, y: null, snapshot: null };
-
 function cleanSettings(raw) {
   const s = isObj(raw) ? raw : {}, num = v => (Number.isFinite(v) ? Math.round(v) : null);
   return {
     mode: s.mode === '3d' ? '3d' : '2d',
-    size: Number.isFinite(s.size) ? Math.max(0.5, Math.min(2.5, s.size)) : DEFAULTS.size,
+    size: Number.isFinite(s.size) ? Math.max(0.5, Math.min(2.5, s.size)) : 1,
     walk: s.walk !== false,
+    gaze: s.gaze !== false,
     passThrough: s.passThrough === true,
     x: num(s.x), y: num(s.y),
+    body: cleanBody(s.body),
     snapshot: cleanSnapshot(s.snapshot),
   };
 }
 
-module.exports = { resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, OVERHANG };
+/**
+ * Reads app.getLoginItemSettings(). On Windows its openAtLogin only looks at an entry named
+ * after the AppUserModelID; ours has its own name, which is listed in launchItems
+ * (enabled is false when the user switched it off in Task Manager).
+ */
+function isLoginItemOn(info, winName) {
+  if (!winName) return !!info.openAtLogin;
+  return (info.launchItems || []).some(i => i.name === winName && i.scope === 'user' && i.enabled);
+}
+
+module.exports = { isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN };

@@ -7,12 +7,13 @@
 
 import { U, faceSVG, faceKey, effectSVG } from '../core/face.js';
 import { applyTemplate, itemVars } from '../core/character.js';
+import { fitText, textMeter } from '../core/text-fit.js';
 import { shade } from '../core/color.js';
 import { airRoom } from '../core/animation.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
-  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, HAT_SWAY, HAT_PIVOT, itemSway,
+  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, headSink, HOLD_MIN, HAT_SWAY, HAT_PIVOT, itemSway,
 } from '../core/body-shape.js';
 
 const f = n => +n.toFixed(2);
@@ -48,7 +49,8 @@ export class SvgRenderer {
    * @param {{fit?: 'contain'|'world', maxFps?: number, shadowColor?: string}} opts  contain: always fit the character; world: fixed frame so size changes are visible.
    *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
    */
-  constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor, bleed } = {}) {
+    this.bleed = bleed;
     this.shadowColor = shadowColor;
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
     this.uid = 'av' + (++uidCounter);
@@ -84,6 +86,31 @@ export class SvgRenderer {
     return { w, h };
   }
 
+  /** Letters stay on their board: <text data-fit="width height"> (px), centered where one line would be. */
+  _fitTexts() {
+    for (const el of this.svg.querySelectorAll('text[data-fit]')) {
+      const [w, h] = el.dataset.fit.split(' ').map(Number), size = +el.getAttribute('font-size'), text = el.textContent;
+      const fit = fitText(text, w, h, size, textMeter(el.getAttribute('font-family') || 'sans-serif')), n = fit.lines.length;
+      if (n === 1 && fit.size === size) continue;
+      const mid = +el.getAttribute('y') - size * 0.35;
+      el.setAttribute('font-size', f(fit.size)); el.textContent = '';
+      fit.lines.forEach((line, i) => {
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+        t.setAttribute('x', el.getAttribute('x')); t.setAttribute('y', f(mid + fit.size * (0.35 + 1.15 * (i - (n - 1) / 2))));
+        t.textContent = line; el.append(t);
+      });
+    }
+  }
+
+  /** Held items may use the free space around the container (bleed), so the character stays large. */
+  _holdBox(bb, base) {
+    const cw = this.container.clientWidth, ch = this.container.clientHeight, { top = 0, side = 0 } = this.bleed;
+    const [, y, w, h] = base, [, , W, H] = bb, k0 = Math.min(cw / w, ch / h);
+    const k = Math.max(HOLD_MIN * k0, Math.min(k0, cw * (1 + 2 * side) / W, ch * (1 + top) / H));
+    const below = (y + h) * k0 + (ch - h * k0) / 2; // px from the floor to the lower edge, as without the item
+    return [-cw / k / 2, below / k - ch / k, cw / k, ch / k];
+  }
+
   _viewBox(bb) {
     const b = this.avatar.body;
     if (this.fit === 'world') return [-175, -300, 350, 318];
@@ -99,7 +126,14 @@ export class SvgRenderer {
     try { bb = this.parts.tilt.getBBox(); } catch { /* not rendered yet */ }
     this._rest = bb?.width ? { top: -bb.y / U, half: Math.max(-bb.x, bb.x + bb.width) / U } : { top: -this.L.top / U, half: this.L.units.headHalf };
     this._airFor = null;
-    const [vx, vy, vw, vh] = this._viewBox(bb);
+    let box = this._viewBox(bb);
+    const held = ['handLItem', 'handRItem'].map(k => this.parts[k]).filter(Boolean);
+    if (held.length && this.fit !== 'world' && this.bleed && this.bleed.hold !== false && this.container.clientWidth && this.container.clientHeight) {
+      for (const el of held) el.style.display = 'none';
+      try { box = this._holdBox(box, this._viewBox(this.parts.tilt.getBBox())); } catch { /* not rendered yet */ }
+      for (const el of held) el.style.display = '';
+    }
+    const [vx, vy, vw, vh] = box;
     this.svg.setAttribute('viewBox', `${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}`);
   }
 
@@ -231,7 +265,7 @@ export class SvgRenderer {
         <g data-part="face">${faceSVG(face, this._faceOpts(blink))}</g>
         <g transform="translate(0,${f(L.neckY)}) scale(${f(bodyWidth(L.units, NECK_YN) * 1.034)},1)">${itemSvg('neck')}</g>
         <g data-part="faceItem"><g transform="translate(0,${f(L.cy - L.units.eye[1] * U)}) scale(${f(L.units.eye[0] / GLASSES_X)},${b.faceScale})">${itemSvg('face')}</g></g>
-        <g data-part="headItem"><g transform="translate(0,${f(L.top + 2)}) scale(${headScale(b, item('head')?.it)})">${itemSvg('head')}</g></g>
+        <g data-part="headItem"><g transform="translate(0,${f(L.top + 2 + headSink(L.units, b, item('head')?.it) * U)}) scale(${headScale(b, item('head')?.it)})">${itemSvg('head')}</g></g>
         ${arm(-1)}${arm(1)}
       </g></g>
       <g data-part="effect"></g>`;
@@ -239,6 +273,7 @@ export class SvgRenderer {
     this.parts = {};
     for (const el of this.svg.querySelectorAll('[data-part]')) this.parts[el.dataset.part] = el;
     this.L = L;
+    this._fitTexts();
     this._armLen = {};
     this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });
     this._applyViewBox();

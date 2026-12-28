@@ -132,6 +132,7 @@ export class Avatar extends EventTarget {
     // to that old default follow the new design; values the user changed are kept.
     const c = this.character, old = !s.character || s.character === c.id ? c.legacyDefaults[s.version || 'unversioned'] : null;
     const theme = old?.themes && this._savedTheme(s.palette, old.themes), was = old?.themes?.[theme] || {};
+    if (s.features && typeof s.features === 'object') this.features = { ...c.features }; // switches newer than the file: default
     for (const part of ['body', 'palette', 'features']) for (const [k, v] of Object.entries(s[part] || {})) {
       const renewed = part === 'palette' && [].concat(was[k] ?? []).includes(v);
       this[part][k] = renewed ? c.themes[theme].palette[k] : old?.[part]?.[k] === v ? c[part][k] : v;
