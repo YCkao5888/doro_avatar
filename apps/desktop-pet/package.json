@@ -1,13 +1,53 @@
 {
   "name": "avatar-desktop-pet",
-  "version": "0.1.0",
-  "description": "Desktop pet shell for the avatar project",
-  "main": "main.js",
+  "productName": "Doro Pet",
+  "version": "0.2.0",
+  "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
+  "author": "Avatar Project",
   "private": true,
+  "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test test/lib.test.js",
+    "smoke": "node test/smoke.mjs",
+    "icons": "electron scripts/make-icons.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.avatar.doropet",
+    "productName": "Doro Pet",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "lib.js", "icons/*"],
+    "extraResources": [
+      { "from": "../../packages", "to": "web/packages" },
+      { "from": "../../character", "to": "web/character" },
+      { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js"] }
+    ],
+    "electronLanguages": ["zh-TW", "zh_TW", "en-US", "en"],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [{ "target": "portable", "arch": ["x64"] }, { "target": "nsis", "arch": ["x64"] }]
+    },
+    "portable": { "artifactName": "DoroPet-${version}-portable.${ext}" },
+    "nsis": {
+      "artifactName": "DoroPet-${version}-setup.${ext}",
+      "oneClick": false, "perMachine": false, "allowElevation": false, "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false, "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["zh_TW", "en_US"],
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+      "artifactName": "DoroPet-${version}-mac-${arch}.${ext}",
+      "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false,
+      "extendInfo": { "LSUIElement": true }
+    }
   }
 }

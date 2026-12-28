@@ -56,7 +56,7 @@
   "legacyDefaults": {
     "0.3.0": {
       "features": { "mud": true },
-      "themes": { "sky": { "accent": "#FFD25E", "cheek": "#FF9FB0" } }
+      "themes": { "sky": { "accent": ["#FFD25E", "#FF8A5C"], "cheek": "#FF9FB0" } }
     },
     "unversioned": {
       "palette": { "primary": "#84bcd0", "secondary": "#f4ecd6", "accent": "#ef8aa0", "outline": "#34404e", "cheek": "#ff9aae", "eye": "#201b26", "spike": "#6a9ab0", "mud": "#8b6b50", "spot": "#5d93a9" },

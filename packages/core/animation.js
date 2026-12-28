@@ -67,6 +67,18 @@ export function samplePose(action, elapsed, loop = action.loop) {
   return pose;
 }
 
+/**
+ * How much of an action's jump fits above the head, 0..1. `top` is the resting height of
+ * everything worn or held, `limit` the highest visible point (units above the floor).
+ * Scaling the whole jump keeps its rhythm; the camera never has to move for it.
+ */
+export function airRoom(action, top, limit) {
+  let y = 0, squash = 1;
+  for (const k of action?.keys || []) { y = Math.max(y, k.y || 0); squash = Math.max(squash, k.squash || 1); }
+  const need = y + top * (squash - 1);
+  return need > 0.02 ? Math.max(0, Math.min(1, (limit - top) / need)) : 1;
+}
+
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /**

@@ -29,6 +29,10 @@ export class AvatarView {
    * @param {'2d'|'3d'} [opts.mode]
    * @param {'contain'|'world'} [opts.fit]
    * @param {boolean} [opts.controls]  orbit controls in 3D
+   * @param {number} [opts.maxFps]     power saving: at most this many frames per second, fewer while idle or asleep, none while hidden
+   * @param {number} [opts.pixelRatioCap]  3D: highest device pixel ratio to render at (default 2)
+   * @param {{top?:number, side?:number}} [opts.bleed]  3D: let the canvas reach outside the container (share of its
+   *   height / width), so jumps and hats are not cut off; the character keeps its size. 2D always may.
    * @param {object} [opts.snapshot]   saved customization to apply
    */
   static async create(container, opts = {}) {
@@ -46,7 +50,7 @@ export class AvatarView {
     this.renderer?.dispose();
     this.renderer = null;
     this.mode = mode;
-    const o = { fit: this.opts.fit, controls: this.opts.controls };
+    const o = { fit: this.opts.fit, controls: this.opts.controls, maxFps: this.opts.maxFps, pixelRatioCap: this.opts.pixelRatioCap, bleed: this.opts.bleed };
     if (mode === '3d') {
       try {
         const { ThreeRenderer } = await import('../renderer-3d/three-renderer.js');
@@ -61,8 +65,12 @@ export class AvatarView {
     } else {
       this.renderer = new SvgRenderer(this.stage, this.avatar, this.animator, o);
     }
+    if (this._paused) this.renderer.loop?.setPaused(true);
     return this.mode;
   }
+
+  /** Stop or resume drawing by hand (needs maxFps), e.g. while the app's window is hidden. */
+  setPaused(on) { this._paused = on; this.renderer?.loop?.setPaused(on); }
 
   dispose() { this._job = null; this.renderer?.dispose(); this.renderer = null; this.speech?.remove(); this.stage.remove(); }
 }

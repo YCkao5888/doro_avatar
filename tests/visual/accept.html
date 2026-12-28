@@ -107,6 +107,11 @@ async function pet(){
   ok('桌寵頁：3D 載入中送全部指令再交錯切換',loading&&a3===1&&!a2&&d.querySelectorAll('canvas.avatar-3d').length===1,`指令送出時仍在載入 ${loading}；仍在繪製 3D ${a3} / 2D ${a2}`);
   c({type:'mode',mode:'2d'});c({type:'action',id:'spin'});await sleep(300);[a3,a2]=await alive(w);ok('桌寵頁：切回 2D',!a3&&a2===1);
   c({type:'mode',mode:'3d'});c({type:'action',id:'headache'});
+  // damaged settings that pass cleanSnapshot() in lib.js: the pet must still open, in 2D and 3D
+  for(const [n,snap]of Object.entries({表情名稱是內建屬性名:{expression:'constructor'},裝備名稱是內建屬性名:{equipment:{head:'constructor'}},裝備放錯部位:{equipment:{head:'sign',face:'backpack'}},尺寸全是0:{body:{scale:0,width:0,height:0}},尺寸全是5:{body:{scale:5,width:5,height:5,armLength:5,eyeSize:5}}}))for(const mode of['2d','3d']){
+    const g=document.createElement('iframe');g.style.cssText='width:220px;height:250px';window.__bad=snap;g.srcdoc=html.replace('<head>',`<head><base href="${location.origin}/apps/desktop-pet/"><script>window.petHost={settings:async()=>({mode:'${mode}',size:1,walk:false,snapshot:parent.__bad}),saveSnapshot(){},setIgnoreMouse(){},walkBy(){},dragStart(){},dragEnd(){},setMenuModel(m){window.__menu=m},showMenu(){},onCommand(f){window.__cmd=f}};window.__errs=[];addEventListener('error',e=>__errs.push(e.message));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)))<\/script>`);
+    sheet.append(g);const t=Date.now();while(!g.contentWindow.__cmd&&Date.now()-t<6000)await sleep(50);await sleep(mode==='3d'?1800:500);const W=g.contentWindow,B=W.document.querySelector('svg.avatar-2d [data-part=tilt]'),r=B?.getBoundingClientRect();
+    ok(`桌寵頁：${n}（${mode}）仍能開啟`,!!W.__cmd&&!W.__errs.length&&!!W.document.querySelector('.avatar-2d,.avatar-3d')&&(!r||r.width>5&&r.height>5),(W.__errs[0]||'').slice(0,150)+(r?` 角色 ${r.width.toFixed(0)}×${r.height.toFixed(0)}px`:''))}
   // web pet: every public call while 3D is still loading
   const e=await open('/apps/embed/demo.html',w=>w.AvatarPet,'width:900px;height:340px'),E=e.contentWindow,A=E.AvatarPet;const p=A.setMode('3d');const nul=!A.view.renderer;
   A.say('測試');A.play('wave');A.express('happy',500);A.equip('head','crown');A.avatar.setBody({width:1.1});A.brain.poke();A.brain.dragStart();E.dispatchEvent(new E.Event('resize'));A.brain.dragEnd();await p;await settle(E);[a3,a2]=await alive(E);
@@ -129,7 +134,10 @@ async function themes(){
   ok('3D 三色確實不同且色相正確',seen.sky[2]>seen.sky[0]+30&&seen.peach[0]>seen.peach[2]+40&&Math.min(...seen.milk)>180,JSON.stringify(seen));
   const inp=d.querySelector('#palette input');inp.value='#c05a5a';inp.dispatchEvent(new w.Event('input',{bubbles:true}));inp.dispatchEvent(new w.Event('change',{bubbles:true}));await sleep(200);
   ok('改單色後取消選取',w.avatar.palette.primary==='#c05a5a'&&on()==='',`主色 ${w.avatar.palette.primary}，仍亮著的按鈕：${on()||'無'}`);
-  const imp=async o=>{const dt=new w.DataTransfer();dt.items.add(new w.File([JSON.stringify(o)],'s.json'));const i=d.querySelector('#importSnap');i.files=dt.files;i.dispatchEvent(new w.Event('change'));await sleep(200)};
+  const imp=async o=>{const dt=new w.DataTransfer();dt.items.add(new w.File([JSON.stringify(o)],'s.json'));const i=d.querySelector('#importSnap');i.files=dt.files;
+    // applySnapshot() ends with an "expression" event; reading the file takes as long as it takes
+    const done=new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('匯入 10 秒內沒有完成')),10000);w.avatar.addEventListener('expression',()=>{clearTimeout(t);ok()},{once:true})});
+    i.dispatchEvent(new w.Event('change'));await done;await sleep(0)};
   const exp=async sel=>{let b;const o=w.URL.createObjectURL;w.URL.createObjectURL=x=>{b=x;return 'about:blank#x'};const ck=w.HTMLAnchorElement.prototype.click;w.HTMLAnchorElement.prototype.click=()=>{};d.querySelector(sel).click();w.URL.createObjectURL=o;w.HTMLAnchorElement.prototype.click=ck;return JSON.parse(await b.text())};
   btn('peach').click();const s=await exp('#exportSnap'),c=await exp('#exportChar');d.querySelector('#reset').click();await sleep(200);ok('重設回預設配色與按鈕',has('milk')&&on()==='milk',on());
   await imp(s);ok('匯出 → 重設 → 匯入保留蜜桃橘',has('peach')&&on()==='peach'&&eq(await exp('#exportSnap'),s),on());
@@ -180,6 +188,10 @@ async function migrate(){ // user data: every field of every save, against an ex
   const n=new Avatar(ch);n.setFeatures({mud:true});n.setPalette({accent:'#FFD25E'});const ns=n.snapshot();ok('現行版存檔：刻意開的泥巴鞋與舊鰓色不會被改',!diff(from(ns),ns).length);
   const tr=clone(v3.milk);tr.palette.accent='#ffd25e';ok('牛奶白使用者用色票自選 #ffd25e（天空藍舊鰓色）要保留',from(tr).palette.accent==='#ffd25e',from(tr).palette.accent);
   const tr2=clone(v3.milk);tr2.palette.accent='#FFD25E';ok('同上，大寫（只可能來自手寫或程式設定的存檔）',from(tr2).palette.accent==='#FFD25E',from(tr2).palette.accent);
+  // trial versions before the 0.3.0 commit carry the same version number
+  const dr=await(await fetch('fixtures/snapshot-0.3.0-draft.json')).json();ok('試作版 0.3.0：天空藍舊鰓 #FF8A5C → 新鰓色',dr.sky.palette.accent==='#FF8A5C'&&from(dr.sky).palette.accent===ch.themes.sky.palette.accent&&from(dr.customSky).palette.accent===ch.themes.sky.palette.accent&&from(dr.customSky).palette.primary==='#c05a5a');
+  for(const t of['milk','peach'])for(const c of['#FF8A5C','#ff8a5c']){const x=clone(v3[t]);x.palette.accent=c;ok(`${t} 自選 ${c} 要保留`,from(x).palette.accent===c,from(x).palette.accent)}
+  for(const t of['milk','sky','peach']){const d=diff(from(dr[t]).palette,ch.themes[t].palette);ok(`試作版 0.3.0 ${t} 整組配色 → 新配色（配色按鈕會亮）`,!d.length,d.join('；'))}
   // negative control: without the legacy table the same expectation must fail
   const nc={...ch,legacyDefaults:{}},a=new Avatar(nc);a.applySnapshot(clone(v3.sky));const bad=diff(a.snapshot(),want('sky'));ok('反向驗證：拿掉 legacyDefaults 會被抓到',bad.length===3,bad.join('；'));
   const vs=new Avatar({...ch,version:'0.3.0'}).snapshot().version;ok('反向驗證：匯出版本若停在舊版會被抓到',vs!==ch.version);
@@ -199,19 +211,47 @@ async function shoes(){
   const T=await w.eval("import('/packages/renderer-3d/three-renderer.js')");let r;const o=T.ThreeRenderer.prototype.frame;T.ThreeRenderer.prototype.frame=function(...a){r=this;return o.apply(this,a)};await until(()=>r,'renderer');
   const lab=[...d.querySelectorAll('label')].filter(l=>/泥巴/.test(l.textContent)),box=lab.find(l=>l.querySelector('[type=checkbox]'))?.querySelector('input'),sw=lab.find(l=>l.querySelector('[type=color]'))?.querySelector('input');
   ok('開關與色票都叫「泥巴鞋」',box&&sw&&lab.every(l=>l.textContent.trim()==='泥巴鞋'),lab.map(l=>l.textContent.trim()).join());
-  const feet=()=>{const L=d.querySelector('#pane2d [data-part=legR]'),m=[];r.parts.legR.traverse(x=>{if(x.isMesh&&!x.userData.outline)m.push(x)});return{fill:L.querySelector('ellipse').getAttribute('fill'),toes2:L.querySelectorAll('path').length,toes3:m.length-1,c3:'#'+m.find(x=>/Sphere/.test(x.geometry.type)||x.geometry.attributes.position.count>300)?.material.color.getHexString()}};
+  const feet=()=>{const L=d.querySelector('#pane2d [data-part=legR]'),m=[];r.parts.legR.traverse(x=>{if(x.isMesh&&!x.userData.outline)m.push(x)});const ball=m.filter(x=>x.geometry.type==='SphereGeometry'),toes=m.filter(x=>x.geometry.type==='TubeGeometry');
+    const foot3=ball.length===2&&m.length===2+toes.length&&ball[0].geometry===ball[1].geometry&&ball[0].material.depthWrite&&!ball[1].material.depthWrite&&ball[0].material.color.equals(ball[1].material.color);
+    return{fill:L.querySelector('ellipse').getAttribute('fill'),toes2:L.querySelectorAll('path').length,toes3:toes.length,foot3,c3:'#'+m.find(x=>/Sphere/.test(x.geometry.type)||x.geometry.attributes.position.count>300)?.material.color.getHexString()}};
   await sleep(300);const cur=()=>[...d.querySelectorAll('label')].filter(l=>/泥巴/.test(l.textContent)).find(l=>l.querySelector('[type=checkbox]')).querySelector('input');
-  let x=feet();ok('預設裸腳：關閉、兩條趾線、膚色',!A.features.mud&&!box.checked&&x.toes2===2&&x.toes3===2&&/limb/.test(x.fill)&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x));
+  let x=feet();ok('預設裸腳：關閉、兩條趾線、膚色',!A.features.mud&&!box.checked&&x.toes2===2&&x.toes3===2&&x.foot3&&/limb/.test(x.fill)&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x));
   const btn=id=>[...d.querySelectorAll('#themes button')].find(b=>b.title===id);
-  for(const id of['sky','peach','milk']){btn(id).click();await sleep(200);x=feet();ok(`切 ${id} 不會打開泥巴鞋、腳跟著膚色`,!A.features.mud&&!cur().checked&&x.toes2===2&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x))}
+  for(const id of['sky','peach','milk']){btn(id).click();await sleep(200);x=feet();ok(`切 ${id} 不會打開泥巴鞋、腳跟著膚色`,!A.features.mud&&!cur().checked&&x.toes2===2&&x.toes3===2&&x.foot3&&x.c3===A.palette.primary.toLowerCase(),JSON.stringify(x))}
   sw.value='#335577';sw.dispatchEvent(new w.Event('input',{bubbles:true}));await sleep(100);ok('改泥巴鞋色票不會打開它',!A.features.mud);btn('milk').click();
-  cur().click();await sleep(250);x=feet();ok('打開泥巴鞋：無趾線、泥巴色',A.features.mud&&!x.toes2&&!x.toes3&&/mud/.test(x.fill)&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x));
-  for(const id of['sky','peach']){btn(id).click();await sleep(200);x=feet();ok(`已打開時切 ${id} 仍保持，並換成該配色的泥巴色`,A.features.mud&&cur().checked&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x))}
+  cur().click();await sleep(250);x=feet();ok('打開泥巴鞋：無趾線、泥巴色',A.features.mud&&!x.toes2&&!x.toes3&&x.foot3&&/mud/.test(x.fill)&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x));
+  for(const id of['sky','peach']){btn(id).click();await sleep(200);x=feet();ok(`已打開時切 ${id} 仍保持，並換成該配色的泥巴色`,A.features.mud&&cur().checked&&!x.toes3&&x.foot3&&x.c3===A.palette.mud.toLowerCase(),JSON.stringify(x))}
   d.querySelector('#saveLocal').click();w.location.reload();await sleep(300);await until(()=>f.contentWindow.avatar&&f.contentWindow.avatar!==A&&f.contentDocument.readyState==='complete','重載');ok('存檔重開仍開著',f.contentWindow.avatar.features.mud===true);
   f.contentDocument.querySelector('#reset').click();ok('重設後關閉',f.contentWindow.avatar.features.mud===false);localStorage.clear();
   const ch=A.character;ok('天空藍鰓 #FFE45C',ch.themes.sky.palette.accent==='#FFE45C');
 }
-const fn={mutate,race,pet,themes,kiosk,bubble,migrate,shoes};
+async function power(){ // AvatarView maxFps: rate per action, stop while hidden or paused, and a clean return
+  const f=await open('/apps/embed/demo.html',w=>w.AvatarPet,'width:900px;height:340px'),w=f.contentWindow,d=w.document;
+  ok('Embed 頁真的有開省電',w.AvatarPet.view.renderer.loop?.maxFps===60);w.AvatarPet.destroy();
+  const V=await w.eval("import('/packages/ui/view.js')"),{samplePose}=await w.eval("import('/packages/core/animation.js')");
+  const hide=on=>{Object.defineProperty(d,'hidden',{configurable:true,get:()=>on});d.dispatchEvent(new w.Event('visibilitychange'))};
+  const mk=async(opts,x=0)=>{const h=d.createElement('div');h.style.cssText=`position:fixed;left:${x}px;top:40px;width:220px;height:240px;z-index:9`;d.body.append(h);return{h,v:await V.AvatarView.create(h,opts)}};
+  const rate=async(v,ms=1500)=>{const l=v.renderer.loop,a=l.frames,t=performance.now();await sleep(ms);return (l.frames-a)/(performance.now()-t)*1000};
+  for(const mode of['2d','3d']){
+    const {h,v}=await mk({mode,maxFps:60},mode==='3d'?300:0),av=v.avatar,n=mode.toUpperCase()+' ';await until(()=>v.renderer.loop?.frames>5,'loop');v.animator.nextBlink=Infinity;
+    const R={};for(const [a,lo,hi]of[['idle',27,32],['sleep',13,17],['headache',54,62]]){av.play(a,{loop:true});await sleep(500);const r=await rate(v);R[a]=+r.toFixed(1);ok(n+a+' 更新率 '+lo+'–'+hi,r>=lo&&r<=hi,r.toFixed(1)+' fps')}
+    av.play('sleep',{loop:true});await sleep(600);const log=[],dr=v.renderer.loop.draw;v.renderer.loop.draw=now=>{dr(now);log.push({now,at:w.performance.now(),a:av.action,p:{...v.animator.last}})};
+    const t0=w.performance.now();av.play('wave');await sleep(120);ok(n+'睡覺中下指令馬上反應',log.length&&log[0].at-t0<40&&log[0].a==='wave',(log[0].at-t0).toFixed(0)+'ms 後畫第一格');
+    const jumpOf=L=>{let m=0;for(let i=1;i<L.length;i++){const k=(L[i].now-L[i-1].now)/16.67;for(const q of['tilt','armL','armR','squash','y'])m=Math.max(m,Math.abs(L[i].p[q]-L[i-1].p[q])*({squash:100,y:100}[q]||1)/Math.max(1,k))}return m};
+    av.play('headache',{loop:true});await sleep(1500);log.length=0;await sleep(3400);const normal=jumpOf(log);
+    hide(true);await sleep(100);log.length=0;await sleep(1700);ok(n+'隱藏時完全停止',!log.length,log.length+' 格');
+    hide(false);await sleep(900);const back=jumpOf(log),act=av.character.actions.headache,ex=log.map(l=>Math.max(...['tilt','armL','holdL'].map(q=>Math.abs(l.p[q]-samplePose(act,(l.now-av.actionStartedAt)/1000,true)[q]))));
+    ok(n+'切回後接在正確時間點、之後不瞬跳',log.length>30&&Math.max(...ex)<1e-6&&back<=normal*1.3+.01,`恢復後 ${log.length} 格，與理論姿勢差 ${Math.max(...ex).toExponential(1)}，每格最大變化 ${back.toFixed(2)}（平常 ${normal.toFixed(2)}）`);
+    av.play('jump');hide(true);await sleep(1300);hide(false);log.length=0;await sleep(300);ok(n+'隱藏中播完的動作：切回時已是待機，沒有補播',av.action==='idle'&&log.every(l=>l.a==='idle')&&Math.abs(log.at(-1).p.y)<.01,log.length+' 格');
+    log.length=0;av.play('idle');await sleep(250);v.setPaused(true);await sleep(80);log.length=0;await sleep(400);const p0=log.length;const other=mode==='2d'?'3d':'2d';await v.setMode(other);await sleep(1700);
+    const l2=v.renderer.loop;ok(n+'暫停中切換 2D/3D 仍是暫停，恢復後才動',!p0&&l2&&l2.frames===0&&(v.setPaused(false),await sleep(500),l2.frames>8),l2?.frames+' 格');
+    const r=rnds(7);let last;for(let i=0;i<60;i++){last=r()<.5?'2d':'3d';v.setMode(last);if(r()<.5)await sleep(r()*25);if(r()<.2){hide(true);hide(false)}}await settle(w);const [a3,a2]=await alive(w);
+    ok(n+'省電模式下隨機切換 60 次後只有一個在畫',v.mode===last&&a3+a2===1&&h.querySelectorAll('canvas.avatar-3d,svg.avatar-2d').length===1,`${last}；3D ${a3}、2D ${a2}`);
+    const lp=v.renderer.loop,k=lp.frames;v.dispose();hide(true);hide(false);av.play('wave');await sleep(500);ok(n+'dispose 後不再繪製',lp.frames===k&&!h.children.length);h.remove()}
+  // page opened in a hidden tab
+  hide(true);const p=mk({mode:'3d',maxFps:60});const {v}=await p;await sleep(1900);const k=v.renderer.loop?.frames;hide(false);await sleep(500);ok('在隱藏分頁開啟 3D，切過去才開始畫',k===0&&v.renderer.loop.frames>8,`隱藏時 ${k} 格，之後 ${v.renderer.loop.frames}`);
+}
+const fn={mutate,race,pet,themes,kiosk,bubble,migrate,shoes,power};
 for(const p of parts)try{await fn[p]()}catch(e){ok(p+' 流程中斷',false,e.stack||e)}
 R.console=(window.__frameLogs||[]).filter(l=>!window.__expect?.test(l));ok('console 無非預期訊息（'+parts+'）',!R.console.length,R.console.length+' 則');
 __qa.result=R;__qa.status='ready';

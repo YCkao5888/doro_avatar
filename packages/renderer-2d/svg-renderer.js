@@ -8,9 +8,11 @@
 import { U, faceSVG, faceKey, effectSVG } from '../core/face.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { shade } from '../core/color.js';
+import { airRoom } from '../core/animation.js';
+import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
-  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES,
+  solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean,
 } from '../core/body-shape.js';
 
 const f = n => +n.toFixed(2);
@@ -43,9 +45,10 @@ export class SvgRenderer {
    * @param {HTMLElement} container
    * @param {Avatar} avatar
    * @param {Animator} animator
-   * @param {{fit?: 'contain'|'world'}} opts  contain: always fit the character; world: fixed frame so size changes are visible
+   * @param {{fit?: 'contain'|'world', maxFps?: number}} opts  contain: always fit the character; world: fixed frame so size changes are visible.
+   *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
    */
-  constructor(container, avatar, animator, { fit = 'contain' } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', maxFps } = {}) {
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
     this.uid = 'av' + (++uidCounter);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -57,11 +60,13 @@ export class SvgRenderer {
       if (['body', 'equipment'].includes(e.detail.type)) this._dirty = true;
     };
     avatar.addEventListener('change', this._onChange);
-    this._raf = requestAnimationFrame(t => this._loop(t));
+    if (maxFps) this.loop = new FrameLoop(t => this.frame(t), { maxFps, avatar, animator });
+    else this._raf = requestAnimationFrame(t => this._loop(t));
   }
 
   dispose() {
     cancelAnimationFrame(this._raf);
+    this.loop?.dispose();
     this.avatar.removeEventListener('change', this._onChange);
     this.svg.remove();
   }
@@ -91,6 +96,8 @@ export class SvgRenderer {
   _applyViewBox() {
     let bb = null;
     try { bb = this.parts.tilt.getBBox(); } catch { /* not rendered yet */ }
+    this._rest = bb?.width ? { top: -bb.y / U, half: Math.max(-bb.x, bb.x + bb.width) / U } : { top: -this.L.top / U, half: this.L.units.headHalf };
+    this._airFor = null;
     const [vx, vy, vw, vh] = this._viewBox(bb);
     this.svg.setAttribute('viewBox', `${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}`);
   }
@@ -213,7 +220,7 @@ export class SvgRenderer {
         <g clip-path="url(#${id}-clip)">${chin}${belly}${spots}${shine}</g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
         ${tuft}
-        ${foot(-1)}${foot(1)}
+        <g data-part="feet">${foot(-1)}${foot(1)}</g>
         <g transform="translate(0,${f(L.cy)})">${itemSvg('back', 'svgFront')}</g>
         <g data-part="face" transform="translate(0,${f(L.faceY)})">${faceSVG(face, this._faceOpts(blink))}</g>
         <g transform="translate(0,${f(L.neckY)}) scale(${f(bodyWidth(L.units, NECK_YN) * 1.034)},1)">${itemSvg('neck')}</g>
@@ -266,10 +273,21 @@ export class SvgRenderer {
     const yaw = (P.turn + P.spin) * Math.PI / 180;
     let k = Math.cos(yaw);
     if (Math.abs(k) < 0.35) k = 0.35 * Math.sign(k || 1); // never as thin as a needle
-    const sy = P.squash, sx = (1 + (1 - P.squash) * 0.8) * k * av.facing;
-    P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-P.y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
-    P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${f(L.cy)}) translate(0,${f(P.pitch * 0.25)})`);
-    P_.shadow.setAttribute('transform', `scale(${f(s / (1 + P.y * 0.6))},${f(s)})`);
+    // room above the head, looked up once per action (the drawing may overflow its box, not the window)
+    if (this._airFor !== av.actionStartedAt) {
+      this._airFor = av.actionStartedAt;
+      const m = this.svg.getScreenCTM(), act = av.character.actions[av.action];
+      this._limit = m?.d ? m.f / m.d / U / s - 0.06 : Infinity;
+      this._halfRoom = m?.a ? Math.min(m.e, window.innerWidth - m.e) / m.a / U / s - 0.04 : Infinity;
+      this._air = airRoom(act, this._rest.top, this._limit);
+    }
+    const y = P.y * this._air, sy = P.squash > 1 ? 1 + (P.squash - 1) * this._air : P.squash;
+    const wide = Math.min(1 + (1 - sy) * 0.8, Math.max(1, this._halfRoom / this._rest.half)), sx = wide * k * av.facing;
+    P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
+    P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);
+    // the feet stay flat on the floor while the body leans: undo the lean for them
+    P_.feet.setAttribute('transform', `translate(0,${f(-P.pitch * 0.25)}) rotate(${f(P.tilt * (footLean(P.y) - 1))},0,${-TILT_PIVOT * U})`);
+    P_.shadow.setAttribute('transform', `scale(${f(s / (1 + y * 0.6))},${f(s)})`);
 
     const rot = (el, deg) => { if (el) el.setAttribute('transform', `rotate(${f(deg)},${el.dataset.pivot})`); };
     this._poseArms(P);
@@ -284,8 +302,8 @@ export class SvgRenderer {
     if (eff !== this._effectId) { this._effectId = eff; P_.effect.innerHTML = eff ? effectSVG(eff, av.palette) : ''; }
     if (eff) {
       const bob = Math.sin(now / 300) * 4;
-      const [ex, ey] = effectAnchor(L.units, av.equipment);
-      P_.effect.setAttribute('transform', `translate(${f(ex * U * s)},${f((bob - ey * U) * s - P.y * U * s)}) scale(${f(s * 0.75)})`);
+      const [ex, ey0] = effectAnchor(L.units, av.equipment), ey = Math.min(ey0, this._limit - y - 0.4);
+      P_.effect.setAttribute('transform', `translate(${f(ex * U * s)},${f((bob - ey * U) * s - y * U * s)}) scale(${f(s * 0.75)})`);
     }
   }
 }

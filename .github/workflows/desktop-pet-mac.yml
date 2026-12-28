@@ -1,0 +1,48 @@
+# 手動打包 macOS 桌寵（沒有 Mac 時使用）：GitHub → Actions → 「打包 macOS 桌寵」→ Run workflow。
+# 產物沒有 Apple 開發者簽章與公證，見 docs/DESKTOP-PET.md。
+name: 打包 macOS 桌寵
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/desktop-pet
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DoroPet-mac
+          path: apps/desktop-pet/dist/*.dmg
+          if-no-files-found: error
+      - name: 檢查簽章與 Info.plist
+        run: |
+          for app in "dist/mac/Doro Pet.app" "dist/mac-arm64/Doro Pet.app"; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist")" = true
+          done
+      - name: 實際啟動 arm64 版並確認 3D 有畫出來
+        run: node test/smoke.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/smoke.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-screenshot
+          path: apps/desktop-pet/dist/smoke.png
+          if-no-files-found: ignore

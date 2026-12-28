@@ -15,6 +15,8 @@ query 參數
   blend=1|0              0 = 關掉 idle → 動作的 200ms 混合，看原始關鍵幀
   equip=head:fossilHelm,handR:club
   body=armLength:0.25,width:1.5
+  feat=mud:1            特徵開關（1 開、0 關）
+  stencil=0             模擬不支援 stencil 的 WebGL
   theme=milk            配色方案 id
   yaw=0,45,90,180        3D 相機繞角色的角度（度，正 = 鏡頭往角色左手側／畫面右移）；多個 = 同一時間多鏡頭，排成一列：2D、3D、3D…
   quality=high|low       產品本身的參數，強制 3D 品質
@@ -79,6 +81,10 @@ function advanceTo(t) {
   }
   clock.now = t;
 }
+if (new URLSearchParams(location.search).get("stencil") === "0") {
+  const o = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, a) { return o.call(this, t, /webgl/.test(t) ? { ...a, stencil: false } : a); };
+}
 let seed = 12345;
 Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const logs = [];
@@ -120,6 +126,7 @@ for (const [slot, id] of pairs('equip')) {
   avatar.equip(slot, id);
   if (avatar.equipment[slot] !== id) throw new Error(`cannot equip ${slot}:${id}`);
 }
+for (const [k, v] of pairs("feat")) avatar.setFeatures({ [k]: v === "1" });
 if (q.get('theme')) avatar.setPalette(character.themes[q.get('theme')].palette);
 avatar.setExpression(q.get('expr') || 'neutral');
 
@@ -364,7 +371,7 @@ for (const c of cells) {
 }
 if (clean) document.getElementById("head").remove(); else document.getElementById("head").textContent = `${location.host}  ${actionId}  expr=${avatar.expression}  mode=${loop ? 'loop' : 'once'}  blend=${+blend}  總長 ${totalMs}ms (duration ${act.duration} x repeat ${act.repeat || 1})  equip=${q.get('equip') || '-'}  body=${q.get('body') || 'default'}  3D=${r3d.quality}`;
 window.__qa.result = {
-  origin: location.origin, search: location.search, webgl, quality: r3d.quality, environment: !!r3d.scene.environment, triangles: r3d.renderer.info.render.triangles, bodyMeshes: refs.names,
+  origin: location.origin, search: location.search, webgl, quality: r3d.quality, stencil: gl.getContextAttributes().stencil, environment: !!r3d.scene.environment, triangles: r3d.renderer.info.render.triangles, bodyMeshes: refs.names,
   action: actionId, mode: loop ? 'loop' : 'once', blend, totalMs, duration: act.duration, repeat: act.repeat || 1, body: b, equipment: avatar.equipment,
   eye: { d2: refs.eye2.map(r4), d3: refs.eye3.map(r4) }, headSide: { d2: refs.h2.map(r4), d3: refs.h3.map(r4) }, cells: cells.map(c => c.data),
   maxStepPerFrame: worst, trace: { columns: ['ms', 'armL', 'armR', 'tilt', 'squash', 'action'], rows: trace }, console: logs,

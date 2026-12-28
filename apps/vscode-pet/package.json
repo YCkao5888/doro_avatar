@@ -1,0 +1,58 @@
+{
+  "name": "doro-pet",
+  "displayName": "嘟嚕 Doro 桌寵",
+  "description": "住在側邊欄的泥沼蠑螈：會走動、睡覺、可以戳，還能換裝、換表情與配色（2D / 3D）。",
+  "version": "0.1.0",
+  "publisher": "avatar-project",
+  "private": true,
+  "icon": "media/icon.png",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "keywords": ["pet", "mascot", "桌寵"],
+  "main": "./extension.js",
+  "extensionKind": ["ui", "workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "activationEvents": [],
+  "contributes": {
+    "views": {
+      "explorer": [{ "id": "doroPet.view", "name": "嘟嚕 Doro", "type": "webview", "icon": "media/icon.png" }]
+    },
+    "commands": [
+      { "command": "doroPet.openPanel", "title": "在編輯區開啟", "category": "嘟嚕", "icon": "$(link-external)" },
+      { "command": "doroPet.toggleMode", "title": "切換 2D／3D", "category": "嘟嚕", "icon": "$(symbol-misc)" },
+      { "command": "doroPet.equip", "title": "換裝…", "category": "嘟嚕", "icon": "$(tag)" },
+      { "command": "doroPet.expression", "title": "換表情…", "category": "嘟嚕" },
+      { "command": "doroPet.theme", "title": "換配色…", "category": "嘟嚕" },
+      { "command": "doroPet.action", "title": "做動作…", "category": "嘟嚕" },
+      { "command": "doroPet.talk", "title": "說句話", "category": "嘟嚕" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "doroPet.equip", "when": "view == doroPet.view", "group": "navigation@1" },
+        { "command": "doroPet.toggleMode", "when": "view == doroPet.view", "group": "navigation@2" },
+        { "command": "doroPet.openPanel", "when": "view == doroPet.view", "group": "navigation@3" },
+        { "command": "doroPet.expression", "when": "view == doroPet.view", "group": "1_pet@1" },
+        { "command": "doroPet.theme", "when": "view == doroPet.view", "group": "1_pet@2" },
+        { "command": "doroPet.action", "when": "view == doroPet.view", "group": "1_pet@3" },
+        { "command": "doroPet.talk", "when": "view == doroPet.view", "group": "1_pet@4" }
+      ],
+      "webview/context": [
+        { "command": "doroPet.equip", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "1_pet@1" },
+        { "command": "doroPet.expression", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "1_pet@2" },
+        { "command": "doroPet.theme", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "1_pet@3" },
+        { "command": "doroPet.action", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "1_pet@4" },
+        { "command": "doroPet.talk", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "1_pet@5" },
+        { "command": "doroPet.toggleMode", "when": "webviewId == 'doroPet.view' || webviewId == 'doroPet.panel'", "group": "2_mode@1" }
+      ]
+    },
+    "configuration": {
+      "title": "嘟嚕 Doro",
+      "properties": {
+        "doroPet.reactions": { "type": "boolean", "default": true, "description": "診斷出的錯誤變多時抱頭困惑，全部清空時開心。只看錯誤的數量，不讀取程式碼或錯誤內容。" },
+        "doroPet.walk": { "type": "boolean", "default": true, "description": "會自己走動。" }
+      }
+    }
+  },
+  "scripts": { "package": "node scripts/package.mjs" },
+  "devDependencies": { "@vscode/vsce": "4.1.1" }
+}

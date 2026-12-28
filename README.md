@@ -9,7 +9,8 @@
 | 角色工作室 | `apps/studio/` | 調整大小、身高、胖瘦、五官、配色、表情、動作、裝備；匯出設定 |
 | 互動看板 | `apps/kiosk/` | 全螢幕介紹看板，劇本寫在 `script.json` |
 | 平台寵物 | `apps/embed/` | 一行 `<script>` 嵌入任何網站，有 JS API |
-| 電腦桌寵 | `apps/desktop-pet/` | Electron 透明視窗，會走動、睡覺、可拖曳、右鍵選單 |
+| 電腦桌寵 | `apps/desktop-pet/` | Windows／macOS 透明視窗，會走動、睡覺、可拖曳、右鍵選單 |
+| VS Code 桌寵 | `apps/vscode-pet/` | 住在檔案總管側邊欄，出現錯誤時會抱頭，可換裝、換配色 |
 
 > 設計靈感來自喜歡的兩棲／地面系角色，但造型是原創的，不使用任何既有角色的名稱或美術，方便公開使用。
 
@@ -24,16 +25,10 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 
 3D 從 CDN 載入 three.js，需要網路（離線可改為本機檔，見 `docs/EXTENDING.md`）。
 
-### 桌寵（需要 Node.js）
+### 桌寵（Windows／macOS／VS Code）
 
-```powershell
-winget install OpenJS.NodeJS.LTS    # 第一次
-cd apps/desktop-pet
-npm install
-npm start
-```
+安裝、開發、打包與已知限制見 [docs/DESKTOP-PET.md](docs/DESKTOP-PET.md)。3D 可離線使用；開發與打包才需要 Node.js。
 
-右鍵點角色或系統匣圖示：表情、動作、裝備、2D/3D、大小、是否走動、匯入客製設定。
 在工作室「匯出客製設定 snapshot.json」後，可從桌寵選單匯入。
 
 ## 專案結構
@@ -54,8 +49,10 @@ packages/
   renderer-2d/svg-renderer.js
   renderer-3d/three-renderer.js
   ui/                        view（建立角色＋切換 2D/3D）、對話框、存檔
-apps/                        studio / kiosk / embed / desktop-pet
+  vendor/three/             three.js 0.170.0（MIT），桌寵離線 3D 用
+apps/                        studio / kiosk / gallery / embed / desktop-pet / vscode-pet
 docs/EXTENDING.md            擴充指南（新增表情、動作、裝備、角色）
+docs/DESKTOP-PET.md          桌寵安裝與打包
 ```
 
 ## 擴充

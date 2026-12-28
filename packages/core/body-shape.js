@@ -8,8 +8,13 @@
 import { U, faceLayout } from './face.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** The body leans around this height above the floor (units), so the feet stay planted. */
+export const TILT_PIVOT = 0.25;
+/** 0 = feet planted, 1 = feet lean with the body: only once the character is in the air. */
+export const footLean = y => smoothstep(0.05, 0.2, y);
+
 const lerp = (a, b, t) => a + (b - a) * t;
-const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- silhouette table ----------
 // [normalized height, half width, half depth]; edit this to reshape the character.
@@ -73,7 +78,7 @@ export function bodyLayout(body) {
     foot: { x: 0.42 * rx, y: 0.12, z: 0.42 * rx, size: [0.30 * rx, 0.14, 0.34] },
     gill: [1.12 * rx - 0.06, 0.33 * ry, -0.08 * rx],
     neckY: NECK_YN * ry,
-    belly: { y: -0.72 * ry, rx: 0.50 * rx * body.bellySize, ry: 0.30 * body.height * body.bellySize },
+    belly: { y: -0.72 * ry, rx: 0.50 * rx * body.bellySize, ry: 0.33 * body.height * body.bellySize },
   };
   L.itemRise = Math.max(0, 1.5 * (ry - 1.27)); // tall held items grow with a tall body
   L.contact = holdContact(L, body);
@@ -228,7 +233,7 @@ export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch
     const st = Math.sin(tilt * RAD), ct = Math.cos(tilt * RAD), sp = Math.sin(pitch * RAD), cp = Math.cos(pitch * RAD);
     const upright = (x, y, z) => (y * ct - x * st) * cp - z * sp;
     const cl = Math.cos(lean * RAD), down = -upright(side * Math.sin(angle * RAD) * cl, -Math.cos(angle * RAD) * cl, Math.sin(lean * RAD));
-    const room = L.cy + upright(side * L.shoulder[0], L.shoulder[1], L.shoulder[2]) - HAND_R;
+    const room = TILT_PIVOT + upright(side * L.shoulder[0], L.shoulder[1] + L.cy - TILT_PIVOT, L.shoulder[2]) - HAND_R;
     if (down > 0.05) len = Math.min(len, Math.max(0.05, room / down));
   }
   const h = item ? 0 : clamp(hold || 0, 0, 1), c = L.contact;

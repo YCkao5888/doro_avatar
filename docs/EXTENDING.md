@@ -43,6 +43,8 @@
 - `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒）。
 - 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill, holdL, holdR`（說明見 `animation.js` 開頭）。
 - `holdL` / `holdR`（0–1，預設 0）：把手貼到頭側。位置由 `core/body-shape.js` 依身形計算，任何胖瘦、手長都會貼住且不遮眼；該手拿著物品時自動忽略。
+- `fps`（選填）：有開省電（`maxFps`）的頁面播放這個動作時的更新率，慢動作用低一點（閒置 30、睡覺 15）；動作速度不變。
+- 跳躍的 `y` 會依畫面上方剩餘空間等比縮小，角色與頭飾不會超出畫面，不必為小視窗另做動作。
 - `loopRange: [a, b]`（可省略，0 <= a < b <= 1）：循環播放時，起手只播一次，之後只重複 a 到 b。兩端的姿勢要相同才不會跳動；非循環播放時忽略。
 
 ## 新增裝備
@@ -61,7 +63,7 @@
 - `slots`: head, face, neck, back, handR, handL（手持物通常寫兩隻手）。
 - `svg`: 2D 圖形，以掛點為原點、50px＝1 單位。`back` 可另加 `svgFront`（畫在身體前面，例如背帶）。
 - `mesh`: 3D 基本形狀清單：`sphere / box / cylinder / cone / torus / capsule / plane / text`，
-  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
+  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outline`（選填，描邊粗細，預設 0.028；細桿、細框用 0.014）、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用；可寫 `[上半, 下半]`，負值會藏起那一側，例如頭盔邊 `[-0.14, 0.14]`）。
   `text` 型用 `text`、`size:[w,h]`、`color`、`bg`。
 - 手持物：`"orient": "upright"` 讓物品永遠保持直立（雨傘、看板），`rotate` 為傾斜角度。
 - 高的手持物（傘、看板、旗）要跟著身高變長：3D 零件加 `"rise": true`（整件上移），桿子用 `"rise": "stretch"`（圓柱變長）；2D 用 `{{rise}}`（px）上移或加長。身高 1 以下為 0。
@@ -113,12 +115,23 @@
 `apps/kiosk/script.json`：`attract`（待機循環）與 `topics`（按鈕）。每一步可用：
 `expression`, `equip`, `itemParams`, `action`, `say`, `sayMs`, `wait`。可用 `?script=` 指定其他劇本，一台看板一份。
 
+## 省電與畫面範圍（AvatarView 選項）
+
+```js
+const view = await AvatarView.create(el, { mode: '3d', maxFps: 60, pixelRatioCap: 1.5, bleed: { top: 0.5, side: 0.2 } });
+view.setPaused(true); // 手動停止更新，false 恢復
+```
+
+- `maxFps`：更新率上限；動作可用 `fps` 再降低，頁面隱藏時停止。不設則每次螢幕更新都畫。
+- `pixelRatioCap`：3D 畫素比上限（預設 2）。
+- `bleed`：3D 畫布可超出容器多少（容器高、寬的比例），跳躍與高帽子才不會被切；角色大小不變。工作室的可轉動視角不適用。
+
 ## 離線使用 three.js
 
-把 `three.module.js` 與 `examples/jsm/` 下載到 `vendor/three/`，再把各 HTML 的 import map 改指向本地路徑。
+專案已附 three.js 0.170.0（`packages/vendor/three/`，MIT）。桌寵與 VS Code 擴充已使用它；其他網頁要離線時，把 HTML 的 import map 改指向 `/packages/vendor/three/three.module.min.js` 與 `/packages/vendor/three/addons/`。
 
 ## 存檔格式
 
 - `snapshot.json`：使用者客製（身形、配色、裝備、表情），`Avatar.snapshot()` / `applySnapshot()`。
-- 改版時若更動預設造型，把舊預設放進 `character.json` 的 `legacyDefaults`（鍵為存檔的 `version`；沒有版本的舊存檔用 `unversioned`）。讀檔時仍等於舊預設的欄位會改用新預設，使用者改過的值保留。配色組改色時寫在同一處的 `themes`（例如 `"themes": { "sky": { "accent": "舊色" } }`），會換成該配色組的新色。
+- 改版時若更動預設造型，把舊預設放進 `character.json` 的 `legacyDefaults`（鍵為存檔的 `version`；沒有版本的舊存檔用 `unversioned`）。讀檔時仍等於舊預設的欄位會改用新預設，使用者改過的值保留。配色組改色時寫在同一處的 `themes`（例如 `"themes": { "sky": { "accent": "舊色" } }`，曾換過多次可寫成陣列），先判斷存檔原本是哪一組，再換成該組的新色。
 - `character.json`：完整角色定義；工作室的「匯出完整 character.json」會把客製結果寫進 defaults。

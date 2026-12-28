@@ -8,7 +8,7 @@ document.getElementById('title').textContent = script.title || '';
 document.getElementById('subtitle').textContent = script.subtitle || '';
 
 const view = await AvatarView.create(document.getElementById('stage'), {
-  character: q.get('character') || undefined, mode: q.get('mode') || '3d',
+  character: q.get('character') || undefined, mode: q.get('mode') || '3d', bleed: { top: 0.35, side: 0.1 },
 });
 const av = view.avatar;
 av.applySnapshot(loadSnapshot(av.character.id));

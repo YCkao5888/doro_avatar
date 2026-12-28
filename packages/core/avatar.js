@@ -131,9 +131,10 @@ export class Avatar extends EventTarget {
     // Saves written before a redesign contain every old default. Fields still equal
     // to that old default follow the new design; values the user changed are kept.
     const c = this.character, old = !s.character || s.character === c.id ? c.legacyDefaults[s.version || 'unversioned'] : null;
+    const theme = old?.themes && this._savedTheme(s.palette, old.themes), was = old?.themes?.[theme] || {};
     for (const part of ['body', 'palette', 'features']) for (const [k, v] of Object.entries(s[part] || {})) {
-      const theme = part === 'palette' && Object.keys(old?.themes || {}).find(t => old.themes[t][k] === v && c.themes[t]);
-      this[part][k] = theme ? c.themes[theme].palette[k] : old?.[part]?.[k] === v ? c[part][k] : v;
+      const renewed = part === 'palette' && [].concat(was[k] ?? []).includes(v);
+      this[part][k] = renewed ? c.themes[theme].palette[k] : old?.[part]?.[k] === v ? c[part][k] : v;
     }
     if (s.equipment) for (const slot of SLOTS) {
       const id = s.equipment[slot];
@@ -144,6 +145,13 @@ export class Avatar extends EventTarget {
     this._emit('body', { body: this.body });
     this._emit('equipment', {});
     this._emit('expression', { id: this.expression });
+  }
+
+  /** Color set a saved palette was made from: the one sharing the most colors (a few may be customized). */
+  _savedTheme(palette = {}, oldThemes) {
+    const { themes } = this.character;
+    const same = t => Object.entries(palette).filter(([k, v]) => [].concat(oldThemes[t]?.[k] ?? themes[t].palette[k]).includes(v)).length;
+    return Object.keys(themes).reduce((best, t) => (same(t) > (best ? same(best) : 0) ? t : best), null);
   }
 
   /** Full character.json with current customization baked in (for saving as a new character). */

@@ -10,10 +10,10 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 ## 工作
 - [x] A. 第二輪複驗通過;跳躍 3D 切頭為必修,已交 Dev 1
 - [x] B. 裸腳等精緻化:QA 通過,已 commit+push;剩餘小項(存檔混色、加寬體型頭盔、背帶、腳肚交界)交 Dev 1
-- [ ] C. Windows/macOS/VS Code 桌寵(Dev 2)
-- [ ] D. 3D 精緻化:方案完成(plan-3d.md,分三批),Dev 1 交完 B 後依序實作
+- [ ] C. 桌寵:已 commit;QA 查出自動啟動選單狀態、鰓被切、戴高帽幾乎不跳,Dev 2 修。macOS 打包 workflow 要先進 main 才能手動觸發且用 Actions 額度,交使用者決定
+- [ ] D. 3D 精緻化:第一批完成並合併(未 commit,等 QA round4 與美術);第二批 Dev 1 進行中(起點 next-base5);第三批待排
 - [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
-- [ ] F. 桌寵長時間執行:省電、記憶體、閒置更新率
+- [ ] F. 桌寵長時間執行:Dev 2 進行中(視窗加寬、30 分鐘長測)
 - [ ] G. 64px 縮圖、三色搭配每件裝備、動作連續播放節奏
 - [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事
 
@@ -24,3 +24,10 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 01:02 第三輪看過實圖通過,Dev 1 開始 3D 第一批(起點 next-base4)。
 - 01:10 commit d6f8c96(測試與對照圖)並 push。第三輪合併到工作樹,等 QA。Dev 1 做 3D 第一批+切頭;Dev 2 做桌寵。
 - 第三輪 QA 通過(headache 25/25、flows 16/16、accept 12/12,唯一 FAIL 為大寫鰓色存檔混色,低)。
+- 01:25 Dev 2 桌寵交件,統籌看過截圖與擴充程式。Dev 1 第一批在跑最後測試。Node 等工具在 scratchpad\tools。
+- 01:24 3D 第一批+桌寵合併到工作樹,README、EXTENDING 已更新。四個 agent 同時進行。通過後 commit+push。
+- 01:26 美術複驗第一批:方向通過;牛奶白偏米灰、深底影子發光、尾根/鰓根接縫、sit/sleep 變扁需修,已交 Dev 1。第三批優先序改為 領結、皇冠、葉子、名牌,再做圍巾、墨鏡、雨傘;item 描邊 .028→.034。
+- 01:3x–03:00 5 小時用量用完,三個 agent 中斷(工作都有保存)。
+- 03:17 定時喚醒接續成功,QA、Dev 1、Dev 2 均已續行;下次額度重置約 08:00,已要求節省用量、分段交件。
+- 03:21 Dev 1 第二批第 1 段(牛奶白、影子顏色)在 scratchpad\deliver-1,看過 diff 與圖,待 QA round4 收工後合併;已請再乾淨一階。Dev 2 接 shadowColor。
+- 03:24 QA round4 通過,commit+push;剩餘問題 10 項分派 Dev 1、Dev 2。

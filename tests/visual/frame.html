@@ -2,7 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>取景測試</title>
 <!-- 真實頁面播放動作，量角色各部位超出可見範圍多少 px（可見範圍 = 視窗與所有 overflow 非 visible 的上層交集；3D 再加畫布）。
      ?actions=jump 或 all、&expr=confused、&hold=jump:head=fossilHelm（結束時凍結在最糟一格供截圖）、&hold=…&all=1（所有動作）
-     結果 __qa.result.rows = [{page,mode,equip,action,phase,part,over:{top,left,right,bottom}}]，只列超出 0.5px 的 -->
+     結果 __qa.result.rows = [{page,mode,equip,action,phase,part,over:{top,left,right,bottom}}]，只列超出 0.5px 的；
+     margin = 每個動作的 { topMargin 離上緣最近幾 px, air 跳躍被縮成幾成, rise 身體頂端實際升高幾 px } -->
 <style>body{margin:0;background:#bbb;font:14px "Microsoft JhengHei",sans-serif}#sheet{display:inline-flex;flex-wrap:wrap;width:2450px;gap:8px;padding:8px}.b{background:#fff}.b p{margin:0;padding:2px 6px}iframe{border:0;display:block;background:#fff}</style></head><body><div id="sheet"></div>
 <script type="module">
 window.__qa={status:'loading'};
@@ -44,9 +45,9 @@ try{
   const az=+(q.get('yaw')||0)*Math.PI/180;const at=(a,p)=>{if(az&&r.controls){const t=r.controls.target,h=Math.hypot(r.camera.position.x-t.x,r.camera.position.z-t.z);r._userMoved=true;r.camera.position.x=t.x+Math.sin(az)*h;r.camera.position.z=t.z+Math.cos(az)*h;r.controls.update()}return at0(a,p)},at0=(a,p)=>{play.call(av,a,{loop:true});an.from=null;T=av.actionStartedAt+p*av.character.actions[a].duration*1000;r.frame(T)};
   const wear=async e=>{T=null;for(const s of Object.keys(av.equipment))eq.call(av,s,e[s]||null);play.call(av,'idle');await sleep(1300)};
   for(const en of head){ex.call(av,q.get('expr')||'neutral');await wear(EQ[en]);const L=await(async()=>{T=null;await sleep(50);return measure()})(),bodyH=L.身體.bottom-L.身體.top;
-   for(const a of acts){R.runs++;const N=a==='jump'?20:12,worst={};let hi=1e9;const c=clip();
-    for(let i=0;i<N;i++){at(a,a==='jump'?(i+.5)/N*.9:i/N);const m=measure();for(const g in m){hi=Math.min(hi,m[g].top-c.top);for(const s of sides){const ov=(s==='top'||s==='left')?c[s]-m[g][s]:m[g][s]-c[s];if(s!=='bottom'&&ov>.5&&ov>(worst[g]?.max||0))worst[g]={max:ov,side:s,phase:+(i/N).toFixed(2)}}}}
-    (R.margin??=[]).push({page:name,mode,equip:en,action:a,topMargin:+hi.toFixed(1)});
+   for(const a of acts){R.runs++;const N=a==="jump"?20:12,worst={};let hi=1e9,peak=1e9;const c=clip();
+    for(let i=0;i<N;i++){at(a,a==='jump'?(i+.5)/N*.9:i/N);const m=measure();peak=Math.min(peak,m.身體.top);for(const g in m){hi=Math.min(hi,m[g].top-c.top);for(const s of sides){const ov=(s==='top'||s==='left')?c[s]-m[g][s]:m[g][s]-c[s];if(s!=='bottom'&&ov>.5&&ov>(worst[g]?.max||0))worst[g]={max:ov,side:s,phase:+(i/N).toFixed(2)}}}}
+    (R.margin??=[]).push({page:name,mode,equip:en,action:a,topMargin:+hi.toFixed(1),air:r._air==null?null:+r._air.toFixed(2),rise:+(L.身體.top-peak).toFixed(1),bodyH:+bodyH.toFixed(0)});
     for(const g in worst)rows.push({page:name,mode,size:W+'×'+H,equip:en,action:a,part:g,side:worst[g].side,px:+worst[g].max.toFixed(1),ofBody:+(worst[g].max/bodyH*100).toFixed(1),phase:worst[g].phase});
    }}
   const[ha,hp,he,hx]=(q.get('hold')||'jump,.4,頭盔,confused').split(',');ex.call(av,hx);await wear(EQ[he]);await sleep(400);at(ha,+hp);T=T;await sleep(300);

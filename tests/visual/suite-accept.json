@@ -6,6 +6,7 @@
   { "name": "accept-kiosk", "page": "accept.html", "query": "part=kiosk" },
   { "name": "accept-migrate", "page": "accept.html", "query": "part=migrate" },
   { "name": "accept-shoes", "page": "accept.html", "query": "part=shoes" },
+  { "name": "accept-power", "page": "accept.html", "query": "part=power" },
   { "name": "accept-bubble", "page": "accept.html", "query": "part=bubble" },
   { "name": "sheet-hands", "page": "overview.html", "query": "kind=hands" },
   { "name": "sheet-ground", "page": "overview.html", "query": "kind=ground" },

@@ -1,6 +1,6 @@
 {
   "idle": {
-    "name": "待機", "duration": 3.6, "loop": true,
+    "name": "待機", "duration": 3.6, "loop": true, "fps": 30,
     "keys": [
       { "t": 0,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 },
       { "t": 0.5, "squash": 1.02, "gill": 0.5,  "armL": 9, "armR": 9 },
@@ -73,7 +73,7 @@
     ]
   },
   "sleep": {
-    "name": "睡覺", "duration": 3, "loop": true, "expression": "sleepy",
+    "name": "睡覺", "duration": 3, "loop": true, "fps": 15, "expression": "sleepy",
     "keys": [
       { "t": 0,   "squash": 0.9,  "tilt": 8, "pitch": 10, "armL": 8, "armR": 8, "gill": 0 },
       { "t": 0.5, "squash": 0.86, "gill": 0.4 },

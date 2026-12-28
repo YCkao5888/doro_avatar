@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>LOADING</title>
-<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground，每格上 2D、下 3D（equipment / features 另有斜側與背面） -->
+<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground|feet|feetgap，每格上 2D、下 3D（equipment / features 另有斜側與背面） -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <style>body{margin:0;background:#f3efe6;font:13px "Microsoft JhengHei",sans-serif}#sheet{padding:8px;display:inline-grid;gap:5px}
 .c{background:#fff}.c b{display:block;padding:2px 5px;height:18px;white-space:nowrap;overflow:hidden}.c>*{vertical-align:top}#live{position:absolute;left:-5000px;top:0}</style></head>
@@ -23,7 +23,7 @@ import { surfaceAt, surfacePoint } from '../../packages/core/body-shape.js';
 const kind=new URLSearchParams(location.search).get('kind')||'actions', sleep=ms=>new Promise(r=>realTimeout(r,ms));
 const ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href);
 const av=new Avatar(ch), an=new Animator(av); an.nextBlink=Infinity;
-const PPU=62, half=2.05, top={equipment:5.3,actions:4.7,hands:5.3}[kind]||3.6, bottom=-0.35, W=Math.round(2*half*PPU), H=Math.round((top-bottom)*PPU);
+const PPU=62, half=2.05, top={equipment:5.3,actions:4.7,hands:5.3,feetgap:4.9}[kind]||3.6, bottom=-0.35, W=Math.round(2*half*PPU), H=Math.round((top-bottom)*PPU);
 for(const id of['l2','l3'])document.getElementById(id).style.cssText=`width:${W}px;height:${H}px`;
 const r2=new SvgRenderer(document.getElementById('l2'),av,an), r3=new ThreeRenderer(document.getElementById('l3'),av,an,{});
 await r3._envReady; r3.renderer.setAnimationLoop(null);
@@ -87,7 +87,22 @@ if(kind==="ground")for(const arm of[.27,.5,.65,.8])for(const act in ch.actions){
 if(kind==='feet')for(const act in ch.actions){av.reset();const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now;let m={d:0};
   for(let k=0;k<12;k++){now=t0+k/12*A.duration*1000;r3._yaw=0;r3.frame(now);r2.frame(now);r3.scene.updateMatrixWorld(true);for(const s of['legR','legL']){const e=r2.parts[s].querySelector('ellipse'),M=r2.svg.getScreenCTM().inverse().multiply(e.getScreenCTM()),p=new DOMPoint(+e.getAttribute('cx'),+e.getAttribute('cy')).matrixTransform(M),v=r3.parts[s].children[0].getWorldPosition(new THREE.Vector3()),d=Math.abs(-p.y/50-v.y);if(d>m.d)m={d,s,p:k/12,y2:-p.y/50,y3:v.y,x2:p.x/50,x3:v.x}}}
   hands.push({act,dy:+m.d.toFixed(3),...m});if(act==='sit'||m.d>.08)list.push({label:`${act} 腳高差 ${m.d.toFixed(2)}`,action:act,p:m.p??0,yaws:[0,45]})}
-const cols={actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8,feet:6}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
+// feet stay on the floor while the body leans: does any foot come apart from the body? depth = how far foot / leg reach into the body (0 = gap)
+if(kind==='feetgap'){const B={標準:{},高07:{height:.7},高15:{height:1.5},寬07:{width:.7},寬15:{width:1.5},腿01:{legLength:.1},腿07:{legLength:.7},高15寬07腿07:{height:1.5,width:.7,legLength:.7},高15寬07腿01:{height:1.5,width:.7,legLength:.1},高07寬15腿01:{height:.7,width:1.5,legLength:.1},高15寬15腿07:{height:1.5,width:1.5,legLength:.7},高07寬07腿07:{height:.7,width:.7,legLength:.7}};
+  const l2=document.getElementById('l2'),v=new THREE.Vector3();
+  const depth=p=>{const L=r3.L;if(Math.abs(p.y)>=L.ry)return 0;const [th]=surfaceAt(L,p.x,p.y),w=surfacePoint(L,th,Math.PI/2)[0],d=surfacePoint(L,th,0)[2],r=Math.hypot(p.x/w,p.z/d);return r<1?(1-r)*Math.min(w,d):0};
+  for(const[bn,body]of Object.entries(B)){const per=[];for(const act in ch.actions){av.reset();av.setBody(body);const A=ch.actions[act];now+=50;av.play(act,{loop:true});an.from=null;const t0=now,m={d3:9,d2:9,low3:9,low2:9};
+    for(let k=0;k<24;k++){now=t0+k/24*A.duration*1000;r3._yaw=0;r3.frame(now);r2.frame(now);r3.scene.updateMatrixWorld(true);const inv=r3.parts.tilt.matrixWorld.clone().invert();
+      const bm=r3.parts.tilt.children.find(o=>o.isMesh),P=bm.geometry.attributes.position;for(let i=0;i<P.count;i+=7){v.fromBufferAttribute(P,i).applyMatrix4(bm.matrixWorld);if(v.y<m.low3)m.low3=v.y}
+      const path=[...r2.parts.tilt.children].find(e=>e.tagName==='path'&&e.getAttribute('fill')!=='none')||r2.parts.tilt.querySelector('path[fill^="url"]'),PM=path.getScreenCTM().inverse(),SM=r2.svg.getScreenCTM().inverse().multiply(path.getScreenCTM()),n=path.getTotalLength();
+      for(let i=0;i<120;i++){const o=path.getPointAtLength(n*i/120);m.low2=Math.min(m.low2,-new DOMPoint(o.x,o.y).matrixTransform(SM).y/50)}
+      for(const s of['legR','legL']){let d3=0,d2=0;r3.parts[s].traverse(o=>{if(!o.isMesh||o.userData.outline||!/Sphere|Cylinder/.test(o.geometry.type))return;const Q=o.geometry.attributes.position;for(let i=0;i<Q.count;i+=3){v.fromBufferAttribute(Q,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);d3=Math.max(d3,depth(v))}});
+        for(const e of r2.parts[s].querySelectorAll('ellipse,rect,path')){if(e.getAttribute('fill')==='none')continue;const M=PM.multiply(e.getScreenCTM()),b=e.getBBox();let hit=0,tot=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const q=new DOMPoint(b.x+b.width*i/10,b.y+b.height*j/10);if(!e.isPointInFill(q))continue;tot++;if(path.isPointInFill(q.matrixTransform(M)))hit++}d2=Math.max(d2,hit/tot)}
+        if(d3<m.d3)Object.assign(m,{d3,k3:k});if(d2<m.d2)Object.assign(m,{d2,k2:k})}}
+    const row={body:bn,act,d3:+m.d3.toFixed(3),p3:m.k3/24,d2:+m.d2.toFixed(2),p2:m.k2/24,bodyLow3:+m.low3.toFixed(3),bodyLow2:+m.low2.toFixed(3)};hands.push(row);per.push(row)}
+    const pickW=k=>per.reduce((a,b)=>b[k]<a[k]?b:a);for(const [k,p]of[['d3','p3'],['d2','p2']]){const x=pickW(k);list.push({label:`${bn} ${x.act} ${k==='d3'?'3D 重疊':'2D 重疊'} ${x[k]}`,body,action:x.act,p:x[p],yaws:[0,45]})}}
+}
+const cols={feetgap:4,actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8,feet:6}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
 for(const[i,c]of list.entries()){
   av.reset();for(const[s,id]of Object.entries(c.equip||{}))av.equip(s,id);
   av.setPalette(c.palette||{});av.setFeatures(c.features||{});av.setBody(c.body||{});av.setExpression(c.expr||'neutral');
