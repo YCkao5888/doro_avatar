@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>角色圖鑑 Gallery</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  body{margin:0;font:14px/1.5 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b3a4a;background:#f3f7f9}
+  header{display:flex;gap:16px;align-items:center;padding:14px 20px}
+  h1{font-size:18px;margin:0}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px}
+  .hero .cell{height:360px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:12px 20px 30px}
+  .cell{position:relative;background:radial-gradient(ellipse at 50% 85%,#dfeef3 0,#fbfdfe 65%);border:1px solid #dde5ea;border-radius:14px;height:200px;overflow:hidden}
+  .cell span{position:absolute;left:10px;top:6px;font-size:12px;color:#6b7c8c;z-index:3}
+</style>
+</head>
+<body>
+<header><h1>角色圖鑑</h1><span id="sub"></span></header>
+<section class="hero"><div class="cell" id="hero2d"><span>2D</span></div><div class="cell" id="hero3d"><span>3D</span></div></section>
+<section class="grid" id="grid"></section>
+<script type="module">
+  import { loadCharacter } from '../../packages/core/character.js';
+  import { Avatar } from '../../packages/core/avatar.js';
+  import { Animator } from '../../packages/core/animation.js';
+  import { SvgRenderer } from '../../packages/renderer-2d/svg-renderer.js';
+  import { DEFAULT_CHARACTER } from '../../packages/ui/view.js';
+
+  const q = new URLSearchParams(location.search);
+  const ch = await loadCharacter(q.get('character') || DEFAULT_CHARACTER);
+  const kind = q.get('show') || 'expressions'; // expressions | actions | equipment
+  document.getElementById('sub').textContent = `${ch.name}・${kind}`;
+
+  const mk = (el, setup, mode = '2d') => {
+    const av = new Avatar(ch); setup?.(av);
+    const an = new Animator(av);
+    if (mode === '3d') return import('../../packages/renderer-3d/three-renderer.js').then(m => new m.ThreeRenderer(el, av, an, { controls: true }));
+    return new SvgRenderer(el, av, an);
+  };
+  const heroSetup = av => { if (q.get('expr')) av.setExpression(q.get('expr')); if (q.get('action')) av.play(q.get('action'), { loop: true }); };
+  mk(document.getElementById('hero2d'), heroSetup);
+  mk(document.getElementById('hero3d'), heroSetup, '3d');
+
+  const grid = document.getElementById('grid');
+  const entries = kind === 'actions' ? Object.entries(ch.actions) : kind === 'equipment' ? Object.entries(ch.equipment) : Object.entries(ch.expressions);
+  for (const [id, def] of entries) {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    cell.innerHTML = `<span>${def.name || id} · ${id}</span>`;
+    grid.appendChild(cell);
+    mk(cell, av => {
+      if (kind === 'actions') av.play(id, { loop: true });
+      else if (kind === 'equipment') av.equip(def.slots[0], id);
+      else av.setExpression(id);
+    });
+  }
+</script>
+</body>
+</html>

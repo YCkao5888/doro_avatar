@@ -1,4 +1,4 @@
-# 擴充指南
+﻿# 擴充指南
 
 核心原則：**資料驅動**。角色、表情、動作、裝備、個性、看板劇本都是 JSON；
 2D 與 3D 渲染器讀同一份資料，所以新增內容通常不用改程式。
@@ -18,7 +18,7 @@
 
 | 欄位 | 可用值 |
 |---|---|
-| eyes | dot, blank, wide, happy, closed, spiral, heart, star, wink, x, line |
+| eyes | dot, blank, wide, happy, closed, sleepy（半眯厭世眼）, derp（大小眼）, spiral, heart, star, wink, x, line |
 | mouth | smile, grin, open, o, flat, frown, wavy, cat, tongue |
 | brows | angry, sad, raised（省略＝無） |
 | blush / sweat / tear | true/false |
@@ -85,6 +85,14 @@
 目前的身體是參數化的「蛋形兩棲類」。要做完全不同體型的角色，有兩條路：
 - 在 renderer 加新的 body type（`character.json` 加 `"bodyType"`，在兩個 renderer 依此分支）。
 - 3D 改用美術建模的 glTF（`.glb`）：保留 Avatar/Animator/動作資料，寫一個 `GltfRenderer` 把姿勢參數對應到骨架骨頭即可，app 層不用改。
+
+## 外觀特徵與配色
+
+`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（圓弧肉瘤）、`outline` 描邊、`mud` 泥巴襪、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 濕亮光澤。
+
+`palette`：`primary` 主色、`secondary` 肚子、`accent` 鰓、`outline`、`cheek`、`eye`、`spike` 背鰭、`mud` 泥巴、`spot` 斑點。陰影與高光由主色自動推算（`packages/core/color.js`），不用另外設定。
+
+設計原則（醜萌）：剪影要有辨識度（梨形、下重上輕）、五官不要「標準」（小眼離很遠、嘴很寬、一顆歪牙），加一個記憶點（泥巴襪），細節用低對比（斑點、肚子紋）避免雜亂。
 
 ## 個性（桌寵／平台寵物行為）
 

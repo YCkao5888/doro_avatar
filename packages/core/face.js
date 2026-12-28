@@ -1,4 +1,4 @@
-// Face and effect drawing as SVG markup. Shared by both renderers:
+﻿// Face and effect drawing as SVG markup. Shared by both renderers:
 // the 2D renderer inlines it, the 3D renderer paints it onto the body texture.
 // Coordinates: face center at (0,0), 50px = one body radius (U).
 //
@@ -8,11 +8,11 @@
 export const U = 50;
 export const FACE_BOX = [-90, -60, 180, 120]; // viewBox that contains every face part
 
-export const EYE_STYLES = ['dot', 'blank', 'wide', 'happy', 'closed', 'spiral', 'heart', 'star', 'wink', 'x', 'line'];
+export const EYE_STYLES = ['dot', 'blank', 'wide', 'happy', 'closed', 'sleepy', 'derp', 'spiral', 'heart', 'star', 'wink', 'x', 'line'];
 export const MOUTH_STYLES = ['smile', 'grin', 'open', 'o', 'flat', 'frown', 'wavy', 'cat', 'tongue'];
 export const EFFECTS = ['question', 'exclaim', 'zzz', 'anger', 'heart', 'music', 'sparkle', 'idea'];
 
-const BLINKABLE = new Set(['dot', 'blank', 'wide']);
+const BLINKABLE = new Set(['dot', 'blank', 'wide', 'sleepy']);
 
 function eye(style, x, y, s, p, side) {
   const ink = p.eye, o = p.outline;
@@ -51,11 +51,46 @@ function eye(style, x, y, s, p, side) {
       return `<path d="M ${x - 6 * s},${y - 6 * s} L ${x + 6 * s},${y + 6 * s} M ${x + 6 * s},${y - 6 * s} L ${x - 6 * s},${y + 6 * s}" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
     case 'wink':
       return side > 0 ? eye('happy', x, y, s, p, side) : eye('dot', x, y, s, p, side);
+    case 'sleepy': {
+      // half-closed lid: the "meh" look
+      // lid covers only the top of the eye (exact cap of the ellipse), so no box shows on shaded skin
+      const rx = 5 * s, ry = 6.4 * s, yl = y - 0.2 * ry;
+      const hw = rx * Math.sqrt(1 - ((yl - y) / ry) ** 2) + 0.6;
+      return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${ink}"/>` +
+        `<circle cx="${x + 1.5 * s}" cy="${y + 1.6 * s}" r="${1.3 * s}" fill="#fff"/>` +
+        `<path d="M ${x - hw},${yl} A ${rx + 0.6} ${ry + 0.6} 0 0 1 ${x + hw},${yl} Z" fill="${p.primary}"/>` +
+        `<path d="M ${x - rx - 2},${yl + 0.5} Q ${x},${yl - 1.5} ${x + rx + 2},${yl + 0.5}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    }
+    case 'derp': {
+      // mismatched eyes: one small looking up, one big looking down
+      const big = side > 0, r = (big ? 8.5 : 6.2) * s, pr = (big ? 3.8 : 2.4) * s;
+      const ox = big ? 2.2 * s : -1.6 * s, oy = big ? 2.6 * s : -2.4 * s;
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${o}" stroke-width="2.2"/>` +
+        `<circle cx="${x + ox}" cy="${y + oy}" r="${pr}" fill="${ink}"/>` +
+        `<circle cx="${x + ox + pr * 0.35}" cy="${y + oy - pr * 0.4}" r="${pr * 0.35}" fill="#fff"/>`;
+    }
     case 'dot':
     default:
-      return `<ellipse cx="${x}" cy="${y}" rx="${4.6 * s}" ry="${6.2 * s}" fill="${ink}"/>` +
-        `<circle cx="${x + 1.4 * s}" cy="${y - 2.4 * s}" r="${1.6 * s}" fill="#fff"/>`;
+      // small glossy bead eye with two highlights
+      return `<ellipse cx="${x}" cy="${y}" rx="${4.4 * s}" ry="${5.8 * s}" fill="${ink}"/>` +
+        `<ellipse cx="${x + 1.3 * s}" cy="${y - 2.2 * s}" rx="${1.7 * s}" ry="${1.9 * s}" fill="#fff"/>` +
+        `<circle cx="${x - 1.6 * s}" cy="${y + 2.4 * s}" r="${0.8 * s}" fill="#fff" opacity="0.8"/>`;
   }
+}
+
+/** y of the default smile curve at x (quadratic bezier from -w..w). */
+function smileY(x, y0, w) {
+  const t = (x + w) / (2 * w), a = y0 - 3, c = y0 + w * 0.55;
+  return (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * a;
+}
+
+/** One crooked snaggle tooth poking up from the lower lip. */
+function tooth(mouthStyle, y, w, p) {
+  const closed = { smile: 1, flat: 1, cat: 1, wavy: 1, tongue: 1, frown: 1 };
+  if (!closed[mouthStyle]) return '';
+  const x = w * 0.38;
+  const by = mouthStyle === 'smile' || mouthStyle === 'tongue' ? smileY(x, y, w) : mouthStyle === 'frown' ? y + 1 : y + 2.5;
+  return `<path d="M ${x - 3.4},${by + 0.8} L ${x - 0.6},${by - 6.2} L ${x + 3.4},${by + 0.8} Z" fill="#fffaf0" stroke="${p.outline}" stroke-width="1.6" stroke-linejoin="round"/>`;
 }
 
 function mouth(style, y, w, p) {
@@ -107,15 +142,19 @@ const drop = (x, y, s = 1) =>
   `<path transform="translate(${x},${y}) scale(${s})" d="M 0,-8 Q 6,0 4,4 A 4.5,4.5 0 1,1 -4,4 Q -6,0 0,-8 Z" fill="#7cc8ff" stroke="#3d8fd1" stroke-width="1.2"/>`;
 
 /** Inner SVG markup of a face (no <svg> wrapper). */
-export function faceSVG(expr, { palette, body, blink = false }) {
-  const s = body.eyeSize, ex = 21 * body.eyeSpacing, ey = -4;
+export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
+  const s = body.eyeSize, ex = 21 * body.eyeSpacing, ey = -4, w = 22 * body.mouthWidth;
   const eyes = blink && BLINKABLE.has(expr.eyes) ? 'closed' : expr.eyes;
   let out = '';
-  if (expr.blush) out += `<ellipse cx="${-ex - 9}" cy="8" rx="8" ry="4.5" fill="${palette.cheek}" opacity="0.65"/>` +
-    `<ellipse cx="${ex + 9}" cy="8" rx="8" ry="4.5" fill="${palette.cheek}" opacity="0.65"/>`;
+  // cheeks: always a faint flush, stronger when the expression asks for blush
+  const cheekOp = expr.blush ? 0.7 : 0.28;
+  out += `<ellipse cx="${-ex - 8}" cy="9" rx="8.5" ry="4.8" fill="${palette.cheek}" opacity="${cheekOp}"/>` +
+    `<ellipse cx="${ex + 8}" cy="9" rx="8.5" ry="4.8" fill="${palette.cheek}" opacity="${cheekOp}"/>`;
   out += eye(eyes, -ex, ey, s, palette, -1) + eye(eyes, ex, ey, s, palette, 1);
   out += brows(expr.brows, ex, ey - 13 * s, palette);
-  out += mouth(expr.mouth, 13, 22 * body.mouthWidth, palette);
+  if (features.nostrils) out += `<ellipse cx="-4.5" cy="5" rx="1.3" ry="1" fill="${palette.outline}" opacity="0.7"/><ellipse cx="4.5" cy="5" rx="1.3" ry="1" fill="${palette.outline}" opacity="0.7"/>`;
+  out += mouth(expr.mouth, 13, w, palette);
+  if (features.tooth) out += tooth(expr.mouth, 13, w, palette);
   if (expr.tear) out += drop(ex + 2, ey + 14, 0.9);
   if (expr.sweat) out += drop(ex + 22, ey - 18, 1.1);
   const fs = body.faceScale;
@@ -123,9 +162,9 @@ export function faceSVG(expr, { palette, body, blink = false }) {
 }
 
 /** Cache key for a rendered face. */
-export function faceKey(expr, { palette, body, blink }) {
-  return JSON.stringify([expr, blink && BLINKABLE.has(expr.eyes), palette.eye, palette.outline, palette.cheek,
-    body.eyeSize, body.eyeSpacing, body.mouthWidth, body.faceScale]);
+export function faceKey(expr, { palette, body, features = {}, blink }) {
+  return JSON.stringify([expr, blink && BLINKABLE.has(expr.eyes), palette.eye, palette.outline, palette.cheek, palette.primary,
+    body.eyeSize, body.eyeSpacing, body.mouthWidth, body.faceScale, !!features.tooth, !!features.nostrils]);
 }
 
 /** Inner SVG markup of an expression effect, centered at (0,0), roughly 60px. */

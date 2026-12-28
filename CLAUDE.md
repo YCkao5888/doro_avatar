@@ -6,7 +6,7 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 
 - No build step, no npm for the web parts. Serve the repo root: `powershell -ExecutionPolicy Bypass -File serve.ps1` → http://localhost:5173/
 - Node is not installed on this machine by default; the desktop pet (`apps/desktop-pet`, Electron) needs `npm install && npm start` once Node exists.
-- Visual check without a browser tool: headless Edge `--screenshot` (with `--use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL, `--enable-logging=stderr` for console output). The studio accepts `?expr=&action=&equip=slot:id,...&say=&view=2d|3d` for screenshot setups.
+- Visual check without a browser tool: `powershell -File tools/screenshot.ps1 -Url "http://localhost:5173/apps/studio/?view=3d" -Out shot.png -Wait 25` (headless Edge driven over DevTools, SwiftShader WebGL, console messages printed). Plain `msedge --screenshot` ignores `--timeout` here and captures before WebGL is ready, and `--virtual-time-budget` hangs with the 3D renderer. Under software WebGL the 3D renderer picks `quality=low` automatically (no clearcoat/environment); `?quality=high|low` forces a mode. The studio accepts `?expr=&action=&equip=slot:id,...&say=&view=2d|3d|both` for screenshot setups.
 
 ## Architecture rules
 

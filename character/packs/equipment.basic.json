@@ -11,12 +11,12 @@
     "name": "化石頭盔", "slots": ["head"],
     "svg": "<path d='M -44,24 C -52,-46 52,-46 44,24 Q 0,10 -44,24 Z' fill='#efe5cf' stroke='{{outline}}' stroke-width='3'/><path d='M -26,-18 L -20,-38 L -12,-24 M -6,-27 L 0,-46 L 6,-27 M 12,-24 L 20,-38 L 26,-18' fill='#e2d6ba' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><ellipse cx='-18' cy='8' rx='8' ry='5' fill='#9c8a6c'/><ellipse cx='18' cy='8' rx='8' ry='5' fill='#9c8a6c'/><path d='M 30,-10 L 36,-2 L 32,6' stroke='#b9a98a' stroke-width='2' fill='none'/>",
     "mesh": [
-      { "type": "sphere", "args": [0.92, 32, 16, 0, 6.2832, 0, 1.85], "color": "#efe5cf", "pos": [0, -0.62, 0], "scale": [1, 0.85, 1], "doubleSide": true },
+      { "type": "sphere", "args": [0.92, 32, 16, 0, 6.2832, 0, 1.3], "color": "#efe5cf", "pos": [0, -0.6, 0], "scale": [1, 0.85, 1], "doubleSide": true },
       { "type": "cone", "args": [0.09, 0.28, 8], "color": "#e2d6ba", "pos": [0, 0.24, 0] },
       { "type": "cone", "args": [0.08, 0.22, 8], "color": "#e2d6ba", "pos": [0.34, 0.12, 0], "rot": [0, 0, -20] },
       { "type": "cone", "args": [0.08, 0.22, 8], "color": "#e2d6ba", "pos": [-0.34, 0.12, 0], "rot": [0, 0, 20] },
-      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [0.3, -0.32, 0.74], "scale": [1, 0.65, 0.4] },
-      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [-0.3, -0.32, 0.74], "scale": [1, 0.65, 0.4] }
+      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [0.3, -0.2, 0.8], "scale": [1, 0.65, 0.4] },
+      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [-0.3, -0.2, 0.8], "scale": [1, 0.65, 0.4] }
     ]
   },
   "strawHat": {

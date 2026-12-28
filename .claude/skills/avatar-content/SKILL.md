@@ -21,6 +21,6 @@ All content is JSON data rendered by both the 2D (SVG) and 3D (Three.js) rendere
 5. **Verify** visually:
    - Make sure `serve.ps1` is running (port 5173).
    - Screenshot the studio with headless Edge, for example
-     `msedge --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1400,800 --virtual-time-budget=8000 --screenshot=<out.png> "http://localhost:5173/apps/studio/?equip=head:<id>&expr=<id>&action=<id>"`
+     `powershell -File tools/screenshot.ps1 -Url "http://localhost:5173/apps/studio/?view=both&equip=head:<id>&expr=<id>&action=<id>" -Out <out.png> -Wait 25`
    - Check that 2D and 3D both show the change and that it lines up with the body. Check console warnings from `validateCharacter` (`--enable-logging=stderr`).
 6. Keep designs original: no copied names, logos or signature designs from existing characters or franchises.

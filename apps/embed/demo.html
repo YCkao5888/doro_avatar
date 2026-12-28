@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -6,7 +6,10 @@
 <title>平台寵物示範</title>
 <!-- 只有 data-mode="3d" 需要這段 import map -->
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
 </script>
 <style>
   body{margin:0;font:15px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b3a4a;background:#fafcfd}

@@ -1,4 +1,4 @@
-// Character definition: loading, defaults, validation.
+﻿// Character definition: loading, defaults, validation.
 // A character = character.json + packs (expressions / actions / equipment).
 // Packs are merged in order, so a new pack file can add or override entries
 // without touching the base files.
@@ -36,11 +36,14 @@ export const BODY_RANGES = {
   tuft:       [0, 5, 1, '頭毛數'],
 };
 
-export const FEATURE_DEFAULTS = { gills: true, tail: true, backSpikes: false, outline: true };
+export const FEATURE_DEFAULTS = {
+  gills: true, tail: true, backSpikes: false, outline: true,
+  mud: false, spots: false, tooth: false, nostrils: false, shine: true,
+};
 
 export const PALETTE_DEFAULTS = {
   primary: '#7fc4dd', secondary: '#e3f3f6', accent: '#f08cb3', outline: '#2b3a4a',
-  cheek: '#ff9db8', eye: '#1c1c22', spike: '#5f7f9c',
+  cheek: '#ff9db8', eye: '#1c1c22', spike: '#5f7f9c', mud: '#8a6a4f', spot: '#5f97ad',
 };
 
 export const SLOTS = ['head', 'face', 'neck', 'back', 'handR', 'handL'];

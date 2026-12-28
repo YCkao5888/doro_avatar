@@ -1,36 +1,39 @@
-{
+﻿{
   "$schema": "../schema/character.schema.json",
   "id": "doro",
   "name": "嘟嚕 Doro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "profile": {
     "species": "泥沼蠑螈（原創）",
     "baseHeightCm": 40,
     "personality": "慢半拍、愛發呆、遇到難題會抱頭，但其實很可靠",
     "likes": ["泥巴浴", "下雨天", "午睡", "撿漂亮的骨頭化石"],
-    "intro": "我是嘟嚕！住在沼澤邊的泥沼蠑螈，戴上化石頭盔就會變得很勇敢。"
+    "intro": "我是嘟嚕！住在沼澤邊的泥沼蠑螈，腳上的泥巴是剛泡完澡的證明。",
+    "signature": "泥巴襪、一顆歪牙、離很遠的小豆眼、羽毛狀粉紅外鰓"
   },
   "palette": {
-    "primary": "#7fc4dd",
-    "secondary": "#e3f3f6",
-    "accent": "#f08cb3",
-    "outline": "#2b3a4a",
-    "cheek": "#ff9db8",
-    "eye": "#1c1c22",
-    "spike": "#5f7f9c"
+    "primary": "#84bcd0",
+    "secondary": "#f4ecd6",
+    "accent": "#ef8aa0",
+    "outline": "#34404e",
+    "cheek": "#ff9aae",
+    "eye": "#201b26",
+    "spike": "#6a9ab0",
+    "mud": "#8b6b50",
+    "spot": "#5d93a9"
   },
   "body": {
     "scale": 1,
-    "height": 1,
-    "width": 1,
+    "height": 0.96,
+    "width": 1.06,
     "bellySize": 1,
-    "armLength": 0.45,
-    "legLength": 0.3,
-    "tailLength": 0.9,
-    "gillSize": 1,
-    "eyeSize": 1,
-    "eyeSpacing": 1,
-    "mouthWidth": 1.15,
+    "armLength": 0.34,
+    "legLength": 0.22,
+    "tailLength": 0.95,
+    "gillSize": 1.05,
+    "eyeSize": 0.85,
+    "eyeSpacing": 1.32,
+    "mouthWidth": 1.5,
     "faceScale": 1,
     "tuft": 0
   },
@@ -38,7 +41,12 @@
     "gills": true,
     "tail": true,
     "backSpikes": true,
-    "outline": true
+    "outline": true,
+    "mud": true,
+    "spots": true,
+    "tooth": true,
+    "nostrils": true,
+    "shine": true
   },
   "defaults": {
     "expression": "neutral",
@@ -58,6 +66,7 @@
       { "action": "idle", "weight": 3 },
       { "action": "walk", "weight": 3, "walkMs": [1500, 4000] },
       { "action": "lookAround", "weight": 2 },
+      { "action": "idle", "weight": 1, "expression": "meh" },
       { "action": "wave", "weight": 1 },
       { "action": "headache", "weight": 1, "say": "嗯……我剛剛要做什麼？" },
       { "action": "sit", "weight": 1 },
@@ -66,10 +75,10 @@
     "pokeReactions": [
       { "action": "jump", "expression": "surprised", "say": "嚇我一跳！" },
       { "action": "happyBounce", "expression": "happy", "say": "嘿嘿～" },
-      { "action": "headache", "expression": "confused", "say": "嘟……嚕？" },
+      { "action": "headache", "expression": "derp", "say": "嘟……嚕？" },
       { "action": "spin", "expression": "dizzy" }
     ],
     "dragExpression": "surprised",
-    "lines": ["今天也要慢慢來喔", "好想泡泥巴……", "下雨了嗎？", "嘟嚕嘟嚕～", "要不要休息一下？"]
+    "lines": ["今天也要慢慢來喔", "好想泡泥巴……", "下雨了嗎？", "嘟嚕嘟嚕～", "要不要休息一下？", "我的牙齒歪歪的，很帥吧？"]
   }
 }
