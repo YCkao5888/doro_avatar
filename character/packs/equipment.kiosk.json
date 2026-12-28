@@ -1,0 +1,34 @@
+{
+  "sign": {
+    "name": "看板", "slots": ["handR", "handL"], "orient": "upright",
+    "params": { "text": { "type": "text", "label": "看板文字", "default": "歡迎光臨！" } },
+    "svg": "<rect x='-4' y='-80' width='8' height='92' rx='3' fill='#a8784a' stroke='{{outline}}' stroke-width='2'/><rect x='-62' y='-134' width='124' height='58' rx='9' fill='#fff7e0' stroke='{{outline}}' stroke-width='3'/><text x='0' y='-98' text-anchor='middle' font-size='19' font-weight='700' font-family='sans-serif' fill='#4a3b2a'>{{text}}</text>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.06, 0.06, 1.85, 8], "color": "#a8784a", "pos": [0, 0.72, 0] },
+      { "type": "box", "args": [2.48, 1.16, 0.08], "color": "#fff7e0", "pos": [0, 2.1, 0] },
+      { "type": "text", "text": "{{text}}", "size": [2.36, 1.04], "color": "#4a3b2a", "bg": "#fff7e0", "pos": [0, 2.1, 0.045] }
+    ]
+  },
+  "flag": {
+    "name": "小旗子", "slots": ["handL", "handR"], "orient": "upright", "rotate": -8,
+    "params": {
+      "color": { "type": "color", "label": "旗子顏色", "default": "#ff8c42" },
+      "text": { "type": "text", "label": "旗子文字", "default": "GO!" }
+    },
+    "svg": "<path d='M 0,10 L 0,-96' stroke='#6b4f2a' stroke-width='4'/><path d='M 2,-96 L 58,-80 L 2,-62 Z' fill='{{color}}' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><text x='22' y='-75' text-anchor='middle' font-size='12' font-weight='700' font-family='sans-serif' fill='#ffffff'>{{text}}</text>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.035, 0.035, 2.1, 8], "color": "#6b4f2a", "pos": [0, 0.86, 0] },
+      { "type": "box", "args": [1.1, 0.68, 0.03], "color": "{{color}}", "pos": [0.57, 1.6, 0] },
+      { "type": "text", "text": "{{text}}", "size": [1.0, 0.6], "color": "#ffffff", "bg": "{{color}}", "pos": [0.57, 1.6, 0.02] }
+    ]
+  },
+  "nameBadge": {
+    "name": "名牌", "slots": ["neck"],
+    "params": { "text": { "type": "text", "label": "名牌文字", "default": "嘟嚕" } },
+    "svg": "<rect x='-26' y='4' width='52' height='26' rx='6' fill='#ffffff' stroke='{{outline}}' stroke-width='2.5'/><text x='0' y='22' text-anchor='middle' font-size='13' font-weight='700' font-family='sans-serif' fill='#2b3a4a'>{{text}}</text>",
+    "mesh": [
+      { "type": "box", "args": [1.04, 0.52, 0.05], "color": "#ffffff", "pos": [0, -0.34, 1.0], "rot": [-8, 0, 0] },
+      { "type": "text", "text": "{{text}}", "size": [0.98, 0.46], "color": "#2b3a4a", "bg": "#ffffff", "pos": [0, -0.34, 1.03], "rot": [-8, 0, 0] }
+    ]
+  }
+}

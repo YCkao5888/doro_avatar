@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar Studio — 角色工作室</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+  <h1><span id="charName">角色工作室</span> <small id="charHeight"></small></h1>
+  <div class="seg" id="viewMode">
+    <button data-mode="2d">2D</button>
+    <button data-mode="3d">3D</button>
+    <button data-mode="both" class="on">並排</button>
+  </div>
+</header>
+<main>
+  <section id="stage" class="both">
+    <div class="pane" id="pane2d"><span class="tag">2D</span></div>
+    <div class="pane" id="pane3d"><span class="tag">3D（可拖曳旋轉）</span></div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-tab="look" class="on">外觀</button>
+      <button data-tab="expr">表情</button>
+      <button data-tab="action">動作</button>
+      <button data-tab="equip">裝備</button>
+      <button data-tab="file">檔案</button>
+    </nav>
+    <div class="tab on" id="tab-look">
+      <h3>身形</h3><div id="sliders"></div>
+      <h3>配色</h3><div id="palette" class="grid2"></div>
+      <h3>特徵</h3><div id="features" class="grid2"></div>
+    </div>
+    <div class="tab" id="tab-expr"><div id="expressions" class="chips"></div>
+      <h3>說話測試</h3>
+      <div class="row"><input id="sayText" value="你好，我是嘟嚕！"><button id="sayBtn">說</button></div>
+    </div>
+    <div class="tab" id="tab-action"><div id="actions" class="chips"></div></div>
+    <div class="tab" id="tab-equip"><div id="equipment"></div></div>
+    <div class="tab" id="tab-file">
+      <h3>角色資料</h3><div id="profile" class="profile"></div>
+      <h3>存檔</h3>
+      <div class="col">
+        <button id="saveLocal">儲存到瀏覽器（桌寵／看板會讀取）</button>
+        <button id="exportSnap">匯出客製設定 snapshot.json</button>
+        <label class="btn">匯入 snapshot.json<input type="file" id="importSnap" accept=".json" hidden></label>
+        <button id="exportChar">匯出完整 character.json（另存新角色）</button>
+        <button id="shot2d">下載 2D 圖（SVG）</button>
+        <button id="shot3d">下載 3D 截圖（PNG）</button>
+        <button id="reset" class="danger">重設為預設值</button>
+      </div>
+      <p class="hint">修改後的 character.json 放到 <code>character/&lt;id&gt;/</code> 即可當成新角色使用。</p>
+    </div>
+  </aside>
+</main>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

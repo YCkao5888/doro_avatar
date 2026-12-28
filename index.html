@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar 專案</title>
+<style>
+  body{margin:0;font:15px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b3a4a;background:#f3f7f9}
+  .wrap{max-width:860px;margin:0 auto;padding:40px 20px}
+  #hero{height:230px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+  a.card{display:block;background:#fff;border:1px solid #dde5ea;border-radius:14px;padding:16px 18px;color:inherit;text-decoration:none}
+  a.card:hover{border-color:#3d9bc4}
+  a.card b{font-size:17px}
+  a.card p{margin:.3em 0 0;color:#6b7c8c}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="hero"></div>
+  <h1 style="text-align:center;margin:0">Avatar 專案</h1>
+  <div class="cards">
+    <a class="card" href="apps/studio/"><b>🎨 角色工作室</b><p>調整大小／身高／配色、表情、動作、裝備，匯出設定。</p></a>
+    <a class="card" href="apps/kiosk/"><b>📺 互動看板</b><p>全螢幕介紹看板，內容由 script.json 控制。</p></a>
+    <a class="card" href="apps/embed/demo.html"><b>🌐 平台寵物</b><p>一行 &lt;script&gt; 嵌入任何網站的浮動寵物。</p></a>
+    <a class="card" href="apps/desktop-pet/pet.html"><b>🖥️ 桌寵預覽</b><p>實際桌寵請用 Electron 啟動（見 README）。</p></a>
+  </div>
+</div>
+<script type="module">
+  import { AvatarView } from './packages/ui/view.js';
+  const v = await AvatarView.create(document.getElementById('hero'));
+  v.avatar.setExpression('happy'); v.avatar.play('wave');
+  document.getElementById('hero').onclick = () => v.avatar.play('happyBounce');
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+﻿{
+  "club": {
+    "name": "木棒", "slots": ["handR", "handL"], "orient": "upright", "rotate": 15,
+    "svg": "<rect x='-5' y='-52' width='10' height='62' rx='5' fill='#b07a45' stroke='{{outline}}' stroke-width='2.5'/><ellipse cx='0' cy='-60' rx='12' ry='16' fill='#c9915a' stroke='{{outline}}' stroke-width='2.5'/><path d='M -4,-66 Q 0,-70 4,-66' stroke='#8a5a2e' stroke-width='2' fill='none'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.09, 0.09, 1.2, 12], "color": "#b07a45", "pos": [0, 0.4, 0] },
+      { "type": "sphere", "args": [0.24, 16, 12], "color": "#c9915a", "pos": [0, 1.15, 0], "scale": [1, 1.3, 1] }
+    ]
+  },
+  "fossilHelm": {
+    "name": "化石頭盔", "slots": ["head"],
+    "svg": "<path d='M -44,24 C -52,-46 52,-46 44,24 Q 0,10 -44,24 Z' fill='#efe5cf' stroke='{{outline}}' stroke-width='3'/><path d='M -26,-18 L -20,-38 L -12,-24 M -6,-27 L 0,-46 L 6,-27 M 12,-24 L 20,-38 L 26,-18' fill='#e2d6ba' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><ellipse cx='-18' cy='8' rx='8' ry='5' fill='#9c8a6c'/><ellipse cx='18' cy='8' rx='8' ry='5' fill='#9c8a6c'/><path d='M 30,-10 L 36,-2 L 32,6' stroke='#b9a98a' stroke-width='2' fill='none'/>",
+    "mesh": [
+      { "type": "sphere", "args": [0.92, 32, 16, 0, 6.2832, 0, 1.85], "color": "#efe5cf", "pos": [0, -0.62, 0], "scale": [1, 0.85, 1], "doubleSide": true },
+      { "type": "cone", "args": [0.09, 0.28, 8], "color": "#e2d6ba", "pos": [0, 0.24, 0] },
+      { "type": "cone", "args": [0.08, 0.22, 8], "color": "#e2d6ba", "pos": [0.34, 0.12, 0], "rot": [0, 0, -20] },
+      { "type": "cone", "args": [0.08, 0.22, 8], "color": "#e2d6ba", "pos": [-0.34, 0.12, 0], "rot": [0, 0, 20] },
+      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [0.3, -0.32, 0.74], "scale": [1, 0.65, 0.4] },
+      { "type": "sphere", "args": [0.11, 12, 8], "color": "#9c8a6c", "pos": [-0.3, -0.32, 0.74], "scale": [1, 0.65, 0.4] }
+    ]
+  },
+  "strawHat": {
+    "name": "草帽", "slots": ["head"],
+    "svg": "<ellipse cx='0' cy='6' rx='64' ry='12' fill='#ecc86a' stroke='{{outline}}' stroke-width='3'/><path d='M -30,6 Q -32,-34 0,-34 Q 32,-34 30,6 Z' fill='#f2d47c' stroke='{{outline}}' stroke-width='3'/><path d='M -31,-4 Q 0,4 31,-4 L 30.5,4 Q 0,12 -30.5,4 Z' fill='#d9534f'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [1.28, 1.28, 0.05, 32], "color": "#ecc86a", "pos": [0, -0.12, 0] },
+      { "type": "sphere", "args": [0.62, 24, 12, 0, 6.2832, 0, 1.5708], "color": "#f2d47c", "pos": [0, -0.12, 0], "scale": [1, 1.1, 1] },
+      { "type": "cylinder", "args": [0.63, 0.63, 0.14, 24], "color": "#d9534f", "pos": [0, -0.03, 0] }
+    ]
+  },
+  "partyHat": {
+    "name": "派對帽", "slots": ["head"],
+    "svg": "<path d='M -20,6 L 0,-52 L 20,6 Z' fill='#8e7cf0' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/><path d='M -14,-12 L 12,-4 M -8,-30 L 7,-24' stroke='#ffd84d' stroke-width='4'/><circle cx='0' cy='-55' r='7' fill='#ffd84d' stroke='{{outline}}' stroke-width='2.5'/>",
+    "mesh": [
+      { "type": "cone", "args": [0.34, 1.0, 20], "color": "#8e7cf0", "pos": [0, 0.4, 0] },
+      { "type": "sphere", "args": [0.13, 12, 8], "color": "#ffd84d", "pos": [0, 0.95, 0] }
+    ]
+  },
+  "crown": {
+    "name": "皇冠", "slots": ["head"],
+    "svg": "<path d='M -26,6 L -28,-24 L -14,-10 L 0,-30 L 14,-10 L 28,-24 L 26,6 Z' fill='#f6c945' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/><circle cx='0' cy='-4' r='5' fill='#e2455f'/><circle cx='-16' cy='-2' r='3.5' fill='#3fa7d6'/><circle cx='16' cy='-2' r='3.5' fill='#3fa7d6'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.42, 0.45, 0.3, 24, 1, true], "color": "#f6c945", "pos": [0, 0.0, 0], "doubleSide": true },
+      { "type": "cone", "args": [0.08, 0.22, 6], "color": "#f6c945", "pos": [0, 0.26, 0.42] },
+      { "type": "cone", "args": [0.08, 0.22, 6], "color": "#f6c945", "pos": [0.4, 0.26, 0.13] },
+      { "type": "cone", "args": [0.08, 0.22, 6], "color": "#f6c945", "pos": [0.25, 0.26, -0.34] },
+      { "type": "cone", "args": [0.08, 0.22, 6], "color": "#f6c945", "pos": [-0.25, 0.26, -0.34] },
+      { "type": "cone", "args": [0.08, 0.22, 6], "color": "#f6c945", "pos": [-0.4, 0.26, 0.13] },
+      { "type": "sphere", "args": [0.07, 10, 8], "color": "#e2455f", "pos": [0, 0.02, 0.45] }
+    ]
+  },
+  "leaf": {
+    "name": "葉子", "slots": ["head"],
+    "svg": "<path d='M 0,4 Q -4,-10 4,-14 Q 30,-44 52,-30 Q 40,-6 4,-14' fill='#6cc070' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/><path d='M 6,-15 Q 26,-26 44,-29' stroke='#3f8f48' stroke-width='2' fill='none'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.03, 0.03, 0.3, 6], "color": "#3f8f48", "pos": [0, 0.12, 0] },
+      { "type": "sphere", "args": [0.5, 16, 10], "color": "#6cc070", "pos": [0.35, 0.36, 0], "scale": [1, 0.12, 0.45], "rot": [0, 0, 25] }
+    ]
+  },
+  "sunglasses": {
+    "name": "墨鏡", "slots": ["face"],
+    "svg": "<rect x='-34' y='-9' width='26' height='18' rx='7' fill='#20232a' stroke='{{outline}}' stroke-width='2'/><rect x='8' y='-9' width='26' height='18' rx='7' fill='#20232a' stroke='{{outline}}' stroke-width='2'/><path d='M -8,-3 Q 0,-7 8,-3' stroke='#20232a' stroke-width='3' fill='none'/><path d='M -28,-5 L -20,-5 M 14,-5 L 22,-5' stroke='#ffffff' stroke-opacity='0.5' stroke-width='2'/>",
+    "mesh": [
+      { "type": "box", "args": [0.5, 0.34, 0.05], "color": "#20232a", "pos": [-0.42, 0, 0.06], "rot": [0, -22, 0] },
+      { "type": "box", "args": [0.5, 0.34, 0.05], "color": "#20232a", "pos": [0.42, 0, 0.06], "rot": [0, 22, 0] },
+      { "type": "box", "args": [0.3, 0.05, 0.05], "color": "#20232a", "pos": [0, 0.06, 0.12] }
+    ]
+  },
+  "roundGlasses": {
+    "name": "圓眼鏡", "slots": ["face"],
+    "svg": "<circle cx='-21' cy='0' r='12' fill='#ffffff' fill-opacity='0.25' stroke='#6b4f2a' stroke-width='3'/><circle cx='21' cy='0' r='12' fill='#ffffff' fill-opacity='0.25' stroke='#6b4f2a' stroke-width='3'/><path d='M -9,-1 Q 0,-6 9,-1' stroke='#6b4f2a' stroke-width='3' fill='none'/>",
+    "mesh": [
+      { "type": "torus", "args": [0.24, 0.035, 8, 24], "color": "#6b4f2a", "pos": [-0.42, 0, 0.06], "rot": [0, -22, 0] },
+      { "type": "torus", "args": [0.24, 0.035, 8, 24], "color": "#6b4f2a", "pos": [0.42, 0, 0.06], "rot": [0, 22, 0] },
+      { "type": "box", "args": [0.3, 0.04, 0.04], "color": "#6b4f2a", "pos": [0, 0.04, 0.12] }
+    ]
+  },
+  "scarf": {
+    "name": "圍巾", "slots": ["neck"],
+    "svg": "<path d='M -50,-8 Q 0,10 50,-8 L 50,8 Q 0,26 -50,8 Z' fill='#e25a4f' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/><path d='M 18,12 L 30,50 L 14,52 L 8,14 Z' fill='#d24a40' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/>",
+    "mesh": [
+      { "type": "torus", "args": [1.0, 0.13, 10, 40], "color": "#e25a4f", "pos": [0, 0, 0], "rot": [90, 0, 0], "scale": [1, 0.92, 1] },
+      { "type": "box", "args": [0.28, 0.7, 0.08], "color": "#d24a40", "pos": [0.35, -0.4, 0.92], "rot": [0, 0, 12] }
+    ]
+  },
+  "bowtie": {
+    "name": "領結", "slots": ["neck"],
+    "svg": "<path d='M 0,12 L -18,2 L -18,24 Z M 0,12 L 18,2 L 18,24 Z' fill='#3b6fd8' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><circle cx='0' cy='12' r='5' fill='#2c56b0' stroke='{{outline}}' stroke-width='2'/>",
+    "mesh": [
+      { "type": "sphere", "args": [0.2, 12, 8], "color": "#3b6fd8", "pos": [-0.17, -0.2, 0.98], "scale": [1, 0.65, 0.3] },
+      { "type": "sphere", "args": [0.2, 12, 8], "color": "#3b6fd8", "pos": [0.17, -0.2, 0.98], "scale": [1, 0.65, 0.3] },
+      { "type": "sphere", "args": [0.08, 10, 8], "color": "#2c56b0", "pos": [0, -0.2, 1.02] }
+    ]
+  },
+  "backpack": {
+    "name": "背包", "slots": ["back"],
+    "svg": "<rect x='-58' y='-34' width='116' height='76' rx='20' fill='#e9a23b' stroke='{{outline}}' stroke-width='3'/><path d='M -20,-34 Q 0,-56 20,-34' stroke='{{outline}}' stroke-width='5' fill='none'/>",
+    "svgFront": "<path d='M -40,-26 Q -44,6 -36,32 M 40,-26 Q 44,6 36,32' stroke='#c9821f' stroke-width='7' fill='none' stroke-linecap='round'/>",
+    "mesh": [
+      { "type": "box", "args": [1.1, 1.1, 0.55], "color": "#e9a23b", "pos": [0, 0, -0.15] },
+      { "type": "box", "args": [0.7, 0.45, 0.12], "color": "#d18a26", "pos": [0, -0.2, -0.46] },
+      { "type": "torus", "args": [0.22, 0.04, 8, 16, 3.1416], "color": "#c9821f", "pos": [0, 0.55, -0.15] }
+    ]
+  },
+  "umbrella": {
+    "name": "雨傘", "slots": ["handL", "handR"], "orient": "upright",
+    "svg": "<path d='M 0,10 L 0,-82' stroke='#6b4f2a' stroke-width='4'/><path d='M 0,10 Q 0,20 -8,18' stroke='#6b4f2a' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M -62,-80 Q 0,-140 62,-80 Q 47,-90 31,-80 Q 16,-90 0,-80 Q -16,-90 -31,-80 Q -47,-90 -62,-80 Z' fill='#5aa7e6' stroke='{{outline}}' stroke-width='3' stroke-linejoin='round'/><path d='M 0,-80 Q -10,-110 0,-122 Q 10,-110 0,-80' fill='#8cc6f2'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.035, 0.035, 1.8, 8], "color": "#6b4f2a", "pos": [0, 0.8, 0] },
+      { "type": "cone", "args": [1.25, 0.55, 16, 1, true], "color": "#5aa7e6", "pos": [0, 1.95, 0], "doubleSide": true },
+      { "type": "sphere", "args": [0.05, 8, 6], "color": "#6b4f2a", "pos": [0, 2.25, 0] }
+    ]
+  },
+  "lollipop": {
+    "name": "棒棒糖", "slots": ["handR", "handL"], "orient": "upright", "rotate": 10,
+    "svg": "<path d='M 0,8 L 0,-34' stroke='#f3f3f3' stroke-width='4' stroke-linecap='round'/><circle cx='0' cy='-48' r='16' fill='#ff7eb6' stroke='{{outline}}' stroke-width='2.5'/><path d='M 0,-48 m -9,0 a 9,9 0 1,1 9,9 a 5,5 0 1,1 -5,-5' stroke='#ffffff' stroke-width='3' fill='none'/>",
+    "mesh": [
+      { "type": "cylinder", "args": [0.04, 0.04, 0.9, 8], "color": "#f3f3f3", "pos": [0, 0.3, 0] },
+      { "type": "cylinder", "args": [0.32, 0.32, 0.1, 24], "color": "#ff7eb6", "pos": [0, 0.96, 0], "rot": [90, 0, 0] },
+      { "type": "torus", "args": [0.18, 0.035, 8, 20], "color": "#ffffff", "pos": [0, 0.96, 0.06] }
+    ]
+  }
+}

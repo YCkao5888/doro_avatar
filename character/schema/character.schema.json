@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Avatar character",
+  "type": "object",
+  "required": ["id", "name"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "species": { "type": "string" },
+        "baseHeightCm": { "type": "number", "description": "Height in cm at scale=1, height=1" },
+        "personality": { "type": "string" },
+        "likes": { "type": "array", "items": { "type": "string" } },
+        "intro": { "type": "string" }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+      "properties": {
+        "primary": {}, "secondary": {}, "accent": {}, "outline": {}, "cheek": {}, "eye": {}, "spike": {}
+      }
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "scale": { "type": "number", "minimum": 0.4, "maximum": 2 },
+        "height": { "type": "number" }, "width": { "type": "number" }, "bellySize": { "type": "number" },
+        "armLength": { "type": "number" }, "legLength": { "type": "number" }, "tailLength": { "type": "number" },
+        "gillSize": { "type": "number" }, "eyeSize": { "type": "number" }, "eyeSpacing": { "type": "number" },
+        "mouthWidth": { "type": "number" }, "faceScale": { "type": "number" },
+        "tuft": { "type": "integer", "minimum": 0, "maximum": 5 }
+      }
+    },
+    "features": {
+      "type": "object",
+      "properties": { "gills": { "type": "boolean" }, "tail": { "type": "boolean" }, "backSpikes": { "type": "boolean" }, "outline": { "type": "boolean" } }
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "expression": { "type": "string" },
+        "action": { "type": "string" },
+        "equipment": {
+          "type": "object",
+          "properties": { "head": {}, "face": {}, "neck": {}, "back": {}, "handR": {}, "handL": {} },
+          "additionalProperties": false
+        },
+        "itemParams": { "type": "object" }
+      }
+    },
+    "packs": {
+      "type": "object",
+      "description": "Relative URLs; arrays are merged in order (later files override earlier ones).",
+      "properties": {
+        "expressions": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+        "actions": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+        "equipment": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "sleepAfterMs": { "type": "number" },
+        "idleEveryMs": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "idleActions": { "type": "array", "items": { "type": "object", "required": ["action"] } },
+        "pokeReactions": { "type": "array", "items": { "type": "object" } },
+        "dragExpression": { "type": "string" },
+        "lines": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

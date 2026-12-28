@@ -1,0 +1,23 @@
+# CLAUDE.md
+
+Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D (Three.js) from the same JSON data, used as a studio editor, kiosk board, embeddable web pet and Electron desktop pet. The user writes in Traditional Chinese; UI text and docs are in Traditional Chinese.
+
+## Run
+
+- No build step, no npm for the web parts. Serve the repo root: `powershell -ExecutionPolicy Bypass -File serve.ps1` → http://localhost:5173/
+- Node is not installed on this machine by default; the desktop pet (`apps/desktop-pet`, Electron) needs `npm install && npm start` once Node exists.
+- Visual check without a browser tool: headless Edge `--screenshot` (with `--use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL, `--enable-logging=stderr` for console output). The studio accepts `?expr=&action=&equip=slot:id,...&say=&view=2d|3d` for screenshot setups.
+
+## Architecture rules
+
+- `packages/core` must stay DOM-light and renderer-agnostic. Renderers read `Avatar` + `Animator`, never the other way round.
+- 2D and 3D must stay in sync: any new body feature, anchor, or pose parameter goes into **both** `renderer-2d/svg-renderer.js` and `renderer-3d/three-renderer.js`.
+- Faces are drawn once in `core/face.js` (SVG); 3D paints that SVG onto the body texture. Do not create separate 3D face logic.
+- Content (expressions, actions, equipment, behavior, kiosk scripts) is data in JSON. Prefer adding a pack file over editing code.
+- Units: 1 = body radius; 2D 50px = 1 unit. 2D y down, 3D y up.
+- Three.js is imported as bare `three` via an import map in each HTML page (CDN, pinned 0.170.0).
+- Keep the character original. Do not add names, art or designs copied from existing franchises.
+
+## Adding content
+
+Use the project skill `avatar-content` (`.claude/skills/avatar-content/SKILL.md`) and `docs/EXTENDING.md`.

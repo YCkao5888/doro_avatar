@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平台寵物示範</title>
+<!-- 只有 data-mode="3d" 需要這段 import map -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<style>
+  body{margin:0;font:15px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b3a4a;background:#fafcfd}
+  .wrap{max-width:760px;margin:40px auto;padding:0 20px}
+  code,pre{background:#eef4f7;border-radius:6px;padding:2px 6px}
+  pre{padding:12px;overflow:auto}
+  button{border:1px solid #cfdbe2;background:#fff;border-radius:8px;padding:6px 12px;margin:2px;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>平台寵物 Embed 示範</h1>
+  <p>右下角的角色就是嵌入式寵物：會自己走動、發呆、睡覺；點一下有反應，可以拖曳。</p>
+  <p>在任何網頁加入這一行即可：</p>
+  <pre>&lt;script type="module" src="https://你的網域/apps/embed/pet-widget.js"
+        data-size="160" data-mode="2d" data-side="right"
+        data-greeting="嗨！需要幫忙嗎？"&gt;&lt;/script&gt;</pre>
+  <h3>JS API 測試</h3>
+  <div id="api">
+    <button onclick="AvatarPet.say('今天天氣真好～')">say()</button>
+    <button onclick="AvatarPet.play('dance')">play('dance')</button>
+    <button onclick="AvatarPet.play('jump')">play('jump')</button>
+    <button onclick="AvatarPet.express('love', 3000)">express('love')</button>
+    <button onclick="AvatarPet.equip('head','partyHat')">equip 派對帽</button>
+    <button onclick="AvatarPet.equip('head',null)">卸下帽子</button>
+    <button onclick="AvatarPet.setMode('3d')">切 3D</button>
+    <button onclick="AvatarPet.setMode('2d')">切 2D</button>
+  </div>
+</div>
+<script type="module" src="pet-widget.js" data-size="170" data-mode="2d" data-greeting="嗨！需要幫忙嗎？"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "neutral":   { "name": "平常",   "eyes": "dot",    "mouth": "smile" },
+  "happy":     { "name": "開心",   "eyes": "happy",  "mouth": "open",  "blush": true, "effect": "music" },
+  "derp":      { "name": "呆萌",   "eyes": "blank",  "mouth": "smile" },
+  "confused":  { "name": "困惑",   "eyes": "spiral", "mouth": "wavy",  "sweat": true, "effect": "question" },
+  "surprised": { "name": "驚訝",   "eyes": "wide",   "mouth": "o",     "brows": "raised", "effect": "exclaim" },
+  "sleepy":    { "name": "想睡",   "eyes": "closed", "mouth": "o",     "effect": "zzz" },
+  "sad":       { "name": "難過",   "eyes": "dot",    "mouth": "frown", "brows": "sad", "tear": true },
+  "angry":     { "name": "生氣",   "eyes": "dot",    "mouth": "flat",  "brows": "angry", "effect": "anger" },
+  "love":      { "name": "喜歡",   "eyes": "heart",  "mouth": "open",  "blush": true, "effect": "heart" },
+  "wink":      { "name": "眨眼",   "eyes": "wink",   "mouth": "tongue", "blush": true, "effect": "sparkle" },
+  "smug":      { "name": "得意",   "eyes": "line",   "mouth": "cat" },
+  "dizzy":     { "name": "暈眩",   "eyes": "x",      "mouth": "wavy",  "effect": "sparkle" },
+  "starry":    { "name": "閃亮",   "eyes": "star",   "mouth": "grin",  "blush": true, "effect": "sparkle" },
+  "idea":      { "name": "靈光",   "eyes": "wide",   "mouth": "grin",  "effect": "idea" }
+}

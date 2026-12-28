@@ -1,0 +1,13 @@
+{
+  "name": "avatar-desktop-pet",
+  "version": "0.1.0",
+  "description": "Desktop pet shell for the avatar project",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

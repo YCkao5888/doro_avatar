@@ -1,0 +1,141 @@
+{
+  "idle": {
+    "name": "待機", "duration": 2.4, "loop": true,
+    "keys": [
+      { "t": 0,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 },
+      { "t": 0.5, "squash": 1.03, "gill": 0.5,  "armL": 9, "armR": 9 },
+      { "t": 1,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 }
+    ]
+  },
+  "walk": {
+    "name": "走路", "duration": 0.7, "loop": true, "move": 0.9,
+    "keys": [
+      { "t": 0,    "y": 0,    "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 },
+      { "t": 0.25, "y": 0.06 },
+      { "t": 0.5,  "y": 0,    "legL": 0,  "legR": 28, "tilt": 4,  "tail": -15, "armL": 2,  "armR": 22, "gill": 0.5 },
+      { "t": 0.75, "y": 0.06 },
+      { "t": 1,    "y": 0,    "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 }
+    ]
+  },
+  "jump": {
+    "name": "跳躍", "duration": 0.9, "loop": false,
+    "keys": [
+      { "t": 0,    "y": 0,   "squash": 1,    "armL": 5,   "armR": 5 },
+      { "t": 0.15, "y": 0,   "squash": 0.8,  "armL": 25,  "armR": 25 },
+      { "t": 0.4,  "y": 0.9, "squash": 1.12, "armL": 150, "armR": 150, "gill": 1 },
+      { "t": 0.7,  "y": 0.3, "squash": 1 },
+      { "t": 0.85, "y": 0,   "squash": 0.85, "armL": 30,  "armR": 30, "gill": -1 },
+      { "t": 1,    "y": 0,   "squash": 1,    "armL": 5,   "armR": 5,  "gill": 0 }
+    ]
+  },
+  "wave": {
+    "name": "揮手", "duration": 0.6, "loop": false, "repeat": 3,
+    "keys": [
+      { "t": 0,   "armR": 145, "tilt": -3, "armL": 6 },
+      { "t": 0.5, "armR": 110, "tilt": -5 },
+      { "t": 1,   "armR": 145, "tilt": -3 }
+    ]
+  },
+  "dance": {
+    "name": "跳舞", "duration": 1.0, "loop": true, "expression": "happy",
+    "keys": [
+      { "t": 0,    "tilt": -10, "turn": -20, "armL": 130, "armR": 40,  "legL": 20, "legR": 0,  "y": 0, "tail": 25 },
+      { "t": 0.25, "y": 0.12 },
+      { "t": 0.5,  "tilt": 10,  "turn": 20,  "armL": 40,  "armR": 130, "legL": 0,  "legR": 20, "y": 0, "tail": -25 },
+      { "t": 0.75, "y": 0.12 },
+      { "t": 1,    "tilt": -10, "turn": -20, "armL": 130, "armR": 40,  "legL": 20, "legR": 0,  "y": 0, "tail": 25 }
+    ]
+  },
+  "headache": {
+    "name": "抱頭", "duration": 1.6, "loop": false, "repeat": 2, "expression": "confused",
+    "keys": [
+      { "t": 0,   "armL": 160, "armR": 160, "tilt": -6, "squash": 0.97 },
+      { "t": 0.5, "armL": 168, "armR": 168, "tilt": 6,  "squash": 0.95 },
+      { "t": 1,   "armL": 160, "armR": 160, "tilt": -6, "squash": 0.97 }
+    ]
+  },
+  "sleep": {
+    "name": "睡覺", "duration": 3, "loop": true, "expression": "sleepy",
+    "keys": [
+      { "t": 0,   "squash": 0.9,  "tilt": 8, "pitch": 10, "armL": 8, "armR": 8, "gill": 0 },
+      { "t": 0.5, "squash": 0.86, "gill": 0.4 },
+      { "t": 1,   "squash": 0.9,  "gill": 0 }
+    ]
+  },
+  "sit": {
+    "name": "坐下", "duration": 2.4, "loop": true,
+    "keys": [
+      { "t": 0,   "squash": 0.82, "legL": 40, "legR": 40, "armL": 25, "armR": 25, "tail": 0 },
+      { "t": 0.5, "squash": 0.84, "tail": 12 },
+      { "t": 1,   "squash": 0.82, "tail": 0 }
+    ]
+  },
+  "lookAround": {
+    "name": "東張西望", "duration": 2.6, "loop": false,
+    "keys": [
+      { "t": 0,    "turn": 0,   "tilt": 0 },
+      { "t": 0.2,  "turn": 35,  "tilt": 4 },
+      { "t": 0.45, "turn": 35,  "tilt": 4 },
+      { "t": 0.65, "turn": -35, "tilt": -4 },
+      { "t": 0.85, "turn": -35, "tilt": -4 },
+      { "t": 1,    "turn": 0,   "tilt": 0 }
+    ]
+  },
+  "happyBounce": {
+    "name": "開心彈跳", "duration": 0.5, "loop": false, "repeat": 3, "expression": "happy",
+    "keys": [
+      { "t": 0,    "y": 0,    "squash": 0.9, "armL": 40,  "armR": 40 },
+      { "t": 0.45, "y": 0.3,  "squash": 1.08, "armL": 120, "armR": 120 },
+      { "t": 1,    "y": 0,    "squash": 0.9, "armL": 40,  "armR": 40 }
+    ]
+  },
+  "spin": {
+    "name": "轉圈", "duration": 1.0, "loop": false, "expression": "dizzy",
+    "keys": [
+      { "t": 0,   "spin": 0,   "y": 0,   "armL": 70, "armR": 70 },
+      { "t": 0.5, "spin": 180, "y": 0.2 },
+      { "t": 1,   "spin": 360, "y": 0,   "armL": 10, "armR": 10 }
+    ]
+  },
+  "attack": {
+    "name": "揮擊", "duration": 0.8, "loop": false, "expression": "angry",
+    "keys": [
+      { "t": 0,    "armR": 5,   "tilt": 0,  "squash": 1 },
+      { "t": 0.35, "armR": 175, "tilt": -8, "squash": 1.05 },
+      { "t": 0.55, "armR": -10, "tilt": 10, "squash": 0.9 },
+      { "t": 1,    "armR": 5,   "tilt": 0,  "squash": 1 }
+    ]
+  },
+  "present": {
+    "name": "介紹", "duration": 1.4, "loop": true,
+    "keys": [
+      { "t": 0,   "armR": 95,  "armL": 10, "tilt": -5, "turn": 12 },
+      { "t": 0.5, "armR": 105, "tilt": -3 },
+      { "t": 1,   "armR": 95,  "tilt": -5 }
+    ]
+  },
+  "nod": {
+    "name": "點頭", "duration": 0.5, "loop": false, "repeat": 2,
+    "keys": [
+      { "t": 0,   "pitch": 0,  "squash": 1 },
+      { "t": 0.5, "pitch": 14, "squash": 0.95 },
+      { "t": 1,   "pitch": 0,  "squash": 1 }
+    ]
+  },
+  "cheer": {
+    "name": "歡呼", "duration": 0.5, "loop": false, "repeat": 4, "expression": "starry",
+    "keys": [
+      { "t": 0,   "armL": 165, "armR": 120, "y": 0 },
+      { "t": 0.5, "armL": 120, "armR": 165, "y": 0.15 },
+      { "t": 1,   "armL": 165, "armR": 120, "y": 0 }
+    ]
+  },
+  "mope": {
+    "name": "沮喪", "duration": 2.8, "loop": true, "expression": "sad",
+    "keys": [
+      { "t": 0,   "squash": 0.93, "pitch": 12, "armL": 3, "armR": 3, "gill": -1 },
+      { "t": 0.5, "squash": 0.91 },
+      { "t": 1,   "squash": 0.93 }
+    ]
+  }
+}

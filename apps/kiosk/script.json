@@ -1,0 +1,50 @@
+{
+  "title": "歡迎光臨",
+  "subtitle": "點選下方按鈕，讓嘟嚕為你介紹",
+  "idleTimeoutMs": 30000,
+  "attract": [
+    { "expression": "happy", "action": "wave", "equip": { "handL": "sign" }, "itemParams": { "handL": { "text": "歡迎光臨！" } }, "say": "嗨～歡迎光臨！" },
+    { "expression": "neutral", "action": "idle", "wait": 4000 },
+    { "action": "lookAround", "expression": "derp" },
+    { "say": "有什麼想知道的，點下面的按鈕問我喔！", "action": "present" },
+    { "action": "idle", "expression": "neutral", "wait": 6000 }
+  ],
+  "topics": [
+    {
+      "id": "about", "label": "認識我",
+      "steps": [
+        { "expression": "happy", "action": "happyBounce", "say": "我是嘟嚕！住在沼澤邊的泥沼蠑螈。" },
+        { "expression": "smug", "equip": { "head": "fossilHelm" }, "action": "nod", "say": "戴上化石頭盔，我就會變得很勇敢！" },
+        { "expression": "derp", "action": "headache", "say": "不過……我常常忘記自己要做什麼。" },
+        { "expression": "neutral", "equip": { "head": null }, "action": "idle" }
+      ]
+    },
+    {
+      "id": "service", "label": "服務介紹",
+      "steps": [
+        { "expression": "idea", "action": "present", "equip": { "handR": "sign" }, "itemParams": { "handR": { "text": "服務項目" } }, "say": "這裡可以放你的服務介紹！" },
+        { "itemParams": { "handR": { "text": "① 諮詢" } }, "say": "第一項：專人諮詢。", "wait": 2600 },
+        { "itemParams": { "handR": { "text": "② 體驗" } }, "say": "第二項：現場體驗。", "wait": 2600 },
+        { "expression": "happy", "equip": { "handR": null }, "action": "cheer", "say": "內容都寫在 apps/kiosk/script.json，隨時可以改！" },
+        { "expression": "neutral", "action": "idle" }
+      ]
+    },
+    {
+      "id": "fun", "label": "表演一下",
+      "steps": [
+        { "expression": "starry", "equip": { "head": "partyHat" }, "action": "dance", "say": "看我的舞步！", "wait": 4000 },
+        { "action": "spin" },
+        { "expression": "dizzy", "action": "idle", "say": "頭……頭好暈……", "wait": 2500 },
+        { "expression": "neutral", "equip": { "head": null }, "action": "idle" }
+      ]
+    },
+    {
+      "id": "contact", "label": "聯絡我們",
+      "steps": [
+        { "expression": "happy", "equip": { "handR": "flag" }, "itemParams": { "handR": { "text": "聯絡" } }, "action": "wave", "say": "歡迎到櫃檯找我們的工作人員！" },
+        { "expression": "wink", "say": "也可以掃描旁邊的 QR Code 喔～" },
+        { "expression": "neutral", "equip": { "handR": null }, "action": "idle" }
+      ]
+    }
+  ]
+}
