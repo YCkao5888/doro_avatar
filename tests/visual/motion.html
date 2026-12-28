@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>動作連續性</title>
+<!-- 以虛擬時鐘每秒 60 格連續播放（彈簧開、眨眼關），2D 與 3D 同一個 Animator，放在桌寵大小的視窗裡量。
+     ?kind=single            每個動作各播 max(2 圈, 1.5 秒) 後回 idle
+     ?kind=pair&from=idle    from 切到 idle,walk,jump,headache,wave,sleep；在 from 的 30%、55%、80% 三個時間點切
+     &eq=head:partyHat,handL:umbrella  &acts=jump,wave  &win=220,250,72,44（舞台寬、高、上方與兩側外圍 px；桌寵預設）
+     &strip=12               single 時另外畫每個動作的等距影格（上 2D、下 3D）
+   量法（單位 = 身體半徑）
+     突跳  某一格位移 > .06，且 > 前後兩格位移較大者的 2.5 倍（正常的快動作前後格也快，不會中）
+     脫離  手臂、腳、鰓的圖形沒有任何一點在身體裡
+     同步  2D 與 3D 同部位位置差的最大值（3D 取 xy；轉身由 2D 假造，spin/turn 大時本來就不同）
+     出界  身體、四肢、裝備超出視窗的最大 px
+   -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#f3efe6;font:12px "Microsoft JhengHei",sans-serif}#sheet{padding:6px;display:inline-block}.r{display:flex;gap:2px;margin-bottom:2px;align-items:center}.r b{width:110px;flex:none}.f{background:#fff;overflow:hidden;position:relative;flex:none}
+#w2,#w3{position:absolute;left:-3000px;top:0}#w3{left:-2000px}#c2,#c3{position:absolute}</style></head>
+<body><div id="sheet"></div><div id="w2"><div id="c2"></div></div><div id="w3"><div id="c3"></div></div>
+<script>
+window.__qa={status:'loading'};let now=1000;const realTimeout=setTimeout.bind(window);
+performance.now=()=>now;window.requestAnimationFrame=()=>0;window.cancelAnimationFrame=()=>{};window.setTimeout=()=>0;window.clearTimeout=()=>{};
+const fail=e=>{if(__qa.status==='ready')return;__qa.status='error';__qa.error=String(e?.stack||e)};addEventListener('error',e=>fail(e.error||e.message));addEventListener('unhandledrejection',e=>fail(e.reason));
+</script>
+<script type="module">
+import { loadCharacter } from '../../packages/core/character.js';
+import { Avatar } from '../../packages/core/avatar.js';
+import { Animator } from '../../packages/core/animation.js';
+import { SvgRenderer } from '../../packages/renderer-2d/svg-renderer.js';
+import { ThreeRenderer } from '../../packages/renderer-3d/three-renderer.js';
+import { surfaceAt, surfacePoint } from '../../packages/core/body-shape.js';
+import * as THREE from 'three';
+const q=new URLSearchParams(location.search),kind=q.get('kind')||'single',sleep=ms=>new Promise(r=>realTimeout(r,ms)),$=i=>document.getElementById(i);
+const [SW,SH,MT,MS]=(q.get('win')||'220,250,72,44').split(',').map(Number),WW=SW+2*MS,WH=SH+MT;
+for(const i of['w2','w3'])$(i).style.cssText+=`;width:${WW}px;height:${WH}px`;for(const i of['c2','c3'])$(i).style.cssText=`position:absolute;left:${MS}px;top:${MT}px;width:${SW}px;height:${SH}px`;
+const ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href),av=new Avatar(ch),an=new Animator(av);an.nextBlink=Infinity;
+const o={bleed:{top:MT/SH,side:MS/SW},pixelRatioCap:1.5};const r2=new SvgRenderer($('c2'),av,an,o),r3=new ThreeRenderer($('c3'),av,an,o);await r3._envReady;r3.renderer.setAnimationLoop(null);
+for(const p of(q.get('eq')||'').split(',').filter(Boolean)){const[s,i]=p.split(':');av.equip(s,i)}
+if(q.get('theme'))av.setPalette(ch.themes[q.get('theme')].palette);
+const dt=1000/60,V=new THREE.Vector3(),inv=new THREE.Matrix4();
+const depth=p=>{const L=r3.L;if(Math.abs(p.y)>=L.ry)return 0;const [th]=surfaceAt(L,p.x,p.y),w=surfacePoint(L,th,Math.PI/2)[0],d=surfacePoint(L,th,0)[2],r=Math.hypot(p.x/w,p.z/d);return r<1?(1-r)*Math.min(w,d):0};
+const draw=()=>{r2.frame(now);if(r3._dirty)r3.build();r3.frame(now)};
+for(let i=0;i<150;i++){now+=dt;draw();if(i%30===0)await sleep(20)}
+const part=n=>r2.svg.querySelector(`[data-part="${n}"]`),meshes=o=>{const a=[];o?.traverse(m=>{if(m.isMesh&&!m.userData.outline&&m.visible)a.push(m)});return a};
+const LIMBS=['armR','armL','legR','legL','gillR','gillL'];
+/** positions of the followed points, 2D and 3D, in units above the floor */
+function sample(full){
+  r3.scene.updateMatrixWorld(true);const P=r3.parts,s={now},S=r2.svg.getScreenCTM().inverse();
+  const at2=(el,x,y)=>{const m=S.multiply(el.getScreenCTM()),p=new DOMPoint(x,y).matrixTransform(m);return[p.x/50,-p.y/50]};
+  const w3=(o,x=0,y=0,z=0)=>{V.set(x,y,z).applyMatrix4(o.matrixWorld);return[V.x,V.y,V.z]};
+  s.p3={body:w3(P.tilt),head:w3(P.tilt,0,1),face:w3(P.tilt,0,.3,1)};s.p2={body:at2(part('tilt'),0,0),head:at2(part('tilt'),0,-50)};
+  for(const k of'RL'){s.p3['hand'+k]=w3(P['hand'+k]);s.p2['hand'+k]=at2(part(`hand${k}Anchor`),0,0);
+    const c=P['leg'+k].children[0];s.p3['foot'+k]=w3(c);const e=part('leg'+k).querySelector('ellipse');s.p2['foot'+k]=at2(e,+e.getAttribute('cx'),+e.getAttribute('cy'));
+    s.p3['gill'+k]=w3(P['gill'+k],k==='R'?.4:-.4);}
+  if(P.tail)s.p3.tail=w3(P.tail,-.5,.3,0);
+  for(const it of['headItem','handRItem','handLItem'])if(P[it])s.p3[it]=w3(P[it],0,1.5);
+  s.cam=[...r3.camera.position.toArray(),0].slice(0,3);s.vb=(r2.svg.getAttribute('viewBox')||'').split(/[ ,]+/).map(v=>v/50);
+  if(!full)return s;
+  // detached limbs
+  inv.copy(P.tilt.matrixWorld).invert();s.loose=[];
+  for(const n of LIMBS){let d=0;for(const m of meshes(P[n])){const A=m.geometry.attributes.position,st=Math.max(1,Math.floor(A.count/150));for(let i=0;i<A.count;i+=st){V.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);d=Math.max(d,depth(V))}}if(d<=0)s.loose.push('3D '+n)}
+  const bp=[...r2.parts.tilt.children].find(e=>e.tagName==='path'&&e.getAttribute('fill')!=='none')||r2.parts.tilt.querySelector('path[fill^="url"]'),BI=bp.getScreenCTM().inverse();
+  for(const n of LIMBS){let hit=false;for(const e of part(n)?.querySelectorAll('path,ellipse')||[]){const M=BI.multiply(e.getScreenCTM()),L=e.getTotalLength();for(let i=0;i<24&&!hit;i++){hit=bp.isPointInFill(e.getPointAtLength(L*i/24).matrixTransform(M))}if(hit)break}if(!hit)s.loose.push('2D '+n)}
+  // out of the window
+  const over=(b,w)=>Math.max(w.left-b.left,b.right-w.right,w.top-b.top,b.bottom-w.bottom);
+  s.out2=-1e9;const w=$('w2').getBoundingClientRect();for(const n of['tilt','feet']){for(const e of part(n).querySelectorAll('path,ellipse,circle,rect')){if(e.closest('defs,clipPath,mask,[data-part=effect]')||e.closest('[clip-path]'))continue;const b=e.getBoundingClientRect();if(b.width)s.out2=Math.max(s.out2,over(b,w))}}
+  s.out3=-1e9;const c=r3.renderer.domElement.getBoundingClientRect(),W=$('w3').getBoundingClientRect(),clip={left:Math.max(c.left,W.left),right:Math.min(c.right,W.right),top:Math.max(c.top,W.top),bottom:Math.min(c.bottom,W.bottom)};r3.camera.updateMatrixWorld();
+  for(const m of meshes(r3.model)){if(m.material.transparent&&!m.material.map)continue;if(m===P.shadow)continue;const A=m.geometry.attributes.position,st=Math.max(1,Math.floor(A.count/120));for(let i=0;i<A.count;i+=st){V.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld);if(V.y<.02)continue;V.project(r3.camera);const x=c.left+(V.x+1)/2*c.width,y=c.top+(1-V.y)/2*c.height;s.out3=Math.max(s.out3,over({left:x,right:x,top:y,bottom:y},clip))}}
+  return s}
+const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const snaps=[];const sheet=$('sheet');let uid=0;
+async function shoot(row,H=110){const k=H/WH,add=(el)=>{const d=document.createElement('div');d.className='f';d.style.cssText=`width:${WW*k}px;height:${H}px`;el.style.cssText+=`;position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(${k})`;d.append(el);return d};
+  const box=document.createElement('div');box.style.cssText=`position:relative;width:${WW}px;height:${WH}px`;const c=$('c2').cloneNode(true);c.removeAttribute('id');c.innerHTML=$('c2').innerHTML.replaceAll(r2.uid+'-',`u${++uid}-`);box.append(c);row[0].append(add(box));
+  const im=new Image();im.src=r3.snapshot();await im.decode();const cv=r3.renderer.domElement.getBoundingClientRect(),W=$('w3').getBoundingClientRect(),b3=document.createElement('div');b3.style.cssText=`position:relative;width:${WW}px;height:${WH}px`;im.style.cssText=`position:absolute;left:${cv.left-W.left}px;top:${cv.top-W.top}px;width:${cv.width}px;height:${cv.height}px`;b3.append(im);row[1].append(add(b3))}
+const rows=label=>[0,1].map(i=>{const r=document.createElement('div');r.className='r';r.innerHTML=`<b>${i?'3D':label+'<br>2D'}</b>`;sheet.append(r);return r});
+const face=async()=>{for(let k=0;k<200;k++){const t=r3.faceTextures.get(r3._faceWanted);if(t&&r3.faceMesh.material.map===t)return;await sleep(4);r3.frame(now)}};
+// &break=1：故意把 3D 右手與 2D 左手移開，確認「脫離」抓得到
+if(q.get('break')){const f3=r3.frame,f2=r2.frame;r3.frame=function(t){f3.call(this,t);this.parts.armR.position.x+=1.5};r2.frame=function(t){f2.call(this,t);const e=part('armL');e.setAttribute('transform','translate(-90,0) '+(e.getAttribute('transform')||''))}}
+const R={cells:[],console:[],jumps:[],loose:[],stats:[]};
+function analyse(label,S,from=0){
+  const st={label,frames:S.length,step:{},sync:{},out2:-1e9,out3:-1e9};
+  for(const d of['p2','p3'])for(const k of Object.keys(S[0][d])){const v=S.map((s,i)=>i?dist(s[d][k],S[i-1][d][k]):0);let m=0;
+    for(let i=2;i<v.length-1;i++){m=Math.max(m,v[i]);if(i>=from&&v[i]>.06&&v[i]>2.5*Math.max(v[i-1],v[i+1]))R.jumps.push({label,d:d==='p2'?'2D':'3D',part:k,frame:i,step:+v[i].toFixed(3),around:[+v[i-1].toFixed(3),+v[i+1].toFixed(3)],i})}st.step[d+k]=+m.toFixed(3)}
+  for(const k of['cam','vb']){for(let i=2;i<S.length-1;i++){const a=dist(S[i][k],S[i-1][k]),b=Math.max(dist(S[i-1][k],S[i-2][k]),dist(S[i+1][k],S[i][k]));if(a>.06&&a>2.5*b)R.jumps.push({label,d:k,part:'鏡頭',frame:i,step:+a.toFixed(3),i})}}
+  for(const k of Object.keys(S[0].p2)){let m=0,at=0;S.forEach((s,i)=>{const e=Math.hypot(s.p2[k][0]-s.p3[k][0],s.p2[k][1]-s.p3[k][1]);if(e>m){m=e;at=i}});st.sync[k]=[+m.toFixed(2),at]}
+  S.forEach((s,i)=>{if(s.loose?.length)R.loose.push({label,frame:i,parts:s.loose.join()});for(const k of['out2','out3'])if(s[k]>st[k]){st[k]=+s[k].toFixed(1);st[k+'At']=i}});R.stats.push(st)}
+const play=(a,loop)=>av.play(a,loop===undefined?{}:{loop});
+const settle=()=>{play('idle');for(let i=0;i<100;i++){now+=dt;an.pose(now)}draw()};
+if(kind==='single'){const acts=(q.get('acts')||Object.keys(ch.actions).join()).split(','),N=+(q.get('strip')||0);
+  for(const a of acts){settle();const A=ch.actions[a],loop=!!A.loop,len=loop?Math.max(1.5,A.duration*2):A.duration*(A.repeat||1)+.6,n=Math.round(len*60),S=[];const row=N?rows(a):null;play(a);
+    const from=now;for(let i=0;i<n;i++){now+=dt;draw();S.push(sample(i%2===0));if(row&&Math.floor(i*N/n)!==Math.floor((i-1)*N/n)){await face();draw();await shoot(row)}}
+    analyse(a,S)}
+}else{const P=['idle','walk','jump','headache','wave','sleep'],A=q.get('from')||'idle';
+  for(const B of(q.get('to')||P.join()).split(','))for(const at of[.3,.55,.8]){if(A===B)continue;settle();play(A);const pre=Math.round(ch.actions[A].duration*at*60),S=[];
+    for(let i=0;i<pre;i++){now+=dt;draw();if(i>=pre-8)S.push(sample(true))}const cut=S.length;play(B);for(let i=0;i<60;i++){now+=dt;draw();S.push(sample(i<30||i%2===0))}
+    analyse(`${A}→${B} @${at}`,S,cut-1)}
+}
+if(q.get('show')){ // label|firstFrame|count ; redraws one place frame by frame
+  for(const s of q.get('show').split(';')){const[l,f,c]=s.split('|');const row=rows(l);const[A,r]=l.split('→');settle();let i=0;const F=+f,C=+c;if(r){const[B,at]=r.split(' @');play(A);const pre=Math.round(ch.actions[A].duration*at*60);for(let j=0;j<pre;j++){now+=dt;draw();if(j>=pre-8){if(i>=F&&i<F+C){await face();draw();await shoot(row,170)}i++}}play(B)}else play(A);
+    for(;i<F+C;i++){now+=dt;draw();if(i>=F){await face();draw();await shoot(row,170)}}}}
+$('w2').style.display=$('w3').style.display='none';
+__qa.result=R;__qa.status='ready';
+</script></body></html>

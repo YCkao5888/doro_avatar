@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>小尺寸</title>
+<!-- 真的用 64px / 32px 的容器畫，再放大（不平滑）看；每格左上角附原尺寸。?dpr=1|2 &action=idle &p=.25 &expr= &equip=head:crown &quality=low -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#ddd;font:13px "Microsoft JhengHei",sans-serif}#sheet{padding:8px;display:inline-grid;gap:6px}.c{background:#fff;position:relative;width:256px}.c b{display:block;padding:2px 4px}.c .big{width:256px;height:256px;image-rendering:pixelated;display:block}.c .n{position:absolute;right:2px;top:20px}#live{position:absolute;left:-3000px;top:0}</style></head><body><div id="sheet"></div><div id="live"></div>
+<script>window.__qa={status:'loading'};let now=1000;const realTimeout=setTimeout.bind(window),Q=new URLSearchParams(location.search);performance.now=()=>now;window.requestAnimationFrame=()=>0;window.cancelAnimationFrame=()=>{};window.setTimeout=()=>0;Object.defineProperty(window,'devicePixelRatio',{value:+(Q.get('dpr')||1)});
+const fail=e=>{__qa.status='error';__qa.error=String(e?.stack||e)};addEventListener('error',e=>fail(e.error||e.message));addEventListener('unhandledrejection',e=>fail(e.reason));</script>
+<script type="module">
+import { loadCharacter } from '../../packages/core/character.js';import { Avatar } from '../../packages/core/avatar.js';import { Animator } from '../../packages/core/animation.js';import { SvgRenderer } from '../../packages/renderer-2d/svg-renderer.js';import { ThreeRenderer } from '../../packages/renderer-3d/three-renderer.js';
+const sheet=document.getElementById('sheet'),dpr=devicePixelRatio,sleep=ms=>new Promise(r=>realTimeout(r,ms)),ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href),R={cells:[],console:[],sizes:[]};
+const themes=Object.keys(ch.themes);sheet.style.gridTemplateColumns=`repeat(${themes.length*2},256px)`;
+for(const n of[64,32])for(const t of themes)for(const mode of['2d','3d']){const box=document.createElement('div');box.style.cssText=`position:relative;width:${n}px;height:${n}px`;document.getElementById('live').append(box);
+ const av=new Avatar(ch);av.setPalette(ch.themes[t].palette);if(Q.get('expr'))av.setExpression(Q.get('expr'));for(const p of(Q.get('equip')||'').split(',').filter(Boolean)){const[s,i]=p.split(':');av.equip(s,i)}const an=new Animator(av,{physics:false});an.nextBlink=Infinity;
+ const r=mode==='3d'?new ThreeRenderer(box,av,an,{}):new SvgRenderer(box,av,an);if(mode==='3d'){await r._envReady;r.renderer.setAnimationLoop(null)}
+ const a=Q.get('action')||'idle';for(let i=0;i<120;i++){now+=16;r.frame(now)}av.play(a,{loop:true});an.from=null;now+=ch.actions[a].duration*1000*+(Q.get('p')||.25);
+ for(let k=0;k<300;k++){r.frame(now);if(mode==='2d'||(r.faceTextures.get(r._faceWanted)&&r.faceMesh.material.map===r.faceTextures.get(r._faceWanted)))break;await sleep(10)}r.frame(now);
+ const cv=document.createElement('canvas');cv.width=cv.height=n*dpr;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,n*dpr,n*dpr);
+ if(mode==='3d'){g.drawImage(r.renderer.domElement,0,0);R.sizes.push([n,r.renderer.domElement.width,r.quality])}else{const s=r.svg.cloneNode(true);s.innerHTML=r.svg.innerHTML;s.setAttribute('width',n*dpr);s.setAttribute('height',n*dpr);s.setAttribute('xmlns','http://www.w3.org/2000/svg');s.removeAttribute('style');const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(s));await im.decode();g.drawImage(im,0,0,n*dpr,n*dpr)}
+ const c=document.createElement('div');c.className='c';c.innerHTML=`<b>${n}px ${mode} ${ch.themes[t].name} ×${dpr}</b>`;const big=new Image(),nat=new Image();big.src=nat.src=cv.toDataURL();await big.decode();await nat.decode();big.className='big';nat.className='n';nat.style.cssText=`width:${n}px;height:${n}px`;c.append(big);sheet.append(c);if(Q.get('native')!=='0')c.append(nat);r.dispose()}
+document.getElementById('live').remove();__qa.result=R;__qa.status='ready';
+</script></body></html>

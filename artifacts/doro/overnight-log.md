@@ -14,7 +14,7 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - [x] D. 3D 精緻化三批完成,QA round7 通過;背斑預設關,待使用者選
 - [x] E. 合併後五套測試、美術與 QA 複驗完成
 - [ ] F. 桌寵長時間執行:Dev 2 進行中(視窗加寬、30 分鐘長測)
-- [ ] G. 64px 縮圖、三色搭配每件裝備、動作連續播放節奏
+- [x] G. QA round8 完成:小尺寸、三色×16 件裝備、17 動作與 30 種互切;必修 2 項(3D 桌寵看板被切、半空換動作跳位)交 Dev 1
 - [ ] H. 早上 9 點:成果總結、對照圖、需使用者決定的事(①英文名 Doro 撞名,見 name-check.md;②背面斑點;③macOS 打包/簽章;④是否合併 main)
 
 ## 紀錄
@@ -50,3 +50,5 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 04:55 deliver-5(12 檔)合併,QA round7 驗收中,通過即 commit+push。Dev 1 待命。Dev 2 查 GPU 記憶體中。
 - 05:12 QA round7 通過,commit+push。剩:Dev 2 GPU 記憶體、最終打包、低度問題(鰓溝鋸齒、矮寬體型領結)。
 - 05:14 最初版 vs 最終版對照圖:artifacts/doro/final/compare.png。Dev 2 記憶體修正驗證長測中(忙碌峰值約 370MB,會回落)。
+- 05:17 定時檢查:Dev 2 長測第 5 分鐘平穩(2D 125MB、3D 282MB);G 交給 QA(round8)。交件時要確認「睡覺動作觸發停止」視線輪詢測試是否已過。
+- 05:24 QA round8:看板被切是上一輪取景造成的退步(QA 更正 round7 漏看);Dev 1 修 4 項 → deliver-6。長測 3D DOM 節點升到 1046,請 Dev 2 查。

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>LOADING</title>
-<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground|feet|feetgap|gear，每格上 2D、下 3D（equipment / features 另有斜側與背面）
+<!-- 總覽圖：?kind=actions|expressions|equipment|features|themes|hands|ground|feet|feetgap|gear|matrix，每格上 2D、下 3D（equipment / features 另有斜側與背面）
      gear = 整套裝備 × 極端體型 × 抱頭、跳躍、睡覺；&set=0,1 只畫這幾套
+     matrix = 一種配色 × 每件裝備；&theme=sky
      &physics=1：hands 改成連續播兩輪、每秒 30 格，連彈簧甩動一起量；&max=0.03 插入上限，超過就 FAIL -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <style>body{margin:0;background:#f3efe6;font:13px "Microsoft JhengHei",sans-serif}#sheet{padding:8px;display:inline-grid;gap:5px}
@@ -25,7 +26,7 @@ import { surfaceAt, surfacePoint } from '../../packages/core/body-shape.js';
 const kind=new URLSearchParams(location.search).get('kind')||'actions', sleep=ms=>new Promise(r=>realTimeout(r,ms));
 const ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href);
 const av=new Avatar(ch), physics=new URLSearchParams(location.search).get('physics')==='1', an=new Animator(av,{physics}); an.nextBlink=Infinity;
-const PPU=62, half=2.05, top={gear:5.3,equipment:5.3,actions:4.7,hands:5.3,feetgap:4.9}[kind]||3.6, bottom=-0.35, W=Math.round(2*half*PPU), H=Math.round((top-bottom)*PPU);
+const PPU=62, half=2.05, top={gear:5.3,matrix:4.3,equipment:5.3,actions:4.7,hands:5.3,feetgap:4.9}[kind]||3.6, bottom=-0.35, W=Math.round(2*half*PPU), H=Math.round((top-bottom)*PPU);
 for(const id of['l2','l3'])document.getElementById(id).style.cssText=`width:${W}px;height:${H}px`;
 const r2=new SvgRenderer(document.getElementById('l2'),av,an), r3=new ThreeRenderer(document.getElementById('l3'),av,an,{});
 await r3._envReady; r3.renderer.setAnimationLoop(null);
@@ -71,6 +72,7 @@ async function probeBelly(label,frame3){
 if(kind==='actions')for(const id in ch.actions)for(const p of[0.3,0.7])list.push({label:`${id} ${p}`,action:id,p});
 if(kind==='expressions')for(const id in ch.expressions)list.push({label:id,expr:id});
 if(kind==='equipment')for(const[id,it]of Object.entries(ch.equipment)){const s=it.slots[0];list.push({label:`${s}:${id}`,equip:{[s]:id},yaws:[0,45]});if(it.slots.length>1)list.push({label:`${it.slots[1]}:${id} 揮手`,equip:{[it.slots[1]]:id},action:'wave',p:.1,yaws:[0,45]});}
+if(kind==='matrix'){const t=ch.themes[new URLSearchParams(location.search).get('theme')||'milk'];for(const[id,it]of Object.entries(ch.equipment))list.push({label:`${t.name} ${it.name}`,palette:t.palette,equip:{[it.slots[0]]:id},yaws:[0,45]})}
 if(kind==='gear'){
   const SETS=[{head:'partyHat',face:'roundGlasses',neck:'bowtie',back:'backpack',handR:'lollipop',handL:'flag'},{head:'crown',face:'sunglasses',neck:'scarf',handR:'sign',handL:'umbrella'},{head:'leaf',neck:'nameBadge',handR:'club',handL:'lollipop'},{head:'strawHat',face:'roundGlasses',neck:'scarf',back:'backpack',handR:'umbrella',handL:'sign'}];
   const pick=new URLSearchParams(location.search).get('set')?.split(',').map(Number)||SETS.map((_,i)=>i);
@@ -110,7 +112,7 @@ if(kind==='feetgap'){const B={標準:{},高07:{height:.7},高15:{height:1.5},寬
     const row={body:bn,act,d3:+m.d3.toFixed(3),p3:m.k3/24,d2:+m.d2.toFixed(2),p2:m.k2/24,bodyLow3:+m.low3.toFixed(3),bodyLow2:+m.low2.toFixed(3)};hands.push(row);per.push(row)}
     const pickW=k=>per.reduce((a,b)=>b[k]<a[k]?b:a);for(const [k,p]of[['d3','p3'],['d2','p2']]){const x=pickW(k);list.push({label:`${bn} ${x.act} ${k==='d3'?'3D 重疊':'2D 重疊'} ${x[k]}`,body,action:x.act,p:x[p],yaws:[0,45]})}}
 }
-const cols={gear:9,feetgap:4,actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8,feet:6}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
+const cols={gear:9,matrix:8,feetgap:4,actions:8,expressions:9,equipment:7,features:7,themes:6,hands:10,ground:8,feet:6}[kind];document.getElementById('sheet').style.gridTemplateColumns=`repeat(${cols},${W}px)`;
 for(const[i,c]of list.entries()){
   av.reset();for(const[s,id]of Object.entries(c.equip||{}))av.equip(s,id);
   av.setPalette(c.palette||{});av.setFeatures(c.features||{});av.setBody(c.body||{});av.setExpression(c.expr||'neutral');
