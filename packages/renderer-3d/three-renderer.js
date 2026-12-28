@@ -1,9 +1,8 @@
-﻿// 3D renderer: procedural Three.js model built from the same body parameters,
-// actions and equipment data as the 2D renderer.
-// - Look: glossy "vinyl toy" skin (clearcoat + soft environment light) with a
-//   thin cartoon outline, so it stays consistent with the 2D drawing.
-// - Faces / spots / mud / belly: painted onto one body texture; the face is the
-//   shared SVG from core/face.js, so every 2D expression works in 3D.
+﻿// 3D renderer: procedural Three.js model built from the same silhouette
+// (core/body-shape.js), actions and equipment data as the 2D renderer.
+// - Look: matte plush / clay skin, soft key light and a thin colored outline.
+// - Face: the shared SVG from core/face.js, projected from the front onto a
+//   shell over the body, so every 2D expression works in 3D.
 // - Equipment: built from the item's "mesh" primitive list.
 // Units: 1 = one body radius. Origin at the feet, +y up, +z towards the viewer.
 
@@ -11,65 +10,168 @@ import * as THREE from 'three';
 import { U, FACE_BOX, faceSVG, faceKey, effectSVG } from '../core/face.js';
 import { svgDocument, svgToImage } from '../core/svg-image.js';
 import { applyTemplate, itemVars } from '../core/character.js';
-import { shade, mix } from '../core/color.js';
+import { shade } from '../core/color.js';
+import {
+  bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
+  gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE,
+} from '../core/body-shape.js';
 
 const DEG = Math.PI / 180;
-const FLAT = -0.72;          // body is flattened below this normalized height
-const FLAT_K = 0.35;
-const BOTTOM = FLAT + (-1 - FLAT) * FLAT_K; // lowest normalized point after flattening
 
-/** Width multiplier of the pear shape at normalized height yn. */
-const pearK = yn => 1 - 0.17 * Math.max(0, yn) + 0.1 * Math.exp(-(((yn + 0.35) / 0.42) ** 2));
-/** Surface radius (normalized) of the body at height yn (-1..1). */
-const ringAt = yn => Math.sqrt(Math.max(0, 1 - yn * yn)) * pearK(yn);
+// ---------- look: every material and light value in one place ----------
+const LOOK = {
+  skin: { roughness: 0.62, sheen: 0.08, sheenRoughness: 0.8, sheenTint: 0.35 }, // sheen only in high quality
+  mudRoughness: 0.8,
+  hemi: { sky: '#FBFCFF', ground: '#EFEDE8', high: 2.52, low: 2.72 },
+  key: { color: '#FFFFFF', intensity: 0.55, pos: [-3, 5, 4] },
+  fill: { color: '#FFFFFF', intensity: 0.25, pos: [3, 1, 4] },
+  rim: { color: '#FFFAF0', intensity: 0.25, pos: [3, 3, -4] },
+  environment: 0.06,
+  outline: { body: 0.034, part: 0.028, holdLift: 0.2 },
+};
 
-export function layout3D(body) {
-  const rx = body.width, ry = 1.1 * body.height, rz = 0.92 * body.width;
-  const legH = body.legLength * 0.6;
-  const cy = -BOTTOM * ry + legH;
-  return { rx, ry, rz, legH, cy, top: cy + ry };
+export const layout3D = bodyLayout;
+
+// ---------- geometry ----------
+/** Triangle indices for a grid of rows x cols vertices (counter-clockwise from outside). */
+function gridIndex(rows, cols) {
+  const ix = [];
+  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) {
+    const a = i * cols + j, b = a + cols;
+    ix.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  return ix;
 }
 
-function pearGeometry() {
-  // phiStart -90deg puts the UV seam at the back; front of the body is u = 0.5
-  const g = new THREE.SphereGeometry(1, 72, 48, -Math.PI / 2);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i), k = pearK(y);
-    pos.setX(i, pos.getX(i) * k);
-    pos.setZ(i, pos.getZ(i) * k);
-    if (y < FLAT) pos.setY(i, FLAT + (y - FLAT) * FLAT_K);
+/** Part of the body surface, pushed out by `offset`. uv(theta, phi, point) maps the texture. */
+function surfaceGeometry(L, { theta = [0, Math.PI], phi = [-Math.PI, Math.PI], rows = 65, cols = 97, offset = 0, uv }) {
+  const pos = [], nor = [], tex = [];
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const th = THREE.MathUtils.lerp(theta[0], theta[1], i / (rows - 1)), ph = THREE.MathUtils.lerp(phi[0], phi[1], j / (cols - 1));
+    const p = surfacePoint(L, th, ph), n = surfaceNormal(L, th, ph);
+    pos.push(p[0] + n[0] * offset, p[1] + n[1] * offset, p[2] + n[2] * offset);
+    nor.push(...n); tex.push(...uv(th, ph, p));
   }
-  g.computeVertexNormals();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
+  g.setIndex(gridIndex(rows, cols));
   return g;
+}
+
+const bodyUV = (th, ph) => [0.5 + ph / (2 * Math.PI), 1 - th / Math.PI];
+
+/** Shell over the front of the body; the face drawing is projected straight from the front, as in 2D. */
+function faceGeometry(L) {
+  const [bx, by, bw, bh] = FACE_BOX;
+  return surfaceGeometry(L, {
+    theta: [0, Math.acos(-0.4)], phi: [-1.5, 1.5], rows: 49, cols: 65, offset: 0.004,
+    uv: (th, ph, [x, y]) => [(U * x - bx) / bw, 1 + (U * (y - L.faceY) + by) / bh],
+  });
 }
 
 /**
- * Front shell that carries the face. It covers exactly the angular area the
- * shared 2D face (FACE_BOX) maps to, centered at latitude asin(0.35) like the
- * 2D layout, and uses the same pear deformation as the body.
+ * Solid of revolution along -y from a list of [distance, radius] (see
+ * armProfile / gillProfile). `update` rewrites it in place, e.g. for a longer arm.
  */
-function faceDecalGeometry(L) {
-  const lat0 = Math.asin(0.35), [bx, by, bw, bh] = FACE_BOX;
-  const kx = U * L.rx * Math.cos(lat0), ky = U * L.ry * Math.cos(lat0);
-  const phiStart = Math.PI / 2 + bx / kx, phiLength = bw / kx;
-  const thetaStart = Math.PI / 2 - (lat0 - by / ky), thetaLength = bh / ky;
-  const t0 = Math.max(0.001, thetaStart), t1 = Math.min(Math.PI - 0.001, thetaStart + thetaLength);
-  const g = new THREE.SphereGeometry(1, 64, 40, phiStart, phiLength, t0, t1 - t0);
-  const pos = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    // UV from the true angles (so clamping at the pole doesn't shift the image)
-    let phi = Math.atan2(z, -x);
-    if (phi < phiStart - 0.2) phi += Math.PI * 2;
-    const theta = Math.acos(Math.max(-1, Math.min(1, y)));
-    uv.setXY(i, (phi - phiStart) / phiLength, 1 - (theta - thetaStart) / thetaLength);
-    const k = pearK(y);
-    pos.setX(i, x * k); pos.setZ(i, z * k);
-    if (y < FLAT) pos.setY(i, FLAT + (y - FLAT) * FLAT_K);
+class Revolved {
+  constructor(profile, { cols = 21, flat = 1, offset = 0 } = {}) {
+    this.cols = cols; this.flat = flat; this.offset = offset;
+    this.geometry = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal']) this.geometry.setAttribute(k, new THREE.BufferAttribute(new Float32Array(profile.length * cols * 3), 3));
+    this.geometry.setIndex(gridIndex(profile.length, cols));
+    this.update(profile);
   }
+  update(profile) {
+    const { position, normal } = this.geometry.attributes, { cols, flat, offset } = this, n = profile.length;
+    for (let i = 0; i < n; i++) {
+      const [s, r] = profile[i], a = profile[Math.max(0, i - 1)], b = profile[Math.min(n - 1, i + 1)];
+      const ds = b[0] - a[0], dr = b[1] - a[1];
+      for (let j = 0; j < cols; j++) {
+        const w = j / (cols - 1) * Math.PI * 2, sin = Math.sin(w), cos = Math.cos(w);
+        let nx = ds * sin, ny = dr, nz = ds * cos / flat;
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        const k = i * cols + j;
+        normal.setXYZ(k, nx, ny, nz);
+        position.setXYZ(k, r * sin + nx * offset, -s + ny * offset, r * cos * flat + nz * offset);
+      }
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  }
+}
+
+/** Tube with round end through tailRings(). */
+function tailGeometry(rings, origin, cols = 21) {
+  const pos = [];
+  for (const { c, t, r } of rings) {
+    const up = new THREE.Vector3(-t[1], t[0], 0).normalize(), side = new THREE.Vector3().crossVectors(up, new THREE.Vector3(...t)).normalize();
+    for (let j = 0; j < cols; j++) {
+      const w = j / (cols - 1) * Math.PI * 2, s = Math.sin(w) * r, k = Math.cos(w) * r;
+      pos.push(c[0] - origin[0] + side.x * s + up.x * k, c[1] - origin[1] + side.y * s + up.y * k, c[2] - origin[2] + side.z * s + up.z * k);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(gridIndex(rings.length, cols));
   g.computeVertexNormals();
+  g.setAttribute('normal', smoothNormals(g));
   return g;
+}
+
+/** Normals averaged over vertices that share a position (hides seams, keeps outlines closed at hard edges). */
+function smoothNormals(geo) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, sums = new Map(), keys = [];
+  for (let i = 0; i < pos.count; i++) {
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map(v => Math.round(v * 1e4)).join();
+    keys.push(key);
+    const n = new THREE.Vector3().fromBufferAttribute(nor, i), s = sums.get(key) || sums.set(key, { sum: new THREE.Vector3(), seen: [] }).get(key);
+    if (!s.seen.some(o => o.distanceToSquared(n) < 1e-4)) { s.seen.push(n); s.sum.add(n); } // count each face direction once
+  }
+  for (const s of sums.values()) s.sum.normalize();
+  const out = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
+  keys.forEach((k, i) => { const v = sums.get(k).sum; out.setXYZ(i, v.x, v.y, v.z); });
+  return out;
+}
+
+const outlineMesh = (geometry, color) => {
+  const o = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
+  o.userData.outline = true;
+  return o;
+};
+
+/**
+ * Pull an outline towards the viewer in depth only (units), so its contour stays whole
+ * where it would sink into the body. `weight` (GLSL) limits it to a part of the mesh.
+ * Returns the uniform.
+ */
+function liftOutline(material, value = 0, weight = '1.0') {
+  const lift = { value };
+  material.onBeforeCompile = s => {
+    s.uniforms.lift = lift;
+    s.vertexShader = 'uniform float lift;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 near = projectionMatrix * (mvPosition + vec4(0.0, 0.0, lift * ${weight}, 0.0));
+      gl_Position.z = near.z / near.w * gl_Position.w;`);
+  };
+  material.customProgramCacheKey = () => 'lift' + weight;
+  return lift;
+}
+
+const ARM_LIFT = 'smoothstep(0.1, 0.3, -position.y)'; // hand and forearm, not the shoulder
+
+/** Outline: a copy of the mesh pushed out along its normals by a constant width. */
+function addOutline(mesh, color, width) {
+  const g = new THREE.BufferGeometry(), src = mesh.geometry.attributes.position, n = smoothNormals(mesh.geometry);
+  const pos = new Float32Array(src.count * 3), s = mesh.scale;
+  for (let i = 0; i < src.count; i++) {
+    // the mesh may be scaled unevenly: work out the true normal, then undo the scale
+    const v = new THREE.Vector3(n.getX(i) / s.x, n.getY(i) / s.y, n.getZ(i) / s.z).normalize().multiplyScalar(width);
+    pos.set([src.getX(i) + v.x / s.x, src.getY(i) + v.y / s.y, src.getZ(i) + v.z / s.z], i * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(mesh.geometry.index?.clone() ?? null);
+  mesh.add(outlineMesh(g, color));
+  return mesh;
 }
 
 /** 'auto' -> 'low' on software renderers (SwiftShader, llvmpipe...), else 'high'. ?quality= overrides. */
@@ -91,46 +193,7 @@ const blankTexture = () => {
   return _blank;
 };
 
-const glossyMat = (extra = {}) => new THREE.MeshPhysicalMaterial({ roughness: 0.46, clearcoat: 0.6, clearcoatRoughness: 0.28, ...extra });
-const plainMat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
-
-function addOutline(mesh, color, thickness = 0.05) {
-  const o = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
-  if (Array.isArray(thickness)) o.scale.set(1 + thickness[0], 1 + thickness[1], 1 + thickness[2]);
-  else o.scale.setScalar(1 + thickness);
-  o.userData.outline = true;
-  mesh.add(o);
-  return mesh;
-}
-
-/** Vertex-color gradient along an axis, from color a (min) through b to c (max). */
-function gradientColors(geo, axis, a, b, c) {
-  geo.computeBoundingBox();
-  const min = geo.boundingBox.min[axis], max = geo.boundingBox.max[axis];
-  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
-  const ca = new THREE.Color(a), cb = new THREE.Color(b), cc = new THREE.Color(c), tmp = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const t = (pos.getComponent(i, 'xyz'.indexOf(axis)) - min) / (max - min || 1);
-    if (t < 0.6) tmp.copy(ca).lerp(cb, t / 0.6); else tmp.copy(cb).lerp(cc, (t - 0.6) / 0.4);
-    cols.set([tmp.r, tmp.g, tmp.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  return geo;
-}
-
-/** Feather-shaped gill frond, same outline as the 2D version (units, +x = length). */
-function frondGeometry(len, w) {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.05);
-  s.bezierCurveTo(len * 0.3, w * 1.35, len * 0.8, w * 1.1, len, 0);
-  s.quadraticCurveTo(len * 0.86, -w * 0.75, len * 0.7, -w * 0.55);
-  s.quadraticCurveTo(len * 0.55, -w * 1.25, len * 0.38, -w * 0.8);
-  s.quadraticCurveTo(len * 0.2, -w * 1.1, 0, -0.05);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.014, bevelSegments: 2, curveSegments: 10 });
-  g.translate(0, 0, -0.015);
-  g.computeVertexNormals();
-  return g;
-}
+const plainMat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
 
 function textTexture(text, w, h, color, bg) {
   const cw = 512, ch = Math.round(512 * h / w);
@@ -196,8 +259,7 @@ export class ThreeRenderer {
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: background == null, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.domElement.className = 'avatar-3d';
     this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
     container.appendChild(this.renderer.domElement);
@@ -206,11 +268,11 @@ export class ThreeRenderer {
     this.scene = new THREE.Scene();
     if (background) this.scene.background = new THREE.Color(background);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    // soft studio lighting: warm key, cool rim from behind, sky/ground fill
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb3a58f, 1.25));
-    const key = new THREE.DirectionalLight(0xfff3e6, 2.1); key.position.set(-2.5, 5, 5); this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0xcfe9ff, 1.7); rim.position.set(3, 3, -4); this.scene.add(rim);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(3, 1, 4); this.scene.add(fill);
+    const { hemi } = LOOK;
+    this.scene.add(new THREE.HemisphereLight(hemi.sky, hemi.ground, this.quality === 'low' ? hemi.low : hemi.high));
+    for (const l of [LOOK.key, LOOK.fill, LOOK.rim]) {
+      const d = new THREE.DirectionalLight(l.color, l.intensity); d.position.set(...l.pos); this.scene.add(d);
+    }
     this._envReady = this.quality === 'low' ? Promise.resolve() : this._initEnvironment();
 
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2),
@@ -241,13 +303,13 @@ export class ThreeRenderer {
       .then(() => { if (!this._disposed) this.renderer.setAnimationLoop(t => this.frame(t)); });
   }
 
-  /** Soft reflections for the glossy skin (optional: needs the three/addons import map entry). */
+  /** Soft  light for the skin (optional: needs the three/addons import map entry). */
   async _initEnvironment() {
     try {
       const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      this.scene.environmentIntensity = 0.42;
+      this.scene.environmentIntensity = LOOK.environment;
       pmrem.dispose();
     } catch { /* lights alone still look fine */ }
   }
@@ -280,7 +342,7 @@ export class ThreeRenderer {
     if (!this.model) return;
     this.scene.remove(this.model);
     this.model.traverse(o => {
-      if (o.userData.outline || o.isSprite) { o.material.dispose(); return; }
+      if (o.isSprite) { o.material.dispose(); return; }
       if (o === this.faceMesh) { o.geometry.dispose(); o.material.dispose(); return; } // face textures stay cached
       o.geometry?.dispose();
       if (o.material && o.material.map !== this.bodyTexture) { o.material.map?.dispose(); o.material.dispose(); }
@@ -302,8 +364,9 @@ export class ThreeRenderer {
     else {
       // fit the real model (incl. held items) measured at rest in build(), plus room for effects
       const bb = this._bounds;
-      const top = Math.max(bb ? bb.max.y : 0, L.top + 0.5) + 0.12;
-      const half = Math.max(bb ? Math.max(-bb.min.x, bb.max.x) : 0, L.rx + 0.6) + 0.12;
+      const eq = this.avatar.equipment, swing = eq.handL || eq.handR ? 0.55 : 0; // tall held items swing with the body
+      const top = Math.max(bb ? bb.max.y + swing : 0, L.top + 0.5) + 0.12;
+      const half = Math.max(bb ? Math.max(-bb.min.x, bb.max.x) : 0, L.headHalf + 0.3) + 0.12;
       h = top * s; w = 2 * half * s;
     }
     const t = Math.tan(this.camera.fov * DEG / 2);
@@ -325,151 +388,117 @@ export class ThreeRenderer {
   build() {
     this._disposeModel();
     const av = this.avatar, b = av.body, p = av.palette, F = av.features, L = layout3D(b);
-    const ol = F.outline ? p.outline : null;
-    const outline = (m, t) => (ol ? addOutline(m, ol, t) : m);
-    // high: glossy clearcoat; low: plain standard material (fast shader compile)
-    const skinMat = (extra = {}) => {
-      if (this.quality !== 'low') return glossyMat(extra);
-      const { clearcoat, clearcoatRoughness, ...rest } = extra;
-      return new THREE.MeshStandardMaterial({ roughness: 0.42, ...rest });
+    const high = this.quality !== 'low', ol = F.outline ? p.outline : null;
+    const outline = (m, w = LOOK.outline.part) => (ol ? addOutline(m, ol, w) : m);
+    // high: cloth-like sheen; low: plain standard material (fast shader compile)
+    const skinMat = (extra = {}, tint = p.primary) => {
+      const { roughness, sheen, sheenRoughness, sheenTint } = LOOK.skin;
+      if (!high) return new THREE.MeshStandardMaterial({ roughness, ...extra });
+      return new THREE.MeshPhysicalMaterial({ roughness, sheen, sheenRoughness, sheenColor: shade(tint, sheenTint), ...extra });
     };
-    const limbMat = () => skinMat({ color: p.primary });
-    const mudCol = p.mud || '#8b6b50';
 
     const root = new THREE.Group();
-    const tilt = new THREE.Group(); tilt.position.y = L.cy; root.add(tilt);
-    const inner = new THREE.Group(); inner.position.y = -L.cy; tilt.add(inner);
+    const tilt = new THREE.Group(); tilt.position.y = L.cy; root.add(tilt); // origin = body center
     const parts = { root, tilt };
 
-    // body (texture painted once per build: base, spots, belly, mud)
-    const body = new THREE.Mesh(pearGeometry(), skinMat({ map: this._paintBody() }));
-    body.scale.set(L.rx, L.ry, L.rz); body.position.y = L.cy;
-    outline(body, 0.024);
-    inner.add(body);
+    // body (texture painted once per build: base, chin shade, belly)
+    const body = new THREE.Mesh(surfaceGeometry(L, { uv: bodyUV }), skinMat({ map: this._paintBody(L) }));
+    if (ol) body.add(outlineMesh(surfaceGeometry(L, { offset: LOOK.outline.body, uv: bodyUV }), ol));
+    tilt.add(body);
 
-    // face decal: transparent shell over the front of the body. Each expression /
-    // blink state gets its own cached texture, so nothing is re-uploaded in place.
-    const faceMesh = new THREE.Mesh(faceDecalGeometry(L), skinMat({
-      map: blankTexture(), transparent: true, depthWrite: false,
+    // face shell. Each expression / blink state gets its own cached texture, so
+    // nothing is re-uploaded in place.
+    const faceMesh = new THREE.Mesh(faceGeometry(L), new THREE.MeshStandardMaterial({
+      map: blankTexture(), roughness: 1, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
-    faceMesh.scale.copy(body.scale).multiplyScalar(1.004); faceMesh.position.copy(body.position);
     faceMesh.renderOrder = 1;
-    inner.add(faceMesh);
+    tilt.add(faceMesh);
     this.faceMesh = faceMesh;
 
-    // gills: feather fronds fanned out and swept slightly back
+    // gills: three soft fingers behind each end of the head
     if (F.gills) for (const s of [1, -1]) {
       const g = new THREE.Group();
-      const yn = 0.48;
-      g.position.set(s * ringAt(yn) * L.rx * 0.97, L.cy + yn * L.ry, 0.02 * L.rz);
-      g.rotation.y = s * 0.45;
-      const gs = b.gillSize;
-      for (const [up, k] of [[50, 0.95], [14, 1.12], [-22, 0.88]]) {
-        const geo = gradientColors(frondGeometry(0.48 * gs * k, 0.14 * gs * k), 'x', shade(p.accent, -0.12), p.accent, shade(p.accent, 0.45));
-        const m = new THREE.Mesh(geo, skinMat({ vertexColors: true, clearcoat: 0.35 }));
-        m.rotation.z = (s > 0 ? up : 180 - up) * DEG;
-        if (s < 0) m.scale.y = -1; // mirror (not just rotate) so the scallops stay on the lower edge
-        outline(m, [0.05, 0.14, 0.9]);
-        g.add(m);
-      }
-      inner.add(g); parts[s > 0 ? 'gillR' : 'gillL'] = g;
+      g.position.set(s * L.gill[0], L.gill[1], L.gill[2]);
+      g.rotation.y = s * 0.25; // swept back, so the fan also reads from the side
+      gillFingers(b).forEach(([up, len, r], i) => {
+        const m = new THREE.Mesh(new Revolved(gillProfile(len, r), { flat: 0.75 }).geometry, skinMat({ color: p.accent }, p.accent));
+        m.rotation.z = s * (90 + up) * DEG;
+        m.position.z = -0.05 * i;
+        g.add(outline(m));
+      });
+      tilt.add(g); parts[s > 0 ? 'gillR' : 'gillL'] = g;
     }
 
-    // arms: stubby mittens (+ hand anchors)
+    // arms (+ hand anchors); position, angle and length come from solveArm() in frame()
     for (const s of [1, -1]) {
-      const arm = new THREE.Group();
-      const yn = 0.06;
-      arm.position.set(s * ringAt(yn) * L.rx * 0.9, L.cy - 0.12 * L.ry, 0.3 * L.rz);
-      const len = b.armLength;
-      const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, Math.max(0.01, len - 0.12), 6, 14), limbMat());
-      m.position.y = -len / 2; m.scale.set(1, 1, 0.82);
-      outline(m, 0.07);
+      const arm = new THREE.Group(); arm.rotation.order = 'ZYX';
+      const profile = armProfile(b.armLength), skin = new Revolved(profile), shapes = [skin];
+      let lift = null;
+      const m = new THREE.Mesh(skin.geometry, skinMat({ color: p.primary })); m.frustumCulled = false;
+      if (ol) {
+        const o = new Revolved(profile, { offset: LOOK.outline.part }), om = outlineMesh(o.geometry, ol); lift = liftOutline(om.material, 0, ARM_LIFT);
+        om.frustumCulled = false; shapes.push(o); m.add(om);
+      }
       arm.add(m);
-      const hand = new THREE.Group(); hand.position.y = -len; arm.add(hand);
-      inner.add(arm);
+      const hand = new THREE.Group(); arm.add(hand);
+      tilt.add(arm);
+      arm.userData = { shapes, len: 0, side: s, lift };
       parts[s > 0 ? 'armR' : 'armL'] = arm;
       parts[s > 0 ? 'handR' : 'handL'] = hand;
     }
 
-    // feet with toes (muddy if enabled)
+    // feet
     for (const s of [1, -1]) {
-      const leg = new THREE.Group();
-      const fx = s * 0.5 * L.rx, fz = 0.28 * L.rz;
-      const footMat = F.mud ? skinMat({ color: mudCol, clearcoat: 0.3, roughness: 0.7 }) : limbMat();
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), footMat);
-      foot.scale.set(0.34 * b.width, 0.17, 0.4);
-      foot.position.set(fx, 0.15, fz);
-      outline(foot, 0.07);
-      leg.add(foot);
-      for (const t of [-1, 0, 1]) {
-        const toe = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), footMat);
-        toe.position.set(fx + t * 0.14 * b.width, 0.09, fz + 0.36 - Math.abs(t) * 0.05);
-        toe.scale.set(1, 0.8, 1);
-        outline(toe, 0.12);
-        leg.add(toe);
-      }
+      const leg = new THREE.Group(), { x, y, z, size } = L.foot;
+      const footMat = F.mud ? skinMat({ color: p.mud || '#65493A', roughness: LOOK.mudRoughness }, p.mud || '#65493A') : skinMat({ color: p.primary });
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), footMat);
+      foot.scale.set(...size);
+      foot.position.set(s * x, y - L.cy, z);
+      leg.add(outline(foot));
       if (b.legLength > 0.38) {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, L.legH + 0.2, 14), footMat);
-        c.position.set(fx, 0.15 + (L.legH + 0.2) / 2, 0.15 * L.rz);
-        leg.add(c);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, L.legH + 0.2, 18), footMat);
+        c.position.set(s * x, y - L.cy + (L.legH + 0.2) / 2, z * 0.5);
+        leg.add(outline(c));
       }
-      inner.add(leg); parts[s > 0 ? 'legR' : 'legL'] = leg;
+      tilt.add(leg); parts[s > 0 ? 'legR' : 'legL'] = leg;
     }
 
-    // tail: thick cone curling up at the tip
+    // tail: short round stub to the character's side
     if (F.tail) {
-      const tail = new THREE.Group();
-      tail.position.set(-0.3 * L.rx, L.cy - 0.55 * L.ry, -0.6 * L.rz);
-      const len = b.tailLength * 1.25;
-      const geo = new THREE.ConeGeometry(0.34 * b.width, len, 20, 14);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const t = (pos.getY(i) + len / 2) / len;
-        pos.setZ(i, pos.getZ(i) + 0.42 * len * t * t * t);
-      }
-      geo.computeVertexNormals();
-      gradientColors(geo, 'y', shade(p.primary, -0.08), p.primary, shade(p.primary, 0.12));
-      const m = new THREE.Mesh(geo, skinMat({ vertexColors: true }));
-      m.rotation.x = -Math.PI / 2; m.position.z = -len / 2;
-      outline(m, 0.05);
-      tail.add(m);
-      inner.add(tail); parts.tail = tail;
+      const tail = new THREE.Group(), rings = tailRings(L, b), o = rings[0].c;
+      tail.position.set(...o);
+      tail.add(outline(new THREE.Mesh(tailGeometry(rings, o), skinMat({ color: p.primary }))));
+      tilt.add(tail); parts.tail = tail;
     }
 
-    // soft ridge bumps along the spine
-    if (F.backSpikes) for (const [yn, h] of [[0.86, 0.15], [0.55, 0.19], [0.18, 0.15]]) {
-      const zn = -ringAt(yn);
-      const normal = new THREE.Vector3(0, yn / L.ry, zn / L.rz).normalize();
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), skinMat({ color: p.spike }));
+    // soft ridge bumps along the back (hidden from the front, so the head outline stays clean)
+    if (F.backSpikes) for (const [yn, h] of [[0.62, 0.13], [0.30, 0.16], [-0.04, 0.13]]) {
+      const th = Math.acos(yn), at = surfacePoint(L, th, Math.PI), n = new THREE.Vector3(...surfaceNormal(L, th, Math.PI));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), skinMat({ color: p.spike }, p.spike));
       m.scale.set(0.11, h, 0.11);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
-      m.position.set(0, L.cy + yn * L.ry, zn * L.rz).addScaledVector(normal, -h * 0.25);
-      outline(m, 0.12);
-      inner.add(m);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      m.position.set(...at).addScaledVector(n, -h * 0.25);
+      tilt.add(outline(m));
     }
 
-    // hair tuft
-    for (let i = 0, n = Math.round(b.tuft); i < n; i++) {
+    // hair tuft (tucked away under anything worn on the head)
+    for (let i = 0, n = av.equipment.head ? 0 : Math.round(b.tuft); i < n; i++) {
       const t = n === 1 ? 0 : i / (n - 1) - 0.5, x = t * 0.28;
       const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(x, L.top - 0.05, 0), new THREE.Vector3(x + t * 0.3 - 0.06, L.top + 0.38, 0), new THREE.Vector3(x + t * 0.5 + 0.14, L.top + 0.45, 0));
-      inner.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.028, 6), plainMat(p.outline)));
+        new THREE.Vector3(x, L.ry - 0.05, 0), new THREE.Vector3(x + t * 0.3 - 0.06, L.ry + 0.38, 0), new THREE.Vector3(x + t * 0.5 + 0.14, L.ry + 0.45, 0));
+      tilt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.028, 6), plainMat(p.outline)));
     }
 
     // equipment anchors
-    const anchors = {};
-    anchors.head = new THREE.Group(); anchors.head.position.set(0, L.top - 0.04, 0); anchors.head.scale.setScalar(b.width);
-    const fs = b.faceScale, faceY = 0.35 + 0.08 * fs / L.ry;
-    anchors.face = new THREE.Group();
-    anchors.face.position.set(0, L.cy + faceY * L.ry, ringAt(faceY) * L.rz);
-    anchors.face.scale.set(fs * Math.min(1.15, b.eyeSpacing), fs, fs);
-    // just under the mouth (the ring has thickness, so sit a little lower than 2D's flat band)
-    const neckYn = 0.35 - (0.42 * fs + 0.2) / L.ry, neckR = ringAt(neckYn);
-    anchors.neck = new THREE.Group(); anchors.neck.position.set(0, L.cy + neckYn * L.ry, 0);
-    anchors.neck.scale.set(neckR * L.rx, 1, neckR * L.rz);
-    anchors.back = new THREE.Group(); anchors.back.position.set(0, L.cy, -L.rz * pearK(0)); anchors.back.scale.setScalar(b.width);
-    for (const k of ['head', 'face', 'neck', 'back']) inner.add(anchors[k]);
+    const anchors = {}, fs = b.faceScale;
+    for (const k of ['head', 'face', 'neck', 'back']) { anchors[k] = new THREE.Group(); tilt.add(anchors[k]); }
+    anchors.head.position.set(0, L.ry - 0.04, 0); anchors.head.scale.setScalar(b.width);
+    anchors.face.position.set(0, L.eye[1], bodyDepth(L, L.eye[1] / L.ry));
+    anchors.face.scale.set(L.eye[0] / GLASSES_X, fs, fs); // lenses always sit on the eyes
+    anchors.neck.position.set(0, L.neckY, 0);
+    anchors.neck.scale.set(bodyWidth(L, NECK_YN), 1, bodyDepth(L, NECK_YN));
+    anchors.back.position.set(0, 0, -bodyDepth(L, 0)); anchors.back.scale.setScalar(b.width);
     anchors.handR = parts.handR; anchors.handL = parts.handL;
 
     for (const [slot, id] of Object.entries(av.equipment)) {
@@ -480,22 +509,27 @@ export class ThreeRenderer {
       let target = g;
       if (slot === 'handL' || slot === 'handR') {
         // left hand flips the tilt but does not mirror the item (keeps text readable)
-        const rot = new THREE.Group(); rot.rotation.z = -(it.rotate || 0) * (slot === 'handL' ? -1 : 1) * DEG;
-        g.add(rot); target = rot;
+        target = new THREE.Group(); target.rotation.z = -(it.rotate || 0) * (slot === 'handL' ? -1 : 1) * DEG;
+        g.add(target);
         g.userData.upright = it.orient === 'upright';
         parts[slot + 'Item'] = g;
       }
-      for (const pr of it.mesh) target.add(buildPrimitive(pr, vars));
+      for (const pr of it.mesh) {
+        const m = buildPrimitive(pr, vars);
+        target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) ? outline(m) : m);
+        if (pr.outlineLift && ol) liftOutline(m.children[0].material, pr.outlineLift);
+      }
       anchors[slot].add(g);
     }
 
     // effect sprite (lives in root space, not tilted)
     this.effectSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
-    this.effectSprite.scale.setScalar(0.75);
+    this.effectSprite.scale.setScalar(1.05);
     this.effectSprite.visible = false;
     root.add(this.effectSprite);
 
     this.model = root; this.parts = parts; this.L = L;
+    this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });
     this.scene.add(root);
     root.updateMatrixWorld(true);
     this._bounds = new THREE.Box3().setFromObject(tilt);
@@ -505,67 +539,82 @@ export class ThreeRenderer {
     this._dirty = false;
   }
 
-  /** Paint the body texture (base, spots, belly, mud socks); returns a fresh texture. */
-  _paintBody() {
-    const av = this.avatar, b = av.body, p = av.palette, F = av.features;
+  /** Place both arms and keep held items upright and in front of the hand. */
+  _poseArms(P) {
+    const av = this.avatar;
+    for (const k of ['R', 'L']) {
+      const arm = this.parts['arm' + k], d = arm.userData, slot = 'hand' + k, id = av.equipment[slot];
+      const A = solveArm(this.L, av.body, P['arm' + k], P['hold' + k], id && av.character.equipment[id]);
+      if (d.lift) d.lift.value = P['hold' + k] > 0 && !id ? LOOK.outline.holdLift * Math.min(1, P['hold' + k]) : 0;
+      arm.position.set(d.side * A.shoulder[0], A.shoulder[1], A.shoulder[2]);
+      arm.rotation.set(-A.lean * DEG, 0, d.side * A.angle * DEG);
+      if (Math.abs(A.len - d.len) > 1e-4) {
+        d.len = A.len;
+        const profile = armProfile(A.len);
+        for (const s of d.shapes) s.update(profile);
+        this.parts[slot].position.y = -A.len;
+      }
+      const it = this.parts[slot + 'Item'];
+      if (it) {
+        const back = arm.quaternion.clone().invert();
+        it.position.set(0, 0, 0.17).applyQuaternion(back);
+        if (it.userData.upright) it.quaternion.copy(back); else it.quaternion.identity();
+      }
+    }
+  }
+
+  /** Paint the body texture (longitude x latitude); returns a fresh texture. */
+  _paintBody(L) {
+    const av = this.avatar, p = av.palette, F = av.features;
     const c = this.bodyCanvas, ctx = c.getContext('2d'), W = c.width, H = c.height;
-    const ppd = W / 360;                                   // px per degree (both axes)
-    const X = lon => W * 0.5 + lon * ppd;                  // lon 0 = front, + = character's left on screen right
-    const Y = lat => (90 - lat) / 180 * H;
-    const ellipse = (lon, lat, rLon, rLat) => {
-      ctx.beginPath(); ctx.ellipse(X(lon), Y(lat), rLon * ppd / Math.max(0.3, Math.cos(lat * DEG)), rLat * ppd, 0, 0, Math.PI * 2);
+    const X = phi => W * (0.5 + phi / (2 * Math.PI)), Y = theta => theta / Math.PI * H;
+    /** Ellipse as seen from the front, center (x, y) in units, wrapped onto the surface. */
+    const frontEllipse = (x, y, rx, ry) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const a = i / 60 * Math.PI * 2, [th, ph] = surfaceAt(L, x + rx * Math.cos(a), y + ry * Math.sin(a));
+        ctx[i ? 'lineTo' : 'moveTo'](X(ph), Y(th));
+      }
+      ctx.closePath();
     };
 
-    // base with a slightly darker back/top for depth
+    ctx.globalAlpha = 1;
     ctx.fillStyle = p.primary; ctx.fillRect(0, 0, W, H);
-    const back = ctx.createLinearGradient(0, 0, W, 0);
-    back.addColorStop(0, shade(p.primary, -0.12)); back.addColorStop(0.3, p.primary); back.addColorStop(0.7, p.primary); back.addColorStop(1, shade(p.primary, -0.12));
-    ctx.fillStyle = back; ctx.fillRect(0, 0, W, H);
+
+    // shade under the head, so head and body read as two shapes
+    const chin = shade(p.primary, -0.25), half = 12 * DEG, sh = ctx.createLinearGradient(0, Y(Math.acos(NECK_YN) - half), 0, Y(Math.acos(NECK_YN) + half));
+    const rgba = a => chin + Math.round(a * 255).toString(16).padStart(2, '0');
+    sh.addColorStop(0, rgba(0)); sh.addColorStop(0.5, rgba(0.10)); sh.addColorStop(1, rgba(0));
+    ctx.fillStyle = sh; ctx.fillRect(0, Y(Math.acos(NECK_YN) - half), W, Y(2 * half));
+
+    // belly, with a slightly soft edge
+    const { y, rx, ry } = L.belly, N = 24;
+    ctx.fillStyle = p.secondary;
+    for (let i = 1; i <= N; i++) {
+      const k = 1 - 0.05 * (i - 1) / (N - 1);
+      ctx.globalAlpha = 1 / (N - i + 1);
+      frontEllipse(0, y, rx * k, ry * k); ctx.fill();
+    }
 
     if (F.spots) {
-      ctx.fillStyle = p.spot || shade(p.primary, -0.2); ctx.globalAlpha = 0.6;
-      for (const [lon, lat, r] of [[38, 62, 4.6], [56, 48, 3], [-30, 68, 2.8], [-52, 54, 2.2], [150, 42, 5], [-158, 30, 4],
-        [178, 58, 3.4], [112, 22, 3], [-118, 12, 3.4], [76, 10, 3.2], [-78, 16, 2.6], [-140, 50, 2.6]]) {
-        ellipse(lon, lat, r, r * 0.8); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
+      ctx.fillStyle = p.spot || shade(p.primary, -0.15); ctx.globalAlpha = 0.8;
+      for (const [x, y0, r] of SPOTS) { frontEllipse(x * L.rx, y0 * L.ry, r, r * 0.8); ctx.fill(); }
+      // and on the back, half a turn away
+      for (const [x, y0, r] of SPOTS) for (const o of [W / 2, -W / 2]) { ctx.save(); ctx.translate(o, 0); frontEllipse(-x * L.rx, (y0 - 0.25) * L.ry, r * 1.3, r); ctx.fill(); ctx.restore(); }
     }
-
-    // belly with soft radial shading + two throat lines
-    const bLat = -20, bRx = 42 * b.bellySize, bRy = 36 * b.bellySize;
-    ctx.save();
-    ctx.translate(X(0), Y(bLat)); ctx.scale(bRx / bRy, 1);
-    const bg = ctx.createRadialGradient(-bRy * ppd * 0.1, -bRy * ppd * 0.3, 0, 0, 0, bRy * ppd);
-    bg.addColorStop(0, shade(p.secondary, 0.35)); bg.addColorStop(0.75, p.secondary); bg.addColorStop(1, mix(p.secondary, p.primary, 0.35));
-    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, bRy * ppd, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = mix(p.secondary, p.primary, 0.45); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.55;
-    for (const [k, dy] of [[0.62, 0], [0.42, 5]]) {
-      const y0 = Y(bLat + bRy * 0.62 - dy);
-      ctx.beginPath(); ctx.moveTo(X(-bRx * k), y0); ctx.quadraticCurveTo(X(0), y0 + 14, X(bRx * k), y0); ctx.stroke();
+    if (F.shine) {
+      ctx.globalAlpha = 0.45; ctx.strokeStyle = '#fff'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath();
+      SHINE.forEach(([x, y0], i) => { const [th, ph] = surfaceAt(L, x * L.rx, y0 * L.ry); ctx[i ? 'lineTo' : 'moveTo'](X(ph), Y(th)); });
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
-
-    // mud socks: wavy line around the lower body with a few splashes
-    if (F.mud) {
-      const mudCol = p.mud || '#8b6b50';
-      const edge = lon => -25 + 2.5 * Math.sin(lon * 0.11) + 2 * Math.sin(lon * 0.05 + 2) +
-        7 * Math.exp(-(((lon + 40) / 14) ** 2)) + 5 * Math.exp(-(((lon - 62) / 12) ** 2)) + 6 * Math.exp(-(((lon - 160) / 16) ** 2));
-      const mg = ctx.createLinearGradient(0, Y(-18), 0, H);
-      mg.addColorStop(0, shade(mudCol, 0.08)); mg.addColorStop(1, shade(mudCol, -0.3));
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.moveTo(0, H);
-      for (let lon = -180; lon <= 180; lon += 3) ctx.lineTo(X(lon), Y(edge(lon)));
-      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = mudCol;
-      for (const [lon, lat, r] of [[-70, -15, 2.4], [74, -17, 2], [86, -12, 1.4], [-120, -13, 2.2], [130, -16, 1.8]]) { ellipse(lon, lat, r, r); ctx.fill(); }
-    }
 
     // A fresh texture per paint: re-uploading a CanvasTexture in place can leave
     // stale mipmap levels on some drivers.
     this.bodyTexture?.dispose();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; // continuous across the back
     t.anisotropy = 8;
     this.bodyTexture = t;
     return t;
@@ -616,8 +665,8 @@ export class ThreeRenderer {
       }
     }
     if (eff) {
-      const L = this.L;
-      sp.position.set(L.rx * 1.05, L.top + 0.35 + Math.sin(now / 300) * 0.08, 0.2);
+      const [x, y] = effectAnchor(this.L, this.avatar.equipment);
+      sp.position.set(x, y + Math.sin(now / 300) * 0.08, 0.2);
     }
   }
 
@@ -636,15 +685,10 @@ export class ThreeRenderer {
     Pt.tilt.rotation.z = -P.tilt * DEG;
     Pt.tilt.rotation.x = P.pitch * DEG;
 
-    Pt.armR.rotation.z = (P.armR + 6) * DEG;
-    Pt.armL.rotation.z = -(P.armL + 6) * DEG;
-    for (const [slot, arm] of [['handR', Pt.armR], ['handL', Pt.armL]]) {
-      const it = Pt[slot + 'Item'];
-      if (it) it.rotation.z = it.userData.upright ? -arm.rotation.z : 0;
-    }
-    Pt.legL.position.y = Math.max(0, P.legL) * 0.007;
-    Pt.legR.position.y = Math.max(0, P.legR) * 0.007;
-    if (Pt.tail) Pt.tail.rotation.y = (45 + P.tail) * DEG;
+    this._poseArms(P);
+    // a lifted foot also moves forward, so it stays visible under the belly
+    for (const k of ['legL', 'legR']) { const up = Math.max(0, P[k]); Pt[k].position.set(0, up * 0.005, up * 0.009); }
+    if (Pt.tail) Pt.tail.rotation.y = P.tail * DEG;
     if (Pt.gillR) Pt.gillR.rotation.z = -P.gill * 10 * DEG;
     if (Pt.gillL) Pt.gillL.rotation.z = P.gill * 10 * DEG;
 

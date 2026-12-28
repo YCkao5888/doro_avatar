@@ -1,7 +1,7 @@
 param([string]$Url, [string]$Out, [int]$Wait = 20, [int]$Port = 9333, [int]$W = 1400, [int]$H = 900)
 $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 $prof = Join-Path $env:TEMP ("cdp-prof-" + $Port)
-$p = Start-Process $edge -ArgumentList @("--headless=new","--disable-gpu","--use-angle=swiftshader","--enable-unsafe-swiftshader","--remote-debugging-port=$Port","--user-data-dir=$prof","--window-size=$W,$H","--no-first-run","about:blank") -PassThru
+$p = Start-Process $edge -ArgumentList @("--headless=new","--disable-gpu","--use-angle=swiftshader","--enable-unsafe-swiftshader","--remote-debugging-port=$Port","--user-data-dir=$prof","--window-size=$W,$H","--no-first-run","--no-default-browser-check","--inprivate","--disable-sync","--disable-extensions","--disable-features=msImplicitSignin,msEdgeSyncConsent","about:blank") -PassThru
 try {
   $tabs = $null
   for ($i = 0; $i -lt 30 -and -not $tabs; $i++) { Start-Sleep -Milliseconds 500; try { $tabs = Invoke-RestMethod "http://127.0.0.1:$Port/json" } catch {} }

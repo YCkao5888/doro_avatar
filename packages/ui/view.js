@@ -42,14 +42,18 @@ export class AvatarView {
 
   async setMode(mode) {
     if (this.mode === mode && this.renderer) return;
+    const job = this._job = {}; // a newer setMode() or dispose() cancels this one while 3D is loading
     this.renderer?.dispose();
+    this.renderer = null;
     this.mode = mode;
     const o = { fit: this.opts.fit, controls: this.opts.controls };
     if (mode === '3d') {
       try {
         const { ThreeRenderer } = await import('../renderer-3d/three-renderer.js');
+        if (this._job !== job) return this.mode;
         this.renderer = new ThreeRenderer(this.stage, this.avatar, this.animator, o);
       } catch (e) {
+        if (this._job !== job) return this.mode;
         console.error('3D 載入失敗，改用 2D', e);
         this.mode = '2d';
         this.renderer = new SvgRenderer(this.stage, this.avatar, this.animator, o);
@@ -60,5 +64,5 @@ export class AvatarView {
     return this.mode;
   }
 
-  dispose() { this.renderer?.dispose(); this.speech?.remove(); this.stage.remove(); }
+  dispose() { this._job = null; this.renderer?.dispose(); this.renderer = null; this.speech?.remove(); this.stage.remove(); }
 }

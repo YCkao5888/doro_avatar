@@ -13,10 +13,11 @@
 //   legL/R   leg lift, degrees
 //   tail     tail swing, degrees
 //   gill     gill flutter, -1..1
+//   holdL/R  0..1, hand on the side of the head (ignored while holding an item)
 
 export const POSE_DEFAULTS = {
   x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, spin: 0,
-  armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0,
+  armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0,
 };
 const PARAMS = Object.keys(POSE_DEFAULTS);
 
@@ -54,7 +55,11 @@ export function samplePose(action, elapsed, loop = action.loop) {
   const d = action.duration || 1;
   const reps = action.repeat || 1;
   let phase;
-  if (loop) phase = (elapsed / d) % 1;
+  if (loop && action.loopRange) {
+    // intro once, then cycle inside [a, b]
+    const [a, b] = action.loopRange, t = elapsed / d;
+    phase = t < b ? t : a + ((t - b) % (b - a));
+  } else if (loop) phase = (elapsed / d) % 1;
   else if (elapsed >= d * reps) phase = 1;
   else phase = (elapsed / d) % 1;
   const tr = tracks(action);
@@ -81,6 +86,7 @@ export class Animator {
     this.blinkUntil = 0;
     avatar.addEventListener('action', () => {
       this.from = { ...this.last };
+      this.from.spin -= 360 * Math.round(this.from.spin / 360); // a finished full turn is not unwound
       this.blendStart = performance.now();
     });
   }

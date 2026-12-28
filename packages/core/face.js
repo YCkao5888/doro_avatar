@@ -8,27 +8,57 @@
 export const U = 50;
 export const FACE_BOX = [-90, -60, 180, 120]; // viewBox that contains every face part
 
-export const EYE_STYLES = ['dot', 'blank', 'wide', 'happy', 'closed', 'sleepy', 'derp', 'spiral', 'heart', 'star', 'wink', 'x', 'line'];
-export const MOUTH_STYLES = ['smile', 'grin', 'open', 'o', 'flat', 'frown', 'wavy', 'cat', 'tongue'];
+export const EYE_STYLES = ['lazy', 'panic', 'dot', 'blank', 'wide', 'happy', 'closed', 'sleepy', 'derp', 'spiral', 'heart', 'star', 'wink', 'x', 'line'];
+export const MOUTH_STYLES = ['dull', 'tremble', 'smile', 'grin', 'open', 'o', 'flat', 'frown', 'wavy', 'cat', 'tongue'];
 export const EFFECTS = ['question', 'exclaim', 'zzz', 'anger', 'heart', 'music', 'sparkle', 'idea'];
 
-const BLINKABLE = new Set(['dot', 'blank', 'wide', 'sleepy']);
+const BLINKABLE = new Set(['lazy', 'panic', 'dot', 'blank', 'wide', 'sleepy']);
+
+// ---------- face proportions (px, before eyeSize / mouthWidth) ----------
+const FACE = {
+  ex: 15.2, w: 8, mouthY: 4, line: 2.4, eyeHalf: 9.6, sweat: [9, -17], bulge: 0,
+  lazy: { rx: 5.2, ry: 5.6, lid: 7, lidW: 2.4, drop: 0.8, sag: 4 },
+  panic: { rx: 8.5, ry: 10, dx: 1.8, dy: 1.6, r: 2.1 },
+  dull: w => `M ${-0.55 * w},0 Q 0,0.6 ${0.55 * w},1.2`,
+  tremble: w => `M ${-0.7 * w},3 Q ${-0.35 * w},0.5 0,2 Q ${0.35 * w},3.5 ${0.7 * w},2 Q ${0.9 * w},9 ${0.35 * w},9.5 Q 0,8 ${-0.35 * w},10 Q ${-0.9 * w},9.5 ${-0.7 * w},3 Z`,
+  tooth: { x: 0.28, w: 4.5, h: 5.5, lean: 1.2, dull: 1, tremble: 9 },
+};
+const EYE_Y = -4;
+
+/** Positions the rest of the character depends on (glasses, hands): eye center and widest eye half width, px. */
+export function faceLayout(body) {
+  // keep the eyes on the head when the body is slim
+  const max = 0.72 * 1.3 * U * body.width / body.faceScale;
+  return { ex: Math.min(FACE.ex * body.eyeSpacing, max), ey: EYE_Y, eyeHalf: FACE.eyeHalf * body.eyeSize, bulge: FACE.bulge };
+}
 
 function eye(style, x, y, s, p, side) {
-  const ink = p.eye, o = p.outline;
+  const ink = p.eye, o = p.outline, lw = FACE.line;
   switch (style) {
+    case 'lazy':
+    default: {
+      // heavy straight lid over a half-round pupil: awake, but not in a hurry
+      const e = FACE.lazy, yl = y - 1 + (side > 0 ? e.drop : 0);
+      return `<g transform="rotate(${side * e.sag} ${x} ${yl})"><path d="M ${x - e.rx * s},${yl} A ${e.rx * s},${e.ry * s} 0 0 0 ${x + e.rx * s},${yl} Z" fill="${ink}"/>` +
+        `<path d="M ${x - e.lid * s},${yl} L ${x + e.lid * s},${yl}" stroke="${ink}" stroke-width="${e.lidW}" stroke-linecap="round"/></g>`;
+    }
+    case 'panic': {
+      // tiny pupils that do not agree on where to look
+      const e = FACE.panic;
+      return `<ellipse cx="${x}" cy="${y}" rx="${e.rx * s}" ry="${e.ry * s}" fill="#FFFBEF" stroke="${ink}" stroke-width="2"/>` +
+        `<circle cx="${x + side * e.dx * s}" cy="${y + side * e.dy * s}" r="${e.r * s}" fill="${ink}"/>`;
+    }
     case 'blank':
       return `<circle cx="${x}" cy="${y}" r="${3.2 * s}" fill="${ink}"/>`;
     case 'wide':
-      return `<circle cx="${x}" cy="${y}" r="${8.5 * s}" fill="#fff" stroke="${o}" stroke-width="2"/>` +
-        `<circle cx="${x}" cy="${y + 1}" r="${4 * s}" fill="${ink}"/>` +
-        `<circle cx="${x + 1.5 * s}" cy="${y - 1}" r="${1.4 * s}" fill="#fff"/>`;
+      return `<circle cx="${x}" cy="${y}" r="${7.5 * s}" fill="#FFFBEF" stroke="${ink}" stroke-width="2"/>` +
+        `<circle cx="${x}" cy="${y + 0.5}" r="${2.8 * s}" fill="${ink}"/>`;
     case 'happy':
-      return `<path d="M ${x - 7 * s},${y + 3} Q ${x},${y - 7 * s} ${x + 7 * s},${y + 3}" stroke="${ink}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+      return `<path d="M ${x - 6 * s},${y + 2.5} Q ${x},${y - 7 * s} ${x + 6 * s},${y + 2.5}" stroke="${ink}" stroke-width="${lw}" fill="none" stroke-linecap="round"/>`;
     case 'closed':
-      return `<path d="M ${x - 7 * s},${y} Q ${x},${y + 5 * s} ${x + 7 * s},${y}" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+      return `<path d="M ${x - 6 * s},${y} Q ${x},${y + 5 * s} ${x + 6 * s},${y}" stroke="${ink}" stroke-width="${lw}" fill="none" stroke-linecap="round"/>`;
     case 'line':
-      return `<path d="M ${x - 7 * s},${y} L ${x + 7 * s},${y}" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
+      return `<path d="M ${x - 6 * s},${y} L ${x + 6 * s},${y}" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
     case 'spiral': {
       let d = `M ${x},${y}`;
       for (let a = 0; a < Math.PI * 5; a += 0.35) {
@@ -56,10 +86,10 @@ function eye(style, x, y, s, p, side) {
       // lid covers only the top of the eye (exact cap of the ellipse), so no box shows on shaded skin
       const rx = 5 * s, ry = 6.4 * s, yl = y - 0.2 * ry;
       const hw = rx * Math.sqrt(1 - ((yl - y) / ry) ** 2) + 0.6;
-      return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${ink}"/>` +
+      return `<g transform="rotate(${side * 8} ${x} ${yl})"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${ink}"/>` +
         `<circle cx="${x + 1.5 * s}" cy="${y + 1.6 * s}" r="${1.3 * s}" fill="#fff"/>` +
         `<path d="M ${x - hw},${yl} A ${rx + 0.6} ${ry + 0.6} 0 0 1 ${x + hw},${yl} Z" fill="${p.primary}"/>` +
-        `<path d="M ${x - rx - 2},${yl + 0.5} Q ${x},${yl - 1.5} ${x + rx + 2},${yl + 0.5}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+        `<path d="M ${x - rx - 2},${yl + 0.5} Q ${x},${yl - 1.5} ${x + rx + 2},${yl + 0.5}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`;
     }
     case 'derp': {
       // mismatched eyes: one small looking up, one big looking down
@@ -70,70 +100,62 @@ function eye(style, x, y, s, p, side) {
         `<circle cx="${x + ox + pr * 0.35}" cy="${y + oy - pr * 0.4}" r="${pr * 0.35}" fill="#fff"/>`;
     }
     case 'dot':
-    default:
-      // small glossy bead eye with two highlights
-      return `<ellipse cx="${x}" cy="${y}" rx="${4.4 * s}" ry="${5.8 * s}" fill="${ink}"/>` +
-        `<ellipse cx="${x + 1.3 * s}" cy="${y - 2.2 * s}" rx="${1.7 * s}" ry="${1.9 * s}" fill="#fff"/>` +
-        `<circle cx="${x - 1.6 * s}" cy="${y + 2.4 * s}" r="${0.8 * s}" fill="#fff" opacity="0.8"/>`;
+      return `<ellipse cx="${x}" cy="${y}" rx="${3.8 * s}" ry="${4.6 * s}" fill="${ink}"/>` +
+        `<circle cx="${x + 1.2 * s}" cy="${y - 1.7 * s}" r="${1.2 * s}" fill="#fff"/>`;
   }
 }
 
 /** y of the default smile curve at x (quadratic bezier from -w..w). */
 function smileY(x, y0, w) {
-  const t = (x + w) / (2 * w), a = y0 - 3, c = y0 + w * 0.55;
+  const t = (x + w) / (2 * w), a = y0 - 2, c = y0 + w * 0.55;
   return (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * a;
 }
 
-/** One crooked snaggle tooth poking up from the lower lip. */
-function tooth(mouthStyle, y, w, p) {
-  const closed = { smile: 1, flat: 1, cat: 1, wavy: 1, tongue: 1, frown: 1 };
-  if (!closed[mouthStyle]) return '';
-  const x = w * 0.38;
-  const by = mouthStyle === 'smile' || mouthStyle === 'tongue' ? smileY(x, y, w) : mouthStyle === 'frown' ? y + 1 : y + 2.5;
-  return `<path d="M ${x - 3.4},${by + 0.8} L ${x - 0.6},${by - 6.2} L ${x + 3.4},${by + 0.8} Z" fill="#fffaf0" stroke="${p.outline}" stroke-width="1.6" stroke-linejoin="round"/>`;
+/** One small crooked tooth poking up from the lower lip, leaning outwards. */
+function tooth(style, y, w, p) {
+  const T = FACE.tooth, x = T.x * w;
+  const by = { dull: y + T.dull, tremble: y + T.tremble, smile: smileY(x, y, w), tongue: smileY(x, y, w), flat: y + 2, cat: y + 2.5, wavy: y + 2.5, frown: y + 1 }[style];
+  if (by === undefined) return '';
+  return `<path d="M ${x - T.w / 2},${by + 0.6} L ${x + T.lean},${by - T.h} L ${x + T.w / 2},${by + 0.6} Z" fill="#fffaf0" stroke="${p.eye}" stroke-width="1.2" stroke-linejoin="round"/>`;
 }
 
 function mouth(style, y, w, p) {
-  const ink = p.outline, dark = '#5b2a35', tongue = '#ff8fa3';
+  const ink = p.eye, lw = FACE.line, dark = '#5B2A35', tongue = '#D98A84';
+  const line = d => `<path d="${d}" stroke="${ink}" stroke-width="${lw}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   switch (style) {
+    case 'dull': return `<g transform="translate(0,${y})">${line(FACE.dull(w))}</g>`;
+    case 'tremble':
+      return `<path transform="translate(0,${y})" d="${FACE.tremble(w)}" fill="${dark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
     case 'grin':
-      return `<path d="M ${-w * 0.7},${y - 2} Q 0,${y - 4} ${w * 0.7},${y - 2} Q ${w * 0.6},${y + w * 0.75} 0,${y + w * 0.75} Q ${-w * 0.6},${y + w * 0.75} ${-w * 0.7},${y - 2} Z" fill="${dark}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>` +
-        `<ellipse cx="0" cy="${y + w * 0.5}" rx="${w * 0.35}" ry="${w * 0.18}" fill="${tongue}"/>`;
+      return `<path d="M ${-w * 0.9},${y - 2} Q 0,${y - 3} ${w * 0.9},${y - 2} Q ${w * 0.75},${y + w * 0.85} 0,${y + w * 0.85} Q ${-w * 0.75},${y + w * 0.85} ${-w * 0.9},${y - 2} Z" fill="${dark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>` +
+        `<ellipse cx="0" cy="${y + w * 0.55}" rx="${w * 0.42}" ry="${w * 0.17}" fill="${tongue}"/>`;
     case 'open':
-      return `<path d="M ${-w * 0.55},${y} Q 0,${y + w * 1.0} ${w * 0.55},${y} Q 0,${y + 3} ${-w * 0.55},${y} Z" fill="${dark}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>` +
-        `<ellipse cx="0" cy="${y + w * 0.36}" rx="${w * 0.25}" ry="${w * 0.12}" fill="${tongue}"/>`;
+      return `<path d="M ${-w * 0.7},${y - 1} Q 0,${y + w * 1.5} ${w * 0.7},${y - 1} Q 0,${y + 1.5} ${-w * 0.7},${y - 1} Z" fill="${dark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>` +
+        `<ellipse cx="0" cy="${y + w * 0.5}" rx="${w * 0.24}" ry="${w * 0.13}" fill="${tongue}"/>`;
     case 'o':
-      return `<ellipse cx="0" cy="${y + 3}" rx="4.5" ry="5.5" fill="${dark}" stroke="${ink}" stroke-width="2"/>`;
-    case 'flat':
-      return `<path d="M ${-w * 0.45},${y + 2} L ${w * 0.45},${y + 2}" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
-    case 'frown':
-      return `<path d="M ${-w * 0.5},${y + 6} Q 0,${y - 4} ${w * 0.5},${y + 6}" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+      return `<ellipse cx="0" cy="${y + 2.5}" rx="3" ry="3.8" fill="${dark}" stroke="${ink}" stroke-width="2"/>`;
+    case 'flat': return line(`M ${-w * 0.5},${y + 1.5} L ${w * 0.5},${y + 1.5}`);
+    case 'frown': return line(`M ${-w * 0.6},${y + 4} Q 0,${y - 3} ${w * 0.6},${y + 4}`);
     case 'wavy': {
-      let d = `M ${-w * 0.6},${y + 2}`;
-      for (let i = 1; i <= 6; i++) d += ` L ${(-w * 0.6 + i * w * 0.2).toFixed(1)},${y + (i % 2 ? -2 : 3)}`;
-      return `<path d="${d}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+      let d = `M ${-w * 0.75},${y + 2}`;
+      for (let i = 1; i <= 6; i++) d += ` L ${(-w * 0.75 + i * w * 0.25).toFixed(1)},${y + (i % 2 ? -0.5 : 3)}`;
+      return line(d);
     }
-    case 'cat':
-      return `<path d="M ${-w * 0.5},${y} Q ${-w * 0.25},${y + 7} 0,${y} Q ${w * 0.25},${y + 7} ${w * 0.5},${y}" stroke="${ink}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
-    case 'tongue':
-      return mouth('smile', y, w, p) +
-        `<path d="M ${w * 0.1},${y + w * 0.22} Q ${w * 0.25},${y + w * 0.55} ${w * 0.42},${y + w * 0.18}" fill="${tongue}" stroke="${ink}" stroke-width="2"/>`;
+    case 'cat': return line(`M ${-w * 0.7},${y} Q ${-w * 0.35},${y + 5} 0,${y} Q ${w * 0.35},${y + 5} ${w * 0.7},${y}`);
+    case 'tongue': // tongue on the left, the tooth is on the right
+      return `<path d="M ${-w * 0.55},${y + w * 0.1} Q ${-w * 0.42},${y + w * 0.9} ${-w * 0.02},${y + w * 0.2}" fill="${tongue}" stroke="${ink}" stroke-width="2"/>` + mouth('smile', y, w, p);
     case 'smile':
-    default:
-      // the wide, slightly silly amphibian smile
-      return `<path d="M ${-w},${y - 3} Q 0,${y + w * 0.55} ${w},${y - 3}" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    default: return line(`M ${-w},${y - 2} Q 0,${y + w * 0.55} ${w},${y - 2}`);
   }
 }
 
 function brows(style, ex, y, p) {
-  const ink = p.outline;
-  const line = (x1, y1, x2, y2) => `<path d="M ${x1},${y1} L ${x2},${y2}" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
+  const line = d => `<path d="${d}" stroke="${p.eye}" stroke-width="${FACE.line}" fill="none" stroke-linecap="round"/>`;
+  const h = 5.5;
   switch (style) {
-    case 'angry': return line(-ex - 8, y - 4, -ex + 7, y + 3) + line(ex + 8, y - 4, ex - 7, y + 3);
-    case 'sad': return line(-ex - 8, y + 3, -ex + 7, y - 4) + line(ex + 8, y + 3, ex - 7, y - 4);
-    case 'raised':
-      return `<path d="M ${-ex - 7},${y} Q ${-ex},${y - 7} ${-ex + 7},${y}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` +
-        `<path d="M ${ex - 7},${y} Q ${ex},${y - 7} ${ex + 7},${y}" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    case 'angry': return line(`M ${-ex - h},${y - 3} L ${-ex + h},${y + 2.5} M ${ex + h},${y - 3} L ${ex - h},${y + 2.5}`);
+    case 'sad': return line(`M ${-ex - h},${y + 2.5} L ${-ex + h},${y - 3} M ${ex + h},${y + 2.5} L ${ex - h},${y - 3}`);
+    case 'raised': return line(`M ${-ex - h},${y} Q ${-ex},${y - 5.5} ${-ex + h},${y} M ${ex - h},${y} Q ${ex},${y - 5.5} ${ex + h},${y}`);
     default: return '';
   }
 }
@@ -143,20 +165,18 @@ const drop = (x, y, s = 1) =>
 
 /** Inner SVG markup of a face (no <svg> wrapper). */
 export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
-  const s = body.eyeSize, ex = 21 * body.eyeSpacing, ey = -4, w = 22 * body.mouthWidth;
+  const s = body.eyeSize, { ex, ey } = faceLayout(body), w = FACE.w * body.mouthWidth, my = FACE.mouthY;
   const eyes = blink && BLINKABLE.has(expr.eyes) ? 'closed' : expr.eyes;
   let out = '';
-  // cheeks: always a faint flush, stronger when the expression asks for blush
-  const cheekOp = expr.blush ? 0.7 : 0.28;
-  out += `<ellipse cx="${-ex - 8}" cy="9" rx="8.5" ry="4.8" fill="${palette.cheek}" opacity="${cheekOp}"/>` +
-    `<ellipse cx="${ex + 8}" cy="9" rx="8.5" ry="4.8" fill="${palette.cheek}" opacity="${cheekOp}"/>`;
+  // chubby cheeks: always a faint flush, stronger when the expression asks for blush
+  for (const k of [-1, 1]) out += `<ellipse cx="${k * (ex + 7)}" cy="8" rx="6" ry="3.6" fill="${palette.cheek}" opacity="${expr.blush ? 0.95 : 0.55}"/>`;
   out += eye(eyes, -ex, ey, s, palette, -1) + eye(eyes, ex, ey, s, palette, 1);
-  out += brows(expr.brows, ex, ey - 13 * s, palette);
-  if (features.nostrils) out += `<ellipse cx="-4.5" cy="5" rx="1.3" ry="1" fill="${palette.outline}" opacity="0.7"/><ellipse cx="4.5" cy="5" rx="1.3" ry="1" fill="${palette.outline}" opacity="0.7"/>`;
-  out += mouth(expr.mouth, 13, w, palette);
-  if (features.tooth) out += tooth(expr.mouth, 13, w, palette);
-  if (expr.tear) out += drop(ex + 2, ey + 14, 0.9);
-  if (expr.sweat) out += drop(ex + 22, ey - 18, 1.1);
+  out += brows(expr.brows, ex, ey - 12 * s, palette);
+  if (features.nostrils) out += [-2.5, 2.5].map(x => `<ellipse cx="${x}" cy="${my - 8.5}" rx="1" ry="0.8" fill="${palette.eye}" opacity="0.7"/>`).join('');
+  out += mouth(expr.mouth, my, w, palette);
+  if (features.tooth) out += tooth(expr.mouth, my, w, palette);
+  if (expr.tear) out += drop(ex + 1, ey + 12, 0.7);
+  if (expr.sweat) out += drop(ex + FACE.sweat[0], ey + FACE.sweat[1], 0.8);
   const fs = body.faceScale;
   return fs === 1 ? out : `<g transform="scale(${fs})">${out}</g>`;
 }
@@ -164,7 +184,7 @@ export function faceSVG(expr, { palette, body, features = {}, blink = false }) {
 /** Cache key for a rendered face. */
 export function faceKey(expr, { palette, body, features = {}, blink }) {
   return JSON.stringify([expr, blink && BLINKABLE.has(expr.eyes), palette.eye, palette.outline, palette.cheek, palette.primary,
-    body.eyeSize, body.eyeSpacing, body.mouthWidth, body.faceScale, !!features.tooth, !!features.nostrils]);
+    body.eyeSize, body.eyeSpacing, body.mouthWidth, body.faceScale, body.width, !!features.tooth, !!features.nostrils]);
 }
 
 /** Inner SVG markup of an expression effect, centered at (0,0), roughly 60px. */

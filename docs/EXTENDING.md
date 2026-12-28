@@ -18,8 +18,8 @@
 
 | 欄位 | 可用值 |
 |---|---|
-| eyes | dot, blank, wide, happy, closed, sleepy（半眯厭世眼）, derp（大小眼）, spiral, heart, star, wink, x, line |
-| mouth | smile, grin, open, o, flat, frown, wavy, cat, tongue |
+| eyes | lazy（預設厚眼皮）, panic（白眼小瞳孔）, dot, blank, wide, happy, closed, sleepy（半眯厭世眼）, derp（大小眼）, spiral, heart, star, wink, x, line |
+| mouth | dull（預設，懶得動的短線）, tremble（發抖張嘴）, smile, grin, open, o, flat, frown, wavy, cat, tongue |
 | brows | angry, sad, raised（省略＝無） |
 | blush / sweat / tear | true/false |
 | effect | question, exclaim, zzz, anger, heart, music, sparkle, idea |
@@ -41,7 +41,9 @@
 
 - `t` 是 0–1 的進度；每個參數各自在有定義的影格之間平滑插值，不必每格都寫。
 - `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒）。
-- 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill`（說明見 `animation.js` 開頭）。
+- 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill, holdL, holdR`（說明見 `animation.js` 開頭）。
+- `holdL` / `holdR`（0–1，預設 0）：把手貼到頭側。位置由 `core/body-shape.js` 依身形計算，任何胖瘦、手長都會貼住且不遮眼；該手拿著物品時自動忽略。
+- `loopRange: [a, b]`（可省略，0 <= a < b <= 1）：循環播放時，起手只播一次，之後只重複 a 到 b。兩端的姿勢要相同才不會跳動；非循環播放時忽略。
 
 ## 新增裝備
 
@@ -59,7 +61,7 @@
 - `slots`: head, face, neck, back, handR, handL（手持物通常寫兩隻手）。
 - `svg`: 2D 圖形，以掛點為原點、50px＝1 單位。`back` 可另加 `svgFront`（畫在身體前面，例如背帶）。
 - `mesh`: 3D 基本形狀清單：`sphere / box / cylinder / cone / torus / capsule / plane / text`，
-  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`。
+  `args` 直接對應 Three.js geometry 的參數；`pos`、`rot`（度）、`scale`、`color`、`doubleSide`、`opacity`、`outlineLift`（選填，描邊往鏡頭前移的深度，貼著身體的零件描邊斷斷續續時用，例如頭盔邊 0.14）。
   `text` 型用 `text`、`size:[w,h]`、`color`、`bg`。
 - 手持物：`"orient": "upright"` 讓物品永遠保持直立（雨傘、看板），`rotate` 為傾斜角度。
 - `{{xxx}}` 會被替換為配色（primary、outline…）或 `params` 的值，參數會自動出現在工作室。
@@ -82,17 +84,19 @@
 2. 可共用 `character/packs/`，或指向自己的 pack。
 3. 用 `?character=/character/<新id>/character.json` 開啟 studio / kiosk。
 
-目前的身體是參數化的「蛋形兩棲類」。要做完全不同體型的角色，有兩條路：
+身體輪廓、手腳、鰓、尾巴的形狀集中在 `packages/core/body-shape.js`（`PROFILE` 表），2D 與 3D 共用，改一次兩邊同步。要做完全不同體型的角色，有兩條路：
 - 在 renderer 加新的 body type（`character.json` 加 `"bodyType"`，在兩個 renderer 依此分支）。
 - 3D 改用美術建模的 glTF（`.glb`）：保留 Avatar/Animator/動作資料，寫一個 `GltfRenderer` 把姿勢參數對應到骨架骨頭即可，app 層不用改。
 
 ## 外觀特徵與配色
 
-`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（圓弧肉瘤）、`outline` 描邊、`mud` 泥巴襪、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 濕亮光澤。
+`character.json` 的 `features`（可在工作室勾選）：`gills` 鰓、`tail` 尾巴、`backSpikes` 背鰭（只在 3D 背面）、`outline` 描邊、`mud` 泥巴腳、`spots` 斑點、`tooth` 一顆歪牙、`nostrils` 鼻孔、`shine` 高光線。
 
 `palette`：`primary` 主色、`secondary` 肚子、`accent` 鰓、`outline`、`cheek`、`eye`、`spike` 背鰭、`mud` 泥巴、`spot` 斑點。陰影與高光由主色自動推算（`packages/core/color.js`），不用另外設定。
 
-設計原則（醜萌）：剪影要有辨識度（梨形、下重上輕）、五官不要「標準」（小眼離很遠、嘴很寬、一顆歪牙），加一個記憶點（泥巴襪），細節用低對比（斑點、肚子紋）避免雜亂。
+`themes`：內建配色組，例如 `"milk": { "name": "牛奶白", "palette": { ... } }`，會變成工作室「配色」上方的按鈕；`palette` 仍是預設配色。
+
+設計原則（醜萌）：剪影要有辨識度（兩端下垂的寬頭、短身體），五官少而冷靜（厚眼皮、短嘴、一顆小歪牙），平常懶洋洋、只有慌張時才睜大眼，細節能省就省。3D 材質與燈光集中在 `three-renderer.js` 開頭的 `LOOK`。
 
 ## 個性（桌寵／平台寵物行為）
 
@@ -114,4 +118,5 @@
 ## 存檔格式
 
 - `snapshot.json`：使用者客製（身形、配色、裝備、表情），`Avatar.snapshot()` / `applySnapshot()`。
+- 改版時若更動預設造型，把舊預設放進 `character.json` 的 `legacyDefaults`（鍵為存檔的 `version`；沒有版本的舊存檔用 `unversioned`）。讀檔時仍等於舊預設的欄位會改用新預設，使用者改過的值保留。
 - `character.json`：完整角色定義；工作室的「匯出完整 character.json」會把客製結果寫進 defaults。

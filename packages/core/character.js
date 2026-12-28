@@ -82,11 +82,13 @@ export function normalizeCharacter(def, packs) {
     version: def.version || '0.0.0',
     profile: { baseHeightCm: 40, ...(def.profile || {}) },
     palette: { ...PALETTE_DEFAULTS, ...(def.palette || {}) },
+    themes: def.themes || {}, // named palettes offered by editors
     body: { ...BODY_DEFAULTS, ...(def.body || {}) },
     features: { ...FEATURE_DEFAULTS, ...(def.features || {}) },
     expressions: { neutral: { name: '平常', eyes: 'dot', mouth: 'smile' }, ...packs.expressions },
     actions: { idle: { name: '待機', duration: 2, loop: true, keys: [{ t: 0 }] }, ...packs.actions },
     equipment: packs.equipment || {},
+    legacyDefaults: def.legacyDefaults || {},
     behavior: def.behavior || {},
     defaults: {
       expression: 'neutral', action: 'idle', itemParams: {},
@@ -106,6 +108,10 @@ export function validateCharacter(c) {
   for (const [id, a] of Object.entries(c.actions)) {
     if (!(a.duration > 0)) warn.push(`動作 ${id} 缺少 duration`);
     if (!Array.isArray(a.keys) || !a.keys.length) warn.push(`動作 ${id} 缺少 keys`);
+    if (a.loopRange) {
+      const [x, y] = Array.isArray(a.loopRange) ? a.loopRange : [];
+      if (!(x >= 0 && x < y && y <= 1)) { warn.push(`動作 ${id} 的 loopRange 必須符合 0 <= a < b <= 1`); delete a.loopRange; }
+    }
     if (a.expression && !c.expressions[a.expression]) warn.push(`動作 ${id} 的表情 ${a.expression} 不存在`);
   }
   for (const [id, it] of Object.entries(c.equipment)) {

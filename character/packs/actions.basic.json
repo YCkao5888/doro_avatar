@@ -1,9 +1,9 @@
 {
   "idle": {
-    "name": "待機", "duration": 2.4, "loop": true,
+    "name": "待機", "duration": 3.6, "loop": true,
     "keys": [
       { "t": 0,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 },
-      { "t": 0.5, "squash": 1.03, "gill": 0.5,  "armL": 9, "armR": 9 },
+      { "t": 0.5, "squash": 1.02, "gill": 0.5,  "armL": 9, "armR": 9 },
       { "t": 1,   "squash": 1,    "gill": -0.3, "armL": 4, "armR": 4 }
     ]
   },
@@ -29,11 +29,24 @@
     ]
   },
   "wave": {
-    "name": "揮手", "duration": 0.6, "loop": false, "repeat": 3,
+    "name": "揮手", "duration": 2.4, "loop": false,
     "keys": [
-      { "t": 0,   "armR": 145, "tilt": -3, "armL": 6 },
-      { "t": 0.5, "armR": 110, "tilt": -5 },
-      { "t": 1,   "armR": 145, "tilt": -3 }
+      { "t": 0,    "armR": 5,   "armL": 5, "tilt": 0,  "squash": 1,    "gill": 0 },
+      { "t": 0.3,  "armR": 125, "armL": 5, "tilt": -4, "squash": 1.02, "gill": 0.2 },
+      { "t": 0.45, "armR": 95,  "armL": 5, "tilt": -4, "squash": 1,    "gill": 0 },
+      { "t": 0.6,  "armR": 125, "armL": 5, "tilt": -4, "squash": 1,    "gill": 0.2 },
+      { "t": 0.72, "armR": 10,  "armL": 5, "tilt": 2,  "squash": 0.95, "gill": -0.6 },
+      { "t": 1,    "armR": 5,   "armL": 5, "tilt": 0,  "squash": 1,    "gill": 0 }
+    ]
+  },
+  "zoneOut": {
+    "name": "恍神", "duration": 4, "loop": false,
+    "keys": [
+      { "t": 0,    "tilt": 0,  "pitch": 0,  "squash": 1,    "gill": 0,    "tail": 0 },
+      { "t": 0.55, "tilt": 9,  "pitch": 8,  "squash": 0.95, "gill": -0.6, "tail": 4 },
+      { "t": 0.62, "tilt": -3, "pitch": -3, "squash": 1.04, "gill": 1,    "tail": -12 },
+      { "t": 0.72, "tilt": 1,  "pitch": 0,  "squash": 0.99, "gill": -0.3, "tail": 6 },
+      { "t": 1,    "tilt": 0,  "pitch": 0,  "squash": 1,    "gill": 0,    "tail": 0 }
     ]
   },
   "dance": {
@@ -47,11 +60,16 @@
     ]
   },
   "headache": {
-    "name": "抱頭", "duration": 1.6, "loop": false, "repeat": 2, "expression": "confused",
+    "name": "抱頭", "duration": 3.2, "loop": false, "expression": "confused", "loopRange": [0.35, 0.82],
     "keys": [
-      { "t": 0,   "armL": 160, "armR": 160, "tilt": -6, "squash": 0.97 },
-      { "t": 0.5, "armL": 168, "armR": 168, "tilt": 6,  "squash": 0.95 },
-      { "t": 1,   "armL": 160, "armR": 160, "tilt": -6, "squash": 0.97 }
+      { "t": 0,     "armL": 5,   "armR": 5,   "holdL": 0,   "holdR": 0,    "tilt": 0,  "squash": 1,    "gill": 0 },
+      { "t": 0.15,  "armL": 25,  "armR": 120, "holdL": 0.1, "holdR": 0.75, "tilt": 3,  "squash": 1.03, "gill": 0.4 },
+      { "t": 0.35,  "armL": 159, "armR": 159, "holdL": 1,   "holdR": 1,    "tilt": -6, "squash": 0.94, "gill": -0.8 },
+      { "t": 0.475, "armL": 159, "armR": 159, "holdL": 1,   "holdR": 1,    "tilt": 7,  "squash": 0.96, "gill": 0.8 },
+      { "t": 0.6,   "armL": 159, "armR": 159, "holdL": 1,   "holdR": 1,    "tilt": -7, "squash": 0.92, "gill": -0.8 },
+      { "t": 0.71,  "armL": 159, "armR": 159, "holdL": 1,   "holdR": 1,    "tilt": 6,  "squash": 0.96, "gill": 0.8 },
+      { "t": 0.82,  "armL": 159, "armR": 159, "holdL": 1,   "holdR": 1,    "tilt": -6, "squash": 0.94, "gill": -0.8 },
+      { "t": 1,     "armL": 5,   "armR": 5,   "holdL": 0,   "holdR": 0,    "tilt": 0,  "squash": 1,    "gill": 0 }
     ]
   },
   "sleep": {

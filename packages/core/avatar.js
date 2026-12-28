@@ -121,16 +121,19 @@ export class Avatar extends EventTarget {
   /** Serializable customization (what differs per user/install). */
   snapshot() {
     return clone({
-      character: this.character.id,
+      character: this.character.id, version: this.character.version,
       body: this.body, palette: this.palette, features: this.features,
       equipment: this.equipment, itemParams: this.itemParams, expression: this.expression,
     });
   }
   applySnapshot(s) {
     if (!s) return;
-    if (s.body) Object.assign(this.body, s.body);
-    if (s.palette) Object.assign(this.palette, s.palette);
-    if (s.features) Object.assign(this.features, s.features);
+    // Saves written before a redesign contain every old default. Fields still equal
+    // to that old default follow the new design; values the user changed are kept.
+    const c = this.character, old = !s.character || s.character === c.id ? c.legacyDefaults[s.version || 'unversioned'] : null;
+    for (const part of ['body', 'palette', 'features']) for (const [k, v] of Object.entries(s[part] || {})) {
+      this[part][k] = old?.[part]?.[k] === v ? c[part][k] : v;
+    }
     if (s.equipment) for (const slot of SLOTS) {
       const id = s.equipment[slot];
       this.equipment[slot] = id && this.character.equipment[id] ? id : null;

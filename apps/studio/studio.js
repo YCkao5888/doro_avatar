@@ -30,7 +30,7 @@ async function ensure3D() {
 }
 ensure3D();
 
-const LABELS = { gills: '鰓', tail: '尾巴', backSpikes: '背鰭', outline: '描邊', mud: '泥巴襪', spots: '斑點', tooth: '歪牙', nostrils: '鼻孔', shine: '濕亮光澤' };
+const LABELS = { gills: '鰓', tail: '尾巴', backSpikes: '背鰭', outline: '描邊', mud: '泥巴腳', spots: '斑點', tooth: '歪牙', nostrils: '鼻孔', shine: '高光線' };
 const PALETTE_LABELS = { primary: '主色', secondary: '肚子', accent: '鰓色', outline: '描邊', cheek: '腮紅', eye: '眼睛', spike: '背鰭', mud: '泥巴', spot: '斑點' };
 
 // ---------- header ----------
@@ -60,11 +60,14 @@ function renderLook() {
     input.addEventListener('input', () => { avatar.setBody({ [k]: +input.value }); out.textContent = input.value; });
     $('#sliders').appendChild(row);
   }
+  const has = t => Object.entries(t.palette).every(([k, v]) => avatar.palette[k]?.toLowerCase() === v.toLowerCase());
+  const themes = () => chips($('#themes'), Object.entries(character.themes), id => has(character.themes[id]), id => { avatar.setPalette(character.themes[id].palette); renderLook(); });
+  themes();
   $('#palette').innerHTML = '';
   for (const k of Object.keys(avatar.palette)) {
     const l = document.createElement('label');
     l.innerHTML = `<input type="color" value="${avatar.palette[k]}"> ${PALETTE_LABELS[k] || k}`;
-    l.firstChild.addEventListener('input', e => avatar.setPalette({ [k]: e.target.value }));
+    l.firstChild.addEventListener('input', e => { avatar.setPalette({ [k]: e.target.value }); themes(); });
     $('#palette').appendChild(l);
   }
   $('#features').innerHTML = '';
