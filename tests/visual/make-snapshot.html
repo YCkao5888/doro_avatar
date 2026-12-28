@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>舊存檔產生器</title><div id="sheet">x</div>
+<!-- 在凍結的舊版（5174）執行，由舊程式本身產生真正的舊存檔，供 flows.html 測遷移 -->
+<script type="module">
+window.__qa={status:'loading'};
+import('../../packages/core/avatar.js').then(async({Avatar})=>{
+  const {loadCharacter}=await import('../../packages/core/character.js');
+  const c=await loadCharacter(new URL('../../character/doro/character.json',location.href).href), a=new Avatar(c), plain=a.snapshot();
+  a.setPalette({primary:'#c05a5a',eye:'#103010'});a.setBody({width:1.3,armLength:0.5});a.setFeatures({spots:false});a.setExpression('happy');
+  a.equip('head','fossilHelm');a.equip('handR','sign',{text:'測試'});
+  __qa.result={cells:[],console:[],plain,custom:a.snapshot(),exported:a.exportCharacterJSON()};__qa.status='ready';
+}).catch(e=>{__qa.error=String(e);__qa.status='error'});
+</script>

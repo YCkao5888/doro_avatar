@@ -9,7 +9,7 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 
 ## 工作
 - [ ] A. 第二輪複驗(QA):含跳躍切頭
-- [ ] B. 裸腳、泥巴鞋、精緻化 13 項(Dev 1)
+- [ ] B. 裸腳等精緻化:Dev 1 完成,成品凍結在 scratchpad\r3(13 檔),等 QA(A)收工後合併;QA 需把 flows.html 90、92 行版本改 0.4.0;README 第 3 行「泥巴腳」要改
 - [ ] C. Windows/macOS/VS Code 桌寵(Dev 2)
 - [ ] D. 3D 精緻化:方案完成(plan-3d.md,分三批),Dev 1 交完 B 後依序實作
 - [ ] E. 合併 B、C 後三套測試、美術與 QA 複驗
@@ -21,3 +21,4 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 00:55 建立。QA、Dev 1、Dev 2、美術同時進行中。
 - 00:58 第二輪成果 commit 到 doro-redesign。測試檔與對照圖等 QA 收工後再 commit。
 - 01:0x 美術 3D 方案完成並核定;使用者授權 push。
+- 01:02 第三輪看過實圖通過,Dev 1 開始 3D 第一批(起點 next-base4)。

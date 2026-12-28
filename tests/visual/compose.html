@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>拼圖</title>
+<!-- 把 contact-sheet 的 clean=1 圖拼成有標題的對照圖。?spec=/…/x.json
+ { "w":432, "h":468, "tables":[ { "title":"", "cols":["2D 平常"], "rows":[ { "label":"最初版", "cells":[ ["dir/calm.png", 0, "格子下方說明"] ] } ] } ] }
+ cells = [圖檔（相對於 spec）, 圖內第幾格, 說明]；w、h = 來源每格的像素大小 -->
+<style>
+  body{margin:0;background:#fff;font-family:"Microsoft JhengHei",sans-serif;color:#3d3a33}
+  #sheet{display:inline-block;padding:20px 24px 24px;background:#fff}
+  h1{font-size:26px;margin:14px 0 10px} h2{margin:0;text-align:center;font-size:22px}
+  .grid{display:grid;gap:8px;align-items:center}
+  h3{margin:0;font-size:24px;writing-mode:vertical-rl;justify-self:center;letter-spacing:.1em}
+  .c{border:1px solid #ddd8cc;border-radius:12px;overflow:hidden} .v{overflow:hidden;position:relative}
+  .v img{position:absolute;top:-8px} p{margin:0;padding:3px 0 5px;text-align:center;font-size:17px}
+</style></head><body><div id="sheet"></div>
+<script type="module">
+window.__qa={status:'loading'};
+try{
+  const url=new URL(new URLSearchParams(location.search).get('spec'),location.href), s=await(await fetch(url)).json();
+  document.getElementById('sheet').innerHTML=s.tables.map(t=>(t.title?`<h1>${t.title}</h1>`:'')+`<div class="grid" style="grid-template-columns:56px repeat(${t.cols.length||t.rows[0].cells.length},${s.w+2}px)">`+
+    (t.cols.length?'<i></i>'+t.cols.map(c=>`<h2>${c}</h2>`).join(''):'')+
+    t.rows.map(r=>`<h3>${r.label}</h3>`+r.cells.map(([f,i,p])=>`<div class="c"><div class="v" style="width:${s.w}px;height:${s.h}px"><img src="${new URL(f,url)}" style="left:${-8-(s.w+4)*i}px"></div>${p?`<p>${p}</p>`:''}</div>`).join('')).join('')+'</div>').join('');
+  await Promise.all([...document.images].map(i=>i.decode()));
+  for(const i of document.images)if(-parseFloat(i.style.left)+s.w>i.naturalWidth)throw Error('格子超出來源圖 '+i.src);
+  __qa.result={cells:[],console:[]};__qa.status='ready';
+}catch(e){__qa.error=String(e);__qa.status='error'}
+</script></body></html>

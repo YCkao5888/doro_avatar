@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>改前改後</title>
+<!-- 把 suite-compare.json 的四張圖拼成一張。?dir=/artifacts/doro/round1/compare -->
+<style>
+  body{margin:0;background:#efeae0;font-family:"Microsoft JhengHei",sans-serif;color:#3d3a33}
+  #sheet{display:inline-block;padding:24px 28px 28px}
+  .grid{display:grid;grid-template-columns:64px repeat(5,432px);gap:10px;align-items:center}
+  h2{margin:0;text-align:center;font-size:24px;font-weight:700}
+  h3{margin:0;font-size:26px;writing-mode:vertical-rl;justify-self:center;letter-spacing:.2em}
+  .c{height:452px;border-radius:16px;background:#fff;overflow:hidden;position:relative}
+  .c img{position:absolute;top:-8px}
+</style></head><body><div id="sheet"><div class="grid" id="g"></div></div>
+<script type="module">
+window.__qa={status:'loading'};
+try{
+  const dir=new URLSearchParams(location.search).get('dir'), g=document.getElementById('g');
+  g.innerHTML='<i></i>'+['2D 平常','3D 平常','3D 斜側','2D 抱頭','3D 抱頭'].map(t=>`<h2>${t}</h2>`).join('')+
+    [['改前','before'],['改後','after']].map(([t,d])=>`<h3>${t}</h3>`+[['calm',0],['calm',1],['calm',2],['headache',0],['headache',1]]
+      .map(([n,i])=>`<div class="c"><img src="${dir}/${d}/${n}.png" style="left:${-8-436*i}px"></div>`).join('')).join('');
+  await Promise.all([...document.images].map(i=>i.decode()));
+  __qa.result={cells:[],console:[]};__qa.status='ready';
+}catch(e){__qa.error=String(e);__qa.status='error'}
+</script></body></html>

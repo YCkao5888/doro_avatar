@@ -1,0 +1,29 @@
+{
+  "cases": [
+    { "name": "look-turntable", "query": "action=idle&expr=neutral&mode=loop&phase=0.25&yaw=0,45,90,180&ppu=150&top=4&bottom=-0.45" },
+    { "name": "look-turntable-headache", "query": "action=headache&expr=neutral&phase=0.6&yaw=0,45,90,180&ppu=150&top=4&bottom=-0.45" },
+    { "name": "headache", "query": "action=headache&expr=neutral&phase=0,0.15,0.35,0.6,0.82,1" },
+    { "name": "headache-return", "query": "action=headache&expr=neutral&phase=0.02,0.04,0.0625,0.5,0.995,1.02,1.04,1.08" },
+    { "name": "headache-loop", "query": "action=headache&expr=neutral&mode=loop&phase=0,0.15,0.35,0.6,0.82,1" },
+    { "name": "headache-yaw45", "query": "action=headache&expr=neutral&phase=0.15,0.35,0.6,0.82&yaw=45" },
+    { "name": "headache-yaw90", "query": "action=headache&expr=neutral&phase=0.15,0.35,0.6,0.82&yaw=90" },
+    { "name": "headache-helm", "query": "action=headache&expr=neutral&phase=0,0.15,0.35,0.6,0.82,1&equip=head:fossilHelm&top=4" },
+    { "name": "headache-club", "query": "action=headache&expr=neutral&phase=0,0.15,0.35,0.6,0.82,1&equip=handR:club" },
+    { "name": "headache-both-hands", "query": "action=headache&expr=neutral&phase=0,0.15,0.35,0.6,0.82,1&equip=handR:club,handL:lollipop" },
+    { "name": "headache-helm-both-hands", "query": "action=headache&expr=neutral&phase=0.15,0.35,0.6,0.82&equip=head:fossilHelm,handR:club,handL:umbrella&top=5.2&half=2.5" },
+    { "name": "headache-arm025", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1&body=armLength:0.25" },
+    { "name": "headache-arm080", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1&body=armLength:0.8" },
+    { "name": "headache-width150", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1&body=width:1.5" },
+    { "name": "headache-width070", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1&body=width:0.7" },
+    { "name": "headache-arm025-width150", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1&body=armLength:0.25,width:1.5" },
+    { "name": "wave", "query": "action=wave&expr=happy&phase=0,0.15,0.35,0.6,0.82,1" },
+    { "name": "wave-helm-club", "query": "action=wave&expr=happy&phase=0,0.15,0.35,0.6,0.82,1&equip=head:fossilHelm,handR:club" },
+    { "name": "idle", "query": "action=idle&expr=neutral&mode=loop&phase=0,0.25,0.5,0.75,1" },
+    { "name": "studio-idle", "url": "/apps/studio/?view=both&expr=neutral&action=idle", "at": 600 },
+    { "name": "studio-headache", "url": "/apps/studio/?view=both&expr=confused&action=headache", "at": 800 },
+    { "name": "studio-headache-helm", "url": "/apps/studio/?view=both&expr=confused&action=headache&equip=head:fossilHelm", "at": 800 },
+    { "name": "studio-wave-helm-club", "url": "/apps/studio/?view=both&expr=happy&action=wave&equip=head:fossilHelm,handR:club", "at": 900 },
+    { "name": "soft-look-turntable", "renderer": "soft", "query": "action=idle&expr=neutral&mode=loop&phase=0.25&yaw=0,45,90,180&ppu=150&top=4&bottom=-0.45" },
+    { "name": "soft-headache", "renderer": "soft", "query": "action=headache&expr=neutral&phase=0,0.35,0.6,1" }
+  ]
+}

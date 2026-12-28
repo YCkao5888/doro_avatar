@@ -1,0 +1,1 @@
+{"cases":[{"name":"frame-jump","page":"frame.html","query":"actions=jump&expr=confused"},{"name":"frame-all","page":"frame.html","query":"actions=all&hold=walk,.25,雨傘,neutral"}]}

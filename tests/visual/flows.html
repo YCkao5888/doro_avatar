@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>行為測試</title>
+<!-- 真實頁面（iframe、真實時間）＋核心邏輯（逐格計算）。?part=core|studio|kiosk|embed|gallery，可逗號並列。
+     結果 __qa.result.checks = [{status:'PASS'|'FAIL', name, detail}]；console 訊息由 run-visual.ps1 在所有 frame 收集。 -->
+<style>body{margin:0;font:14px "Microsoft JhengHei",sans-serif}#sheet{display:inline-grid;grid-template-columns:repeat(2,1200px);gap:8px;padding:8px;background:#bbb}
+iframe{width:1200px;height:750px;border:0;background:#fff}</style></head><body><div id="sheet"></div>
+<script type="module">
+window.__qa={status:'loading'};
+const parts=(new URLSearchParams(location.search).get('part')||'core').split(','), checks=[], R={cells:[],checks,console:[]};
+const ok=(name,cond,detail='')=>checks.push({status:cond?'PASS':'FAIL',name,detail:String(detail)});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)), eq=(a,b)=>JSON.stringify(sort(a))===JSON.stringify(sort(b));
+const sort=o=>o&&typeof o==='object'&&!Array.isArray(o)?Object.fromEntries(Object.keys(o).sort().map(k=>[k,sort(o[k])])):o;
+const until=async(f,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=f()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
+const open=async(path,ready)=>{const f=document.createElement('iframe');f.src=path;document.getElementById('sheet').append(f);
+  await until(()=>f.contentWindow.location.pathname!=='blank'&&f.contentDocument.readyState==='complete'&&ready(f.contentWindow),path);return f};
+const cover=c=>{const x=document.createElement('canvas');x.width=x.height=64;const g=x.getContext('2d');g.drawImage(c,0,0,64,64);const d=g.getImageData(0,0,64,64).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>128)n++;return n/4096};
+const old=await(await fetch('fixtures/snapshot-0.2.0.json')).json();
+const CH='/character/doro/character.json';
+
+async function core(){
+  const C=await import('../../packages/core/character.js'),{Avatar}=await import('../../packages/core/avatar.js'),{Animator,samplePose}=await import('../../packages/core/animation.js');
+  const S=await import('../../packages/core/body-shape.js');
+  const ch=await C.loadCharacter(CH);
+  const w=C.validateCharacter(ch);ok('validateCharacter 無警告',!w.length,w.join('；'));
+  // ---- timing on a virtual clock ----
+  const realNow=performance.now.bind(performance),rs=window.setTimeout,rc=window.clearTimeout;let now=1000,timers=new Map(),id=0;
+  const run=fn=>{performance.now=()=>now;window.setTimeout=(f,ms=0)=>{timers.set(++id,{f,at:now+ms});return id};window.clearTimeout=i=>timers.delete(i);
+    try{fn()}finally{performance.now=realNow;window.setTimeout=rs;window.clearTimeout=rc}};
+  const step=()=>{now+=1000/60;for(const[i,t]of[...timers].sort((a,b)=>a[1].at-b[1].at))if(t.at<=now&&timers.delete(i))t.f()};
+  run(()=>{
+    const L=S.bodyLayout(ch.body), hand=(p,k)=>{const A=S.solveArm(L,ch.body,p['arm'+k],p['hold'+k],null),r=A.angle*Math.PI/180,l=A.lean*Math.PI/180;
+      return[A.shoulder[0]+Math.sin(r)*Math.cos(l)*A.len,A.shoulder[1]-Math.cos(r)*Math.cos(l)*A.len,A.shoulder[2]+Math.sin(l)*A.len]};
+    const d=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    const av=new Avatar(ch),an=new Animator(av);av.setExpression('happy');
+    for(let i=0;i<60;i++){step();an.pose(now)}
+    let done=false;const t0=now;av.play('headache').then(()=>done=true);
+    let rises=0,prevHold=an.last.holdL,backAt=0,maxHand=0,prev=an.last,exprDuring=av.currentExpressionId;
+    for(let i=0;i<300;i++){step();const p=an.pose(now);if(prevHold<.5&&p.holdL>=.5)rises++;prevHold=p.holdL;if(!backAt&&av.action==='idle')backAt=now-t0;maxHand=Math.max(maxHand,d(hand(p,'R'),hand(prev,'R')));prev=p}
+    ok('抱頭單次播放只起手一次',rises===1,`起手 ${rises} 次`);
+    ok('抱頭結束回 idle、表情恢復',av.action==='idle'&&av.currentExpressionId==='happy'&&exprDuring==='confused',`${Math.round(backAt)}ms 回 idle，期間 ${exprDuring}，之後 ${av.currentExpressionId}`);
+    ok('抱頭手部每格移動平順',maxHand<.12,`最大 ${maxHand.toFixed(3)} 身體半徑／格`);
+    const a=samplePose(ch.actions.headache,.35*3.2,true),b=samplePose(ch.actions.headache,.82*3.2-1e-6,true);
+    ok('loopRange 首尾姿勢相同',Object.keys(a).every(k=>Math.abs(a[k]-b[k])<1e-3));
+    av.play('headache',{loop:true});const lo=now;let minHold=1,phases=[],worst={v:0},pp=null,rises2=0,ph=0;
+    for(let i=0;i<1200;i++){step();const p=an.pose(now),t=(now-lo)/1000;if(ph<.5&&p.holdL>=.5)rises2++;ph=p.holdL;if(t>1.13)minHold=Math.min(minHold,p.holdL,p.holdR);if(pp&&t>.3){const v=Math.abs(p.tilt-pp.tilt);if(v>worst.v)worst={v,t}}pp=p}
+    ok('loop 只循環 0.35–0.82（20 秒內手不離頭）',minHold>.999&&rises2===1&&av.action==='headache',`hold 最小 ${minHold}，起手 ${rises2} 次`);
+    const seams=[];for(let n=0;n<8;n++){const T=3.2*(.82+n*.47),e=1/60;const q=s=>samplePose(ch.actions.headache,T+s,true).tilt;seams.push(Math.abs(q(e/2)-q(-e/2)))}
+    ok('loop 接縫連續',Math.max(...seams)<worst.v,`接縫處 tilt 每格 ${Math.max(...seams).toFixed(3)}°，全程最大 ${worst.v.toFixed(3)}°（t=${worst.t.toFixed(2)}s）`);
+    // rapid switching over every action, seeded
+    const base={v:0};for(const A in ch.actions){av.play(A,{loop:true});let q=an.last;for(let i=0;i<150;i++){step();const p=an.pose(now);if(i>14)base.v=Math.max(base.v,d(hand(p,'R'),hand(q,'R')),d(hand(p,'L'),hand(q,'L')));q=p}}
+    let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647,ids=Object.keys(ch.actions);let W={v:0},spin={v:0},Y={v:0},last=an.last,name='';
+    for(let k=0;k<400;k++){const from=av.action;name=ids[Math.floor(rnd()*ids.length)];av.play(name);const n=1+Math.floor(rnd()*18);
+      for(let i=0;i<n;i++){step();const p=an.pose(now),v=Math.max(d(hand(p,'R'),hand(last,'R')),d(hand(p,'L'),hand(last,'L')));if(v>W.v)W={v,s:`${from}→${name} 第${i+1}格`};
+        if(Math.abs(p.tilt-last.tilt)>Y.v)Y={v:Math.abs(p.tilt-last.tilt),s:`${from}→${name}`};if(Math.abs(p.spin-last.spin)>spin.v)spin={v:Math.abs(p.spin-last.spin),s:`${from}→${name}`};last={...p}}}
+    ok('隨機連切 400 次無手部跳動',W.v<.3,`最大 ${W.v.toFixed(3)}／格（${W.s}）；一般動作最大 ${base.v.toFixed(3)}；tilt ${Y.v.toFixed(1)}°／格（${Y.s}）；spin ${spin.v.toFixed(0)}°／格（${spin.s}）`);
+    // spin end: 360 -> 0 blend turns backwards
+    av.play('idle');for(let i=0;i<30;i++){step();an.pose(now)}av.play('spin');let minD=0,q=0;for(let i=0;i<90;i++){step();const s=an.pose(now).spin;const d=((s-q+540)%360+360)%360-180;minD=Math.min(minD,d);q=s} // angle on screen: 360 and 0 are the same
+    ok('spin 結束不倒轉',minD>-1,`結束時每格倒轉 ${(-minD).toFixed(0)}°`);
+    ok('dispose 後計時器',true,'未涵蓋');checks.pop();
+  });
+  // ---- snapshots ----
+  const fresh=()=>new Avatar(ch),part=(o,k)=>o[k];
+  let av=fresh();const def=av.snapshot();av.applySnapshot(old.plain);
+  ok('0.2.0 預設存檔 → 跟上新造型',['body','palette','features'].every(k=>eq(av.snapshot()[k],def[k])));
+  av=fresh();av.applySnapshot(old.custom);let s=av.snapshot();
+  ok('0.2.0 自訂存檔保留改過的值',s.palette.primary==='#c05a5a'&&s.palette.eye==='#103010'&&s.body.width===1.3&&s.body.armLength===.5&&s.features.spots===false&&s.equipment.head==='fossilHelm'&&s.equipment.handR==='sign'&&s.itemParams.handR.text==='測試'&&s.expression==='happy');
+  const pal={...def.palette,primary:'#c05a5a',eye:'#103010'},bod={...def.body,width:1.3,armLength:.5};
+  ok('0.2.0 自訂存檔其餘欄位用新預設',eq(s.palette,pal)&&eq(s.body,bod)&&eq(s.features,{...def.features,spots:false}));
+  const b=fresh();b.applySnapshot(JSON.parse(JSON.stringify(s)));ok('匯出再匯入完全相同',eq(b.snapshot(),s),`version ${s.version}`);
+  const c2=fresh();c2.setPalette({primary:'#84bcd0'});const s2=c2.snapshot(),d2=fresh();d2.applySnapshot(s2);ok('新版存檔刻意選舊藍色不會被改掉',d2.palette.primary==='#84bcd0');
+  // ---- full character.json ----
+  const rf=window.fetch,load=async t=>{window.fetch=(u,...a)=>String(u).endsWith('/exported.json')?Promise.resolve(new Response(t)):rf(u,...a);try{return await C.loadCharacter('/character/doro/exported.json')}finally{window.fetch=rf}};
+  const e1=await load(b.exportCharacterJSON()),e=new Avatar(e1);ok('匯出 character.json 可再載入',eq(e.snapshot(),s)&&!C.validateCharacter(e1).length);
+  const o1=await load(old.exported),o=new Avatar(o1);ok('0.2.0 完整 character.json 可載入',o.palette.primary==='#c05a5a'&&!C.validateCharacter(o1).length,`保留舊尺寸 armLength ${o.body.armLength}、height ${o.body.height}（完整角色檔不遷移）`);
+}
+const caps=new WeakMap();
+async function studio(){
+  localStorage.clear();
+  let f=await open('/apps/studio/',w=>w.avatar&&w.document.querySelector('canvas.avatar-3d')),w=f.contentWindow,d=w.document;
+  await until(()=>cover(d.querySelector('canvas.avatar-3d'))>.02,'studio 3D 畫面');ok('Studio 3D 有畫面',true);
+  ok('Studio 未帶 action 起始為 idle',w.avatar.action==='idle');
+  w.avatar.setExpression('happy');const log=[];w.avatar.addEventListener('action',e=>log.push(e.detail.id));
+  const t=Date.now(),p=w.avatar.play('headache');const during=w.avatar.currentExpressionId;await p;
+  ok('Studio await play(headache) 回 idle、表情恢復',w.avatar.action==='idle'&&w.avatar.currentExpressionId==='happy'&&during==='confused'&&log.join()==='headache,idle',`${Date.now()-t}ms，事件 ${log}`);
+  for(let i=0;i<30;i++){w.avatar.play(['wave','headache','jump','dance','spin'][i%5]);await sleep(40)}w.avatar.play('headache');await sleep(400);ok('Studio 連切後狀態正確',w.avatar.action==='headache');
+  // file import through the real input
+  const imp=async o=>{const dt=new w.DataTransfer();dt.items.add(new w.File([JSON.stringify(o)],'s.json'));const i=d.querySelector('#importSnap');i.files=dt.files;i.dispatchEvent(new w.Event('change'));await sleep(150)};
+  const exp=async sel=>{let b;const o=w.URL.createObjectURL;w.URL.createObjectURL=x=>{b=x;return 'about:blank#x'};const ck=w.HTMLAnchorElement.prototype.click;w.HTMLAnchorElement.prototype.click=()=>{};d.querySelector(sel).click();w.URL.createObjectURL=o;w.HTMLAnchorElement.prototype.click=ck;return JSON.parse(await b.text())};
+  await imp(old.plain);ok('Studio 匯入 0.2.0 預設',w.avatar.palette.primary===w.avatar.character.palette.primary&&w.avatar.body.armLength===w.avatar.character.body.armLength,w.avatar.palette.primary);
+  await imp(old.custom);const s=await exp('#exportSnap');ok('Studio 匯入 0.2.0 自訂後匯出',s.palette.primary==='#c05a5a'&&s.version==='0.3.0'&&s.body.height===w.avatar.character.body.height);
+  w.avatar.reset();await imp(s);ok('Studio 再匯入結果相同',eq(await exp('#exportSnap'),s));
+  const full=await exp('#exportChar');ok('Studio 匯出 character.json',full.palette.primary==='#c05a5a'&&full.packs&&full.version==='0.3.0');
+  d.querySelector('#saveLocal').click();
+  localStorage.setItem('avatar:snapshot:doro',JSON.stringify(old.custom));w.location.reload();await sleep(200);
+  await until(()=>f.contentWindow.avatar&&f.contentDocument.readyState==='complete','studio 重載');ok('瀏覽器內舊存檔開啟即遷移',f.contentWindow.avatar.palette.primary==='#c05a5a'&&f.contentWindow.avatar.palette.secondary===f.contentWindow.avatar.character.palette.secondary);
+  localStorage.clear();f.contentWindow.avatar.play('headache',{loop:true});await sleep(1800);
+}
+const hook=async w=>{const m=await w.eval("import('/packages/core/avatar.js')");const o=m.Avatar.prototype.play;w.__acts=[];m.Avatar.prototype.play=function(...a){w.__av=this;w.__acts.push(a[0]);return o.apply(this,a)}};
+async function kiosk(){
+  const f=await open('/apps/kiosk/',w=>w.document.querySelectorAll('#topics button').length&&w.document.querySelector('canvas.avatar-3d')),w=f.contentWindow,d=w.document;
+  await until(()=>cover(d.querySelector('canvas.avatar-3d'))>.02,'kiosk 3D');ok('Kiosk 3D 有畫面',true);
+  await hook(w);const btn=id=>d.querySelector(`#topics [data-id=${id}]`);
+  btn('about').click();await until(()=>w.__av?.action==='headache','kiosk headache',30000);ok('Kiosk 劇本播到抱頭（頭盔在）',w.__av.equipment.head==='fossilHelm');
+  await until(()=>!btn('about').classList.contains('on'),'kiosk 劇本結束',30000);await sleep(100);ok('Kiosk「認識我」跑完並復原',w.__av.action==='idle'&&!w.__av.equipment.head,w.__acts.join(' → '));
+  const c=d.querySelector('.corner');c.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));await until(()=>d.querySelector('svg.avatar-2d')&&!d.querySelector('canvas.avatar-3d'),'kiosk 切 2D');
+  c.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));await until(()=>d.querySelector('canvas.avatar-3d')&&!d.querySelector('svg.avatar-2d'),'kiosk 切 3D');ok('Kiosk 2D/3D 來回切換',true);
+  btn('service').click();await until(()=>w.__av.equipment.handR==='sign','kiosk 看板');await sleep(1800);
+}
+async function embed(){
+  const f=await open('/apps/embed/demo.html',w=>w.AvatarPet),w=f.contentWindow,d=w.document,P=w.AvatarPet;P.brain.stop();
+  ok('Embed 2D 起始',!!d.querySelector('svg.avatar-2d'));
+  for(let i=0;i<3;i++){await P.setMode('3d');await until(()=>{const c=d.querySelector('canvas.avatar-3d');return c&&cover(c)>.05},'embed 3D');const one=d.querySelectorAll('canvas.avatar-3d,svg.avatar-2d').length===1;await P.setMode('2d');if(!one||d.querySelectorAll('canvas.avatar-3d,svg.avatar-2d').length!==1||d.querySelector('canvas.avatar-3d')){ok('Embed 2D/3D 切換',false,'殘留 renderer');return}}
+  ok('Embed 2D/3D 切換三輪，每次只有一個 renderer',true);
+  P.brain.dragStart();await sleep(1500);const a=P.avatar;ok('Embed 拖曳中循環抱頭',a.action==='headache'&&a.actionLoop===true,`表情 ${a.currentExpressionId}`);P.brain.dragEnd();ok('Embed 放開後跳躍',a.action==='jump');
+  await P.setMode('3d');P.play('wave');P.destroy();await sleep(600);ok('Embed 移除後無殘留',!d.querySelector('.avatar-pet')&&!d.querySelector('canvas.avatar-3d'));
+  // mode switch raced with destroy
+  const m=await w.eval("import('/apps/embed/pet-widget.js')");const q=await m.mountPet({size:260,mode:'2d',walk:false});q.brain.stop();const r=q.setMode('3d');q.destroy();await r;await sleep(400);ok('Embed 切換 3D 途中移除',!d.querySelector('.avatar-pet')&&!q.view.renderer?.renderer?.info?.render?.frame,`renderer 仍在跑 ${q.view.renderer?.renderer?.info?.render?.frame??0} 格`);
+  const z=await m.mountPet({size:320,mode:'3d',walk:false});z.brain.stop();z.play('headache');await sleep(1900);
+}
+async function gallery(){
+  for(const k of['expressions','actions','equipment']){
+    const f=await open('/apps/gallery/?show='+k+(k==='actions'?'&action=headache':k==='equipment'?'&expr=confused':''),w=>w.document.querySelectorAll('#grid svg').length>5&&w.document.querySelector('canvas.avatar-3d')),d=f.contentDocument;
+    await until(()=>cover(d.querySelector('canvas.avatar-3d'))>.03,'gallery 3D '+k);const n=d.querySelectorAll('#grid .cell').length;await sleep(300);
+    ok(`Gallery ${k}`,n===d.querySelectorAll('#grid svg.avatar-2d').length&&![...d.querySelectorAll('svg')].some(s=>/NaN|undefined/.test(s.innerHTML)),`${n} 格`);
+  }
+  const i=await open('/',w=>w.document.links.length);ok('首頁連結',i.contentDocument.links.length>=4,i.contentDocument.links.length);
+}
+const fn={core,studio,kiosk,embed,gallery};
+await Promise.all(parts.map(async p=>{try{await fn[p]()}catch(e){ok(p+' 流程中斷',false,e.stack||e)}}));
+R.console=window.__frameLogs||[];ok('console 無錯誤或警告（'+parts+'）',!R.console.length,R.console.length+' 則');
+__qa.result=R;__qa.status='ready';
+</script></body></html>

@@ -1,0 +1,4 @@
+{ "cases": [
+  { "name": "calm", "query": "clean=1&action=idle&expr=neutral&mode=loop&phase=0.25&yaw=0,45&ppu=110&top=3.55&half=2&bottom=-0.35" },
+  { "name": "headache", "query": "clean=1&action=headache&expr=neutral&phase=0.6&ppu=110&top=3.55&half=2&bottom=-0.35" }
+] }

@@ -1,0 +1,18 @@
+{ "cases": [
+  { "name": "flow-core-studio", "page": "flows.html", "query": "part=core,studio" },
+  { "name": "flow-kiosk-embed", "page": "flows.html", "query": "part=kiosk,embed" },
+  { "name": "flow-gallery", "page": "flows.html", "query": "part=gallery" },
+  { "name": "sheet-actions", "page": "overview.html", "query": "kind=actions" },
+  { "name": "sheet-expressions", "page": "overview.html", "query": "kind=expressions" },
+  { "name": "sheet-equipment", "page": "overview.html", "query": "kind=equipment" },
+  { "name": "sheet-features", "page": "overview.html", "query": "kind=features" },
+  { "name": "body-height070", "query": "action=headache&phase=0,0.2,0.35,0.6&body=height:0.7" },
+  { "name": "body-height150", "query": "action=headache&phase=0,0.2,0.35,0.6&body=height:1.5" },
+  { "name": "body-arm025-height150", "query": "action=headache&phase=0,0.2,0.35,0.6&body=armLength:0.25,height:1.5" },
+  { "name": "body-arm025-height150-width070", "query": "action=headache&phase=0,0.2,0.35,0.6&body=armLength:0.25,height:1.5,width:0.7" },
+  { "name": "body-height070-width150", "query": "action=headache&phase=0,0.2,0.35,0.6&body=height:0.7,width:1.5" },
+  { "name": "body-width070-bigeyes", "query": "action=headache&phase=0,0.2,0.35,0.6&body=width:0.7,eyeSize:1.8,eyeSpacing:1.5" },
+  { "name": "body-face140-eyes150", "query": "action=headache&phase=0,0.2,0.35,0.6&body=faceScale:1.4,eyeSpacing:1.5,eyeSize:1.8" },
+  { "name": "body-leg070-gill180-belly140", "query": "action=headache&phase=0,0.2,0.35,0.6&body=legLength:0.7,gillSize:1.8,bellySize:1.4,tailLength:1.6&half=2.6&top=3.6" },
+  { "name": "body-scale200", "query": "action=headache&phase=0,0.35,0.6&body=scale:2&top=5.5&half=3.8&ppu=50" }
+] }

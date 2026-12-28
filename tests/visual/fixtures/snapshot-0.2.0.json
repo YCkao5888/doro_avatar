@@ -1,0 +1,109 @@
+{
+ "cells": [],
+ "console": [],
+ "plain": {
+  "character": "doro",
+  "body": {
+   "scale": 1,
+   "height": 0.96,
+   "width": 1.06,
+   "bellySize": 1,
+   "armLength": 0.34,
+   "legLength": 0.22,
+   "tailLength": 0.95,
+   "gillSize": 1.05,
+   "eyeSize": 0.85,
+   "eyeSpacing": 1.32,
+   "mouthWidth": 1.5,
+   "faceScale": 1,
+   "tuft": 0
+  },
+  "palette": {
+   "primary": "#84bcd0",
+   "secondary": "#f4ecd6",
+   "accent": "#ef8aa0",
+   "outline": "#34404e",
+   "cheek": "#ff9aae",
+   "eye": "#201b26",
+   "spike": "#6a9ab0",
+   "mud": "#8b6b50",
+   "spot": "#5d93a9"
+  },
+  "features": {
+   "gills": true,
+   "tail": true,
+   "backSpikes": true,
+   "outline": true,
+   "mud": true,
+   "spots": true,
+   "tooth": true,
+   "nostrils": true,
+   "shine": true
+  },
+  "equipment": {
+   "head": null,
+   "face": null,
+   "neck": null,
+   "back": null,
+   "handR": null,
+   "handL": null
+  },
+  "itemParams": {},
+  "expression": "neutral"
+ },
+ "custom": {
+  "character": "doro",
+  "body": {
+   "scale": 1,
+   "height": 0.96,
+   "width": 1.3,
+   "bellySize": 1,
+   "armLength": 0.5,
+   "legLength": 0.22,
+   "tailLength": 0.95,
+   "gillSize": 1.05,
+   "eyeSize": 0.85,
+   "eyeSpacing": 1.32,
+   "mouthWidth": 1.5,
+   "faceScale": 1,
+   "tuft": 0
+  },
+  "palette": {
+   "primary": "#c05a5a",
+   "secondary": "#f4ecd6",
+   "accent": "#ef8aa0",
+   "outline": "#34404e",
+   "cheek": "#ff9aae",
+   "eye": "#103010",
+   "spike": "#6a9ab0",
+   "mud": "#8b6b50",
+   "spot": "#5d93a9"
+  },
+  "features": {
+   "gills": true,
+   "tail": true,
+   "backSpikes": true,
+   "outline": true,
+   "mud": true,
+   "spots": false,
+   "tooth": true,
+   "nostrils": true,
+   "shine": true
+  },
+  "equipment": {
+   "head": "fossilHelm",
+   "face": null,
+   "neck": null,
+   "back": null,
+   "handR": "sign",
+   "handL": null
+  },
+  "itemParams": {
+   "handR": {
+    "text": "測試"
+   }
+  },
+  "expression": "happy"
+ },
+ "exported": "{\n  \"$schema\": \"../schema/character.schema.json\",\n  \"id\": \"doro\",\n  \"name\": \"嘟嚕 Doro\",\n  \"version\": \"0.2.0\",\n  \"profile\": {\n    \"species\": \"泥沼蠑螈（原創）\",\n    \"baseHeightCm\": 40,\n    \"personality\": \"慢半拍、愛發呆、遇到難題會抱頭，但其實很可靠\",\n    \"likes\": [\n      \"泥巴浴\",\n      \"下雨天\",\n      \"午睡\",\n      \"撿漂亮的骨頭化石\"\n    ],\n    \"intro\": \"我是嘟嚕！住在沼澤邊的泥沼蠑螈，腳上的泥巴是剛泡完澡的證明。\",\n    \"signature\": \"泥巴襪、一顆歪牙、離很遠的小豆眼、羽毛狀粉紅外鰓\"\n  },\n  \"palette\": {\n    \"primary\": \"#c05a5a\",\n    \"secondary\": \"#f4ecd6\",\n    \"accent\": \"#ef8aa0\",\n    \"outline\": \"#34404e\",\n    \"cheek\": \"#ff9aae\",\n    \"eye\": \"#103010\",\n    \"spike\": \"#6a9ab0\",\n    \"mud\": \"#8b6b50\",\n    \"spot\": \"#5d93a9\"\n  },\n  \"body\": {\n    \"scale\": 1,\n    \"height\": 0.96,\n    \"width\": 1.3,\n    \"bellySize\": 1,\n    \"armLength\": 0.5,\n    \"legLength\": 0.22,\n    \"tailLength\": 0.95,\n    \"gillSize\": 1.05,\n    \"eyeSize\": 0.85,\n    \"eyeSpacing\": 1.32,\n    \"mouthWidth\": 1.5,\n    \"faceScale\": 1,\n    \"tuft\": 0\n  },\n  \"features\": {\n    \"gills\": true,\n    \"tail\": true,\n    \"backSpikes\": true,\n    \"outline\": true,\n    \"mud\": true,\n    \"spots\": false,\n    \"tooth\": true,\n    \"nostrils\": true,\n    \"shine\": true\n  },\n  \"defaults\": {\n    \"expression\": \"happy\",\n    \"action\": \"idle\",\n    \"equipment\": {\n      \"head\": \"fossilHelm\",\n      \"face\": null,\n      \"neck\": null,\n      \"back\": null,\n      \"handR\": \"sign\",\n      \"handL\": null\n    },\n    \"itemParams\": {\n      \"handR\": {\n        \"text\": \"測試\"\n      }\n    }\n  },\n  \"packs\": {\n    \"expressions\": [\n      \"../packs/expressions.basic.json\"\n    ],\n    \"actions\": [\n      \"../packs/actions.basic.json\"\n    ],\n    \"equipment\": [\n      \"../packs/equipment.basic.json\",\n      \"../packs/equipment.kiosk.json\"\n    ]\n  },\n  \"behavior\": {\n    \"sleepAfterMs\": 60000,\n    \"idleEveryMs\": [\n      4000,\n      9000\n    ],\n    \"idleActions\": [\n      {\n        \"action\": \"idle\",\n        \"weight\": 3\n      },\n      {\n        \"action\": \"walk\",\n        \"weight\": 3,\n        \"walkMs\": [\n          1500,\n          4000\n        ]\n      },\n      {\n        \"action\": \"lookAround\",\n        \"weight\": 2\n      },\n      {\n        \"action\": \"idle\",\n        \"weight\": 1,\n        \"expression\": \"meh\"\n      },\n      {\n        \"action\": \"wave\",\n        \"weight\": 1\n      },\n      {\n        \"action\": \"headache\",\n        \"weight\": 1,\n        \"say\": \"嗯……我剛剛要做什麼？\"\n      },\n      {\n        \"action\": \"sit\",\n        \"weight\": 1\n      },\n      {\n        \"action\": \"dance\",\n        \"weight\": 1,\n        \"expression\": \"happy\"\n      }\n    ],\n    \"pokeReactions\": [\n      {\n        \"action\": \"jump\",\n        \"expression\": \"surprised\",\n        \"say\": \"嚇我一跳！\"\n      },\n      {\n        \"action\": \"happyBounce\",\n        \"expression\": \"happy\",\n        \"say\": \"嘿嘿～\"\n      },\n      {\n        \"action\": \"headache\",\n        \"expression\": \"derp\",\n        \"say\": \"嘟……嚕？\"\n      },\n      {\n        \"action\": \"spin\",\n        \"expression\": \"dizzy\"\n      }\n    ],\n    \"dragExpression\": \"surprised\",\n    \"lines\": [\n      \"今天也要慢慢來喔\",\n      \"好想泡泥巴……\",\n      \"下雨了嗎？\",\n      \"嘟嚕嘟嚕～\",\n      \"要不要休息一下？\",\n      \"我的牙齒歪歪的，很帥吧？\"\n    ]\n  }\n}"
+}

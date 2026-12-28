@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>取景測試</title>
+<!-- 真實頁面播放動作，量角色各部位超出可見範圍多少 px（可見範圍 = 視窗與所有 overflow 非 visible 的上層交集；3D 再加畫布）。
+     ?actions=jump 或 all、&expr=confused、&hold=jump:head=fossilHelm（結束時凍結在最糟一格供截圖）、&hold=…&all=1（所有動作）
+     結果 __qa.result.rows = [{page,mode,equip,action,phase,part,over:{top,left,right,bottom}}]，只列超出 0.5px 的 -->
+<style>body{margin:0;background:#bbb;font:14px "Microsoft JhengHei",sans-serif}#sheet{display:inline-flex;flex-wrap:wrap;width:2450px;gap:8px;padding:8px}.b{background:#fff}.b p{margin:0;padding:2px 6px}iframe{border:0;display:block;background:#fff}</style></head><body><div id="sheet"></div>
+<script type="module">
+window.__qa={status:'loading'};
+const q=new URLSearchParams(location.search),sheet=document.getElementById('sheet'),rows=[],R={cells:[],console:[],rows,runs:0};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,what,ms=20000)=>{const t=Date.now();for(;;){let v;try{v=f()}catch{}if(v)return v;if(Date.now()-t>ms)throw new Error('等不到：'+what);await sleep(30)}};
+const PAGES=[['studio','/apps/studio/?view=2d','2d',1200,750],['studio','/apps/studio/?view=3d','3d',1200,750],['studio 並排','/apps/studio/?view=both','2d',1400,800],['studio 並排','/apps/studio/?view=both','3d',1400,800],
+ ['kiosk','/apps/kiosk/?mode=2d','2d',1200,750],['kiosk','/apps/kiosk/','3d',1200,750],['kiosk 直立','/apps/kiosk/','3d',540,960],
+ ['kiosk 大','/apps/kiosk/','3d',1920,1080],['embed','/apps/embed/demo.html','2d',800,340],['embed','/apps/embed/demo.html','3d',800,340],['desktop-pet','/apps/desktop-pet/pet.html','2d',260,300],['desktop-pet','/apps/desktop-pet/pet.html?mode=3d','3d',260,300]];
+const EQ={無:{},頭盔:{head:'fossilHelm'},派對帽:{head:'partyHat'},雨傘:{handR:'umbrella'},看板:{handR:'sign'},左看板:{handL:'sign'},旗:{handR:'flag'},頭盔加左傘:{head:'fossilHelm',handL:'umbrella'}};
+const sides=['top','left','right','bottom'];
+try{
+ for(const[name,url,mode,W,H]of PAGES){
+  if(q.get('pages')&&!q.get('pages').split(',').includes(name))continue;
+  const box=document.createElement('div');box.className='b';box.innerHTML=`<p>${name} ${mode} ${W}×${H}</p>`;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px`;f.src=url;box.append(f);sheet.append(box);
+  await until(()=>f.contentWindow.location.pathname!=='blank'&&f.contentDocument.readyState==='complete'&&f.contentDocument.querySelector('svg.avatar-2d,canvas.avatar-3d'),url);
+  const w=f.contentWindow,d=w.document;if(name==='embed'){await until(()=>w.AvatarPet,'pet');await w.AvatarPet.setMode(mode)}
+  const M=mode==='3d'?(await w.eval("import('/packages/renderer-3d/three-renderer.js')")).ThreeRenderer:(await w.eval("import('/packages/renderer-2d/svg-renderer.js')")).SvgRenderer;
+  let r,T=null;const o=M.prototype.frame;M.prototype.frame=function(now){r=this;return o.call(this,T??now)};await until(()=>r,'renderer '+name+mode);
+  const av=r.avatar,an=r.animator,play=Object.getPrototypeOf(av).play;await until(()=>av.character.actions.jump,'x');
+  // stop autonomous behaviour: only the test may play actions or change the look from here on
+  const proto=Object.getPrototypeOf(av),eq=proto.equip,ex=proto.setExpression,say=proto.say;await sleep(1200);proto.play=proto.equip=proto.setExpression=proto.say=function(){};an.nextBlink=Infinity;
+  const el=()=>mode==='3d'?r.renderer.domElement:r.svg;
+  const clip=()=>{let c={left:0,top:0,right:w.innerWidth,bottom:w.innerHeight};const cut=e=>{const b=e.getBoundingClientRect();c={left:Math.max(c.left,b.left),top:Math.max(c.top,b.top),right:Math.min(c.right,b.right),bottom:Math.min(c.bottom,b.bottom)}};
+   if(mode==='3d')cut(el());for(let e=el().parentElement;e&&e!==d.body;e=e.parentElement)if(w.getComputedStyle(e).overflow!=='visible')cut(e);return c};
+  const group=k=>/^effect/.test(k)?'特效':/Item$/.test(k)?(/^hand/.test(k)?'手持物':'頭飾'):null;
+  const measure=()=>{const out={};const add=(g,x,y,m=0)=>{const b=out[g]??={left:1e9,top:1e9,right:-1e9,bottom:-1e9};b.left=Math.min(b.left,x-m);b.right=Math.max(b.right,x+m);b.top=Math.min(b.top,y-m);b.bottom=Math.max(b.bottom,y+m)};
+   if(mode==='3d'){r.scene.updateMatrixWorld(true);r.camera.updateMatrixWorld();const V=r.camera.position.constructor,v=new V(),b=el().getBoundingClientRect(),named=new Map(Object.entries(r.parts).filter(([k,x])=>x?.isObject3D).map(([k,x])=>[x,k]));
+    const P=(g)=>{v.project(r.camera);add(g,b.left+(v.x+1)/2*b.width,b.top+(1-v.y)/2*b.height)};
+    const walk=(x,g)=>{if(!x.visible)return;const k=named.get(x);if(k&&group(k))g=group(k);if(k==='shadow')return;
+     if(x.isSprite){if(!(x.material.opacity>0)||!x.material.map)return;v.setFromMatrixPosition(x.matrixWorld).applyMatrix4(r.camera.matrixWorldInverse);const c=v.clone(),s=new V().setFromMatrixScale(x.matrixWorld);for(const i of[-.5,.5])for(const j of[-.5,.5]){v.set(c.x+i*s.x*.8,c.y+j*s.y*.9,c.z).applyMatrix4(r.camera.matrixWorld);P('特效')}}
+     else if(x.isMesh&&!(x.material.transparent&&x.material.opacity<.6&&!x.material.map)){const p=x.geometry.attributes.position,n=p.count,st=n>6000?5:1;for(let i=0;i<n;i+=st){v.fromBufferAttribute(p,i).applyMatrix4(x.matrixWorld);P(g)}}
+     for(const c of x.children)walk(c,g)};
+    walk(r.model,'身體');
+   }else for(const e of r.svg.querySelectorAll('path,ellipse,circle,rect,text')){if(e.closest('defs,clipPath,mask,[data-part=shadow]')||e.closest('[clip-path]'))continue;const b=e.getBoundingClientRect();if(!b.width&&!b.height)continue;const g=group(e.closest('[data-part^=effect],[data-part$=Item],[data-part$=Anchor]')?.dataset.part?.replace('Anchor','Item')||'')||'身體';
+     const m=e.getAttribute('stroke')?parseFloat(w.getComputedStyle(e).strokeWidth)*(e.getScreenCTM()?.a||1)/2:0;add(g,b.left,b.top,Math.abs(m));add(g,b.right,b.bottom,Math.abs(m))}
+   return out};
+  const head=[...Object.keys(EQ)].filter(k=>!q.get('eq')||q.get('eq').split(',').includes(k));
+  const acts=q.get('actions')==='all'?Object.keys(av.character.actions):(q.get('actions')||'jump').split(',');
+  const az=+(q.get('yaw')||0)*Math.PI/180;const at=(a,p)=>{if(az&&r.controls){const t=r.controls.target,h=Math.hypot(r.camera.position.x-t.x,r.camera.position.z-t.z);r._userMoved=true;r.camera.position.x=t.x+Math.sin(az)*h;r.camera.position.z=t.z+Math.cos(az)*h;r.controls.update()}return at0(a,p)},at0=(a,p)=>{play.call(av,a,{loop:true});an.from=null;T=av.actionStartedAt+p*av.character.actions[a].duration*1000;r.frame(T)};
+  const wear=async e=>{T=null;for(const s of Object.keys(av.equipment))eq.call(av,s,e[s]||null);play.call(av,'idle');await sleep(1300)};
+  for(const en of head){ex.call(av,q.get('expr')||'neutral');await wear(EQ[en]);const L=await(async()=>{T=null;await sleep(50);return measure()})(),bodyH=L.身體.bottom-L.身體.top;
+   for(const a of acts){R.runs++;const N=a==='jump'?20:12,worst={};let hi=1e9;const c=clip();
+    for(let i=0;i<N;i++){at(a,a==='jump'?(i+.5)/N*.9:i/N);const m=measure();for(const g in m){hi=Math.min(hi,m[g].top-c.top);for(const s of sides){const ov=(s==='top'||s==='left')?c[s]-m[g][s]:m[g][s]-c[s];if(s!=='bottom'&&ov>.5&&ov>(worst[g]?.max||0))worst[g]={max:ov,side:s,phase:+(i/N).toFixed(2)}}}}
+    (R.margin??=[]).push({page:name,mode,equip:en,action:a,topMargin:+hi.toFixed(1)});
+    for(const g in worst)rows.push({page:name,mode,size:W+'×'+H,equip:en,action:a,part:g,side:worst[g].side,px:+worst[g].max.toFixed(1),ofBody:+(worst[g].max/bodyH*100).toFixed(1),phase:worst[g].phase});
+   }}
+  const[ha,hp,he,hx]=(q.get('hold')||'jump,.4,頭盔,confused').split(',');ex.call(av,hx);await wear(EQ[he]);await sleep(400);at(ha,+hp);T=T;await sleep(300);
+ }
+ const j=n=>n.console;R.console=window.__frameLogs||[];__qa.result=R;__qa.status='ready';
+}catch(e){__qa.error=String(e.stack||e);__qa.status='error'}
+</script></body></html>

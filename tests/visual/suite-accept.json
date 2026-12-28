@@ -1,0 +1,12 @@
+{ "cases": [
+  { "name": "accept-mutate-spin", "page": "accept.html", "query": "part=mutate" },
+  { "name": "accept-race", "page": "accept.html", "query": "part=race" },
+  { "name": "accept-pet", "page": "accept.html", "query": "part=pet" },
+  { "name": "accept-themes", "page": "accept.html", "query": "part=themes" },
+  { "name": "accept-kiosk", "page": "accept.html", "query": "part=kiosk" },
+  { "name": "accept-bubble", "page": "accept.html", "query": "part=bubble" },
+  { "name": "sheet-hands", "page": "overview.html", "query": "kind=hands" },
+  { "name": "sheet-ground", "page": "overview.html", "query": "kind=ground" },
+  { "name": "sheet-themes", "page": "overview.html", "query": "kind=themes" },
+  { "name": "zoom-helm", "query": "action=idle&phase=0.25&yaw=0,45,180&equip=head:fossilHelm&ppu=260&top=3.3&bottom=1.7&half=1.5" }
+] }

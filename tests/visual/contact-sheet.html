@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>LOADING</title>
+<!--
+動作連續圖與手掌量測。使用真正的 SvgRenderer / ThreeRenderer，以虛擬時鐘逐格取樣。
+
+query 參數
+  action=headache        動作 id
+  expr=neutral           基底表情（動作自帶 expression 時會被動作覆蓋，與產品一致）
+  phase=0,0.15,1         「整段播放」的正規化時間：1 = duration × repeat。可 >1，用來看回 idle
+  t=0,200,400            改用毫秒取樣（優先於 phase）
+  mode=once|loop         once = 產品的 avatar.play(id)；loop = Studio URL 的強制循環
+  blend=1|0              0 = 關掉 idle → 動作的 200ms 混合，看原始關鍵幀
+  equip=head:fossilHelm,handR:club
+  body=armLength:0.25,width:1.5
+  theme=milk            配色方案 id
+  yaw=0,45,90,180        3D 相機繞角色的角度（度，正 = 鏡頭往角色左手側／畫面右移）；多個 = 同一時間多鏡頭，排成一列：2D、3D、3D…
+  quality=high|low       產品本身的參數，強制 3D 品質
+  clean=1               給人看的乾淨圖：無標題、無標籤、全部排成一列
+  ppu=85                 每單位像素；top=3.0、bottom=-0.25 可視範圍上下緣（單位）；half= 左右半寬（單位）
+結果：window.__qa = { status: 'loading'|'ready'|'error', result }，document.title 同步為 READY / ERROR。
+
+座標：1 = 身體半徑，x 向右（觀眾視角）、y 向上、z 向觀眾，原點 = 身體中心（tilt 旋轉中心），
+不含 tilt / pitch / squash（即 tilt 群組的內部座標），2D 與 3D 可直接相減。
+
+頭側參考點 H：眼睛中心高度的水平線與身體輪廓的交點，左右對稱取一。不用任何造型公式，全部實測：
+  眼睛中心：faceSVG 以正常與極小 eyeSize 各畫一次，像素差的外框中心；
+            2D 經臉部群組的矩陣、3D 經臉部網格的 UV 反查，得到實際位置。
+  2D 輪廓：另開一個無裝備、無描邊的角色，拿掉手腳、鰓、尾巴後點陣化，取不透明區域邊界。
+  3D 輪廓：實際的不透明身體網格（排除手腳、鰓、尾巴、裝備、描邊、臉部貼片）在該高度的最大 |x|。
+  若改版新增的部位不該算身體，請把它放進 parts（2D data-part）並加入下方 NOT_BODY。
+每隻手輸出
+  hand  手掌錨點（裝備掛點）        tip  手掌最末端（手臂圖形的底緣）
+  toHead     hand 到同側 H 的距離（2D 為平面距離；3D 只取 xy 投影，與 2D 可比）
+  toHead3    3D 含 z 的距離（僅 3D）
+  dx, dy     hand - H；dx > 0 = 在頭的外側（左手已鏡射），dy > 0 = 比眼睛高
+  gap        hand 到身體表面最近距離，正 = 在外、負 = 在內（2D 對輪廓線、3D 對網格）
+  tipGap     tip 的同一數值；接近 0 = 手掌末端貼到身體
+-->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  body { margin: 0; background: #f3efe6; font: 14px/1.3 "Segoe UI", "Microsoft JhengHei", sans-serif; color: #333; }
+  #sheet { display: inline-block; padding: 8px; }
+  h1 { font-size: 15px; margin: 0 0 6px; white-space: nowrap; }
+  .row { display: flex; gap: 4px; margin-bottom: 4px; }
+  .cell { position: relative; background: #fff; overflow: hidden; }
+  .cell svg, .cell img { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% - 38px); }
+  .tag { position: absolute; left: 4px; top: 3px; z-index: 2; background: #fffc; padding: 0 3px; font-size: 13px; white-space: nowrap; }
+  .clean svg, .clean img { height: 100% !important; }
+  #live { position: absolute; left: -5000px; top: 0; }
+</style>
+</head>
+<body>
+<div id="sheet"><h1 id="head"></h1><div class="row" id="r2"></div><div class="row" id="r3"></div></div>
+<div id="live"><div id="l2"></div><div id="l3"></div><div id="lref" style="width:300px;height:300px"></div></div>
+<script>
+// ---- virtual time, installed before any module runs ----
+window.__qa = { status: 'loading', result: null };
+const clock = { now: 1000, timers: new Map(), id: 1 };
+const realTimeout = window.setTimeout.bind(window);
+performance.now = () => clock.now;
+window.requestAnimationFrame = () => 0;       // renderers are driven by hand
+window.cancelAnimationFrame = () => {};
+window.setTimeout = (fn, ms = 0) => { const id = clock.id++; clock.timers.set(id, { fn, at: clock.now + ms }); return id; };
+window.clearTimeout = id => clock.timers.delete(id);
+function advanceTo(t) {
+  for (;;) {
+    let next = null;
+    for (const [id, x] of clock.timers) if (x.at <= t && (!next || x.at < next.x.at)) next = { id, x };
+    if (!next) break;
+    clock.timers.delete(next.id); clock.now = Math.max(clock.now, next.x.at); next.x.fn();
+  }
+  clock.now = t;
+}
+let seed = 12345;
+Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const logs = [];
+for (const k of ['warn', 'error']) { const o = console[k]; console[k] = (...a) => { logs.push(k + ': ' + a.join(' ')); o.apply(console, a); }; }
+const fail = e => { if (window.__qa.status === 'ready') return; window.__qa.status = 'error'; window.__qa.error = String(e?.stack || e); document.title = 'ERROR'; document.getElementById('head').textContent = 'ERROR ' + e; };
+window.addEventListener('error', e => fail(e.error || e.message));
+window.addEventListener('unhandledrejection', e => fail(e.reason));
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadCharacter } from '../../packages/core/character.js';
+import { FACE_BOX, faceSVG } from '../../packages/core/face.js';
+import { Avatar } from '../../packages/core/avatar.js';
+import { Animator } from '../../packages/core/animation.js';
+import { SvgRenderer } from '../../packages/renderer-2d/svg-renderer.js';
+import { ThreeRenderer } from '../../packages/renderer-3d/three-renderer.js';
+
+const NOT_BODY = /^(arm|leg|gill|tail|hand|shadow|effect|face)/;   // everything else counts as body
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.get(k) == null ? d : +q.get(k));
+const pairs = k => (q.get(k) || '').split(',').filter(Boolean).map(s => s.split(':'));
+const sleep = ms => new Promise(r => realTimeout(r, ms));
+const r4 = v => +v.toFixed(4);
+const $ = id => document.getElementById(id);
+
+const character = await loadCharacter(new URL('../../character/doro/character.json', location.href).href);
+const avatar = new Avatar(character);
+const animator = new Animator(avatar);
+animator.nextBlink = Infinity;                       // no blinking
+
+const actionId = q.get('action') || 'idle', act = character.actions[actionId];
+if (!act) throw new Error('unknown action ' + actionId);
+for (const [k, v] of pairs('body')) {
+  if (!(k in avatar.body)) throw new Error('unknown body field ' + k);
+  avatar.setBody({ [k]: +v });
+}
+for (const [slot, id] of pairs('equip')) {
+  avatar.equip(slot, id);
+  if (avatar.equipment[slot] !== id) throw new Error(`cannot equip ${slot}:${id}`);
+}
+if (q.get('theme')) avatar.setPalette(character.themes[q.get('theme')].palette);
+avatar.setExpression(q.get('expr') || 'neutral');
+
+const loop = q.get('mode') === 'loop', blend = q.get('blend') !== '0';
+const totalMs = Math.round(act.duration * (act.repeat || 1) * 1000);
+const samples = q.get('t')
+  ? q.get('t').split(',').map(t => ({ ms: +t, phase: +t / totalMs }))
+  : (q.get('phase') || '0,0.25,0.5,0.75,1').split(',').map(p => ({ ms: +p * totalMs, phase: +p }));
+
+// ---- framing: identical world window for both renderers ----
+const b = avatar.body, held = avatar.equipment.handR || avatar.equipment.handL;
+const ppu = num('ppu', 85), top = num('top', (held ? 5.1 : 4.0) * Math.max(1, b.height)), bottom = num('bottom', -0.25);
+const half = num("half", Math.max(1.3 * b.width + 0.5, 0.95 * b.width + b.armLength + 0.4) + (held ? 0.45 : 0));
+const W = Math.round(2 * half * ppu), H = Math.round((top - bottom) * ppu), yaws = (q.get('yaw') || '0').split(',').map(Number);
+for (const id of ['l2', 'l3']) $(id).style.cssText = `width:${W}px;height:${H}px`;
+
+const r2d = new SvgRenderer($('l2'), avatar, animator);
+const r3d = new ThreeRenderer($('l3'), avatar, animator, {});
+await r3d._envReady;                                 // high quality: reflections are part of the look
+r3d.renderer.setAnimationLoop(null);
+
+function frameBoth(yaw = yaws[0]) {
+  r2d.frame(clock.now);
+  r2d.svg.setAttribute('viewBox', `${-half * 50} ${-top * 50} ${half * 100} ${(top - bottom) * 50}`);
+  if (r3d._dirty) r3d.build();
+  r3d._camGoal = null;                               // fixed camera, no easing
+  const cam = r3d.camera, cy = (top + bottom) / 2, a = yaw * Math.PI / 180;
+  const dist = (top - bottom) / 2 / Math.tan(cam.fov * Math.PI / 360);
+  cam.position.set(Math.sin(a) * dist, cy + dist * 0.12, Math.cos(a) * dist);
+  cam.lookAt(0, cy, 0);
+  r3d.frame(clock.now);
+}
+
+/** Resolves once the wanted face and effect textures are decoded and bound. */
+async function texturesReady() {
+  for (let i = 0; i < 1000; i++) {
+    const tex = r3d.faceTextures.get(r3d._faceWanted), map = r3d.faceMesh.material.map;
+    const eff = avatar.currentExpression.effect;
+    if (tex && map === tex && tex.image?.naturalWidth > 0 && (!eff || r3d.effectTextures.get(eff)?.image?.naturalWidth > 0)) return;
+    await sleep(10);
+    frameBoth();
+  }
+  throw new Error('3D face/effect texture not ready after 10 s');
+}
+
+// ---- measuring ----
+/** Draw SVG markup into a w×h canvas and return its RGBA pixels. */
+async function raster(inner, [x, y, w, h], pw, ph) {
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${pw}" height="${ph}">${inner}</svg>`);
+  await img.decode();
+  const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0, pw, ph);
+  return ctx.getImageData(0, 0, pw, ph).data;
+}
+/** Center of the right-hand eye in face coordinates (px), found by redrawing the face with tiny eyes. */
+async function eyeCenter() {
+  const [bx, by, bw, bh] = FACE_BOX, k = 6, W = bw * k, H = bh * k, e = { eyes: 'dot', mouth: 'smile' };
+  const draw = eyeSize => raster(faceSVG(e, { palette: avatar.palette, body: { ...b, eyeSize }, features: avatar.features }), FACE_BOX, W, H);
+  const [p, r] = [await draw(b.eyeSize), await draw(0.01)];
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let j = 0; j < H; j++) for (let i = W / 2; i < W; i++) {
+    const o = (j * W + i) * 4;
+    if (Math.abs(p[o] - r[o]) + Math.abs(p[o + 1] - r[o + 1]) + Math.abs(p[o + 3] - r[o + 3]) > 120) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+  }
+  if (x1 < 0) throw new Error('eye not found in face drawing');
+  return [bx + (x0 + x1 + 1) / 2 / k, by + (y0 + y1 + 1) / 2 / k];
+}
+/** Rest matrix of a 2D group relative to the tilt group -> body-centred units. */
+const to2 = (R, el, x, y) => {
+  const p = new DOMPoint(x, y).matrixTransform(R.parts.tilt.getScreenCTM().inverse().multiply(el.getScreenCTM()));
+  return [p.x / 50, (R.L.cy - p.y) / 50];
+};
+let refs = null;
+async function references() {
+  const eye = await eyeCenter();
+  // --- 2D: silhouette of a bare, outline-free twin without limbs, gills and tail
+  const bare = new Avatar(character);
+  bare.setBody({ ...b }); bare.setFeatures({ ...avatar.features, outline: false });
+  for (const s of Object.keys(bare.equipment)) bare.equip(s, null);
+  const ba = new Animator(bare); ba.nextBlink = Infinity;
+  const rr = new SvgRenderer($('lref'), bare, ba); rr.frame(clock.now);
+  const eye2 = to2(rr, rr.parts.face, ...eye);
+  const defs = rr.svg.querySelector('defs')?.outerHTML || '';
+  const g = rr.parts.tilt.cloneNode(true); g.removeAttribute('transform');
+  for (const el of g.querySelectorAll('[data-part]')) if (NOT_BODY.test(el.dataset.part)) el.remove();
+  const K = 4, bw = Math.ceil(rr.L.rx * 1.6 + 20), bh = Math.ceil(rr.L.ry * 1.6 + 20), PW = bw * 2 * K, PH = bh * 2 * K;
+  const px = await raster(defs + new XMLSerializer().serializeToString(g), [-bw, rr.L.cy - bh, bw * 2, bh * 2], PW, PH);
+  const on = (i, j) => i >= 0 && j >= 0 && i < PW && j < PH && px[(j * PW + i) * 4 + 3] > 128;
+  const unit = (i, j) => [((i + 0.5) / K - bw) / 50, (bh - (j + 0.5) / K) / 50];
+  const edge = [];
+  for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) if (on(i, j) && !(on(i - 1, j) && on(i + 1, j) && on(i, j - 1) && on(i, j + 1))) edge.push(unit(i, j));
+  if (edge.length < 200) throw new Error('2D silhouette not found');
+  const row = Math.round((bh - eye2[1] * 50) * K - 0.5); let hx2 = 0;
+  for (let i = PW / 2; i < PW; i++) if (on(i, row)) hx2 = unit(i, row)[0];
+  const inside2 = (x, y) => on(Math.round((x * 50 + bw) * K - 0.5), Math.round((bh - y * 50) * K - 0.5));
+  rr.dispose();
+
+  // --- 3D: real opaque body meshes in tilt-local space (origin = body center)
+  r3d.scene.updateMatrixWorld(true);
+  const inv = r3d.parts.tilt.matrixWorld.clone().invert(), skip = new Set([r3d.faceMesh]);
+  for (const [k, o] of Object.entries(r3d.parts)) if (NOT_BODY.test(k) && o?.isObject3D) skip.add(o);
+  const triOf = mesh => {
+    const m = inv.clone().multiply(mesh.matrixWorld), pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
+    const v = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m));
+    const out = [];
+    for (let i = 0, n = idx ? idx.count : pos.count; i < n; i += 3) out.push(idx ? [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)] : [i, i + 1, i + 2]);
+    return { v, out };
+  };
+  const tris = [], names = [];
+  const bareCount = bodyWalk(r3d.parts.tilt);
+  function bodyWalk(o) {
+    if (skip.has(o) || o.userData.outline || !o.visible) return 0;
+    let n = 0;
+    if (o.isMesh && !o.material.transparent) {
+      const { v, out } = triOf(o);
+      for (const [x, y, z] of out) { const t = new THREE.Triangle(v[x], v[y], v[z]); if (t.getArea() > 1e-9) { t.box = new THREE.Box3().setFromPoints([t.a, t.b, t.c]); tris.push(t); } }
+      names.push(o.name || o.geometry.type); n++;
+    }
+    for (const c of o.children) n += bodyWalk(c);
+    return n;
+  }
+  if (!bareCount) throw new Error('3D body mesh not found');
+  // eye position on the face mesh, by UV lookup
+  const fg = r3d.faceMesh.geometry, uv = fg.attributes.uv, { v, out } = triOf(r3d.faceMesh);
+  const [bx, by, fw, fh] = FACE_BOX, P = new THREE.Vector3((eye[0] - bx) / fw, 1 - (eye[1] - by) / fh, 0), bc = new THREE.Vector3();
+  let eye3 = null;
+  for (const [i, j, k] of out) {
+    const T = [i, j, k].map(n => new THREE.Vector3(uv.getX(n), uv.getY(n), 0));
+    if (THREE.Triangle.getBarycoord(P, ...T, bc) && bc.x >= -1e-6 && bc.y >= -1e-6 && bc.z >= -1e-6) { eye3 = new THREE.Vector3().addScaledVector(v[i], bc.x).addScaledVector(v[j], bc.y).addScaledVector(v[k], bc.z); break; }
+  }
+  if (!eye3) throw new Error('eye not found on 3D face mesh');
+  let hx3 = 0;
+  for (const t of tris) for (const [p, r] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]])
+    if ((p.y > eye3.y) !== (r.y > eye3.y)) hx3 = Math.max(hx3, p.x + (r.x - p.x) * (eye3.y - p.y) / (r.y - p.y));
+  return { edge, inside2, tris, names, eye2, eye3: eye3.toArray(), h2: [hx2, eye2[1]], h3: [hx3, eye3.y] };
+}
+function signed2([x, y]) {
+  let d = Infinity;
+  for (const [a, c] of refs.edge) d = Math.min(d, (x - a) ** 2 + (y - c) ** 2);
+  return refs.inside2(x, y) ? -Math.sqrt(d) : Math.sqrt(d);
+}
+function signed3(p) {
+  let best = Infinity, sign = 1; const c = new THREE.Vector3(), nrm = new THREE.Vector3();
+  for (const t of refs.tris) {
+    if (t.box.distanceToPoint(p) >= best) continue;
+    t.closestPointToPoint(p, c); const d = c.distanceTo(p);
+    if (d < best - 1e-9) { best = d; t.getNormal(nrm); sign = nrm.dot(c.sub(p)) > 0 ? -1 : 1; }
+  }
+  return sign * best;
+}
+function measure() {
+  const out = { d2: {}, d3: {} }, tilt = r3d.parts.tilt;
+  r3d.scene.updateMatrixWorld(true);
+  for (const s of ['R', 'L']) {
+    const sg = s === 'R' ? 1 : -1;
+    const anchor2 = r2d.parts['hand' + s + 'Anchor'], shape = r2d.parts['arm' + s].querySelector('path'), bb = shape.getBBox();
+    const h = to2(r2d, anchor2, 0, 0), tip = to2(r2d, shape, 0, bb.y + bb.height), sh = to2(r2d, shape, 0, 0);
+    const [hx, hy] = refs.h2;
+    out.d2[s] = { shoulder: sh.map(r4), hand: h.map(r4), tip: tip.map(r4), toHead: r4(Math.hypot(h[0] - sg * hx, h[1] - hy)), dx: r4(sg * h[0] - hx), dy: r4(h[1] - hy), gap: r4(signed2(h)), tipGap: r4(signed2(tip)) };
+
+    const arm = r3d.parts['arm' + s], hand = r3d.parts['hand' + s];
+    const mesh = arm.getObjectByProperty('isMesh', true); mesh.geometry.computeBoundingBox();
+    const loc = (o, p) => tilt.worldToLocal(o.localToWorld(p));
+    const p = loc(hand, new THREE.Vector3()), e = loc(mesh, new THREE.Vector3(0, mesh.geometry.boundingBox.min.y, 0)), o = loc(arm, new THREE.Vector3());
+    const [kx, ky] = refs.h3;
+    out.d3[s] = { shoulder: o.toArray().map(r4), hand: p.toArray().map(r4), tip: e.toArray().map(r4), toHead: r4(Math.hypot(p.x - sg * kx, p.y - ky)), toHead3: r4(Math.hypot(p.x - sg * kx, p.y - ky, p.z)), dx: r4(sg * p.x - kx), dy: r4(p.y - ky), gap: r4(signed3(p)), tipGap: r4(signed3(e)) };
+  }
+  return out;
+}
+/** Share of canvas pixels the 3D renderer really painted. */
+function coverage() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(r3d.renderer.domElement, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data; let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++;
+  return r4(n / 4096);
+}
+
+// ---- references: measured on the bare rest pose, before equipment can be mistaken for body ----
+const wear = { ...avatar.equipment };
+for (const s of Object.keys(wear)) avatar.equip(s, null);
+frameBoth(); await texturesReady();
+refs = await references();
+for (const [s, id] of Object.entries(wear)) if (id) avatar.equip(s, id);
+frameBoth();
+
+// ---- run: 600 ms of idle, then play; pose is stepped at 60 fps so blending is real ----
+const STEP = 1000 / 60;
+for (let i = 0; i < 36; i++) { advanceTo(clock.now + STEP); animator.pose(clock.now); }
+const t0 = clock.now;
+avatar.play(actionId, loop ? { loop: true } : {});
+if (!blend) animator.from = null;
+
+const cells = [], trace = [], order = samples.map((s, i) => ({ ...s, i })).sort((x, y) => x.ms - y.ms);
+let prev = null, worst = {}, stepIx = 0;
+const stepTo = ms => {
+  // whole 60 fps steps; record per-frame parameter change to expose jumps
+  while ((stepIx + 1) * STEP <= ms - 1e-6) {
+    stepIx++; advanceTo(t0 + stepIx * STEP);
+    const p = { ...animator.pose(clock.now) };
+    if (prev) for (const k in p) { const d = Math.abs(p[k] - prev[k]); if (d > (worst[k]?.d ?? 1e-6)) worst[k] = { d: r4(d), ms: Math.round(stepIx * STEP) }; }
+    prev = p;
+    if (stepIx % 3 === 0) trace.push([Math.round(stepIx * STEP), r4(p.armL), r4(p.armR), r4(p.tilt), r4(p.squash), avatar.action]);
+  }
+};
+for (const s of order) {
+  const at = Math.abs(s.phase - 1) < 1e-9 ? s.ms - 0.01 : s.ms;  // 1 = last pose, just before the return to idle
+  stepTo(at); advanceTo(t0 + at);
+  frameBoth(); await texturesReady();
+  const pose = Object.fromEntries(Object.entries(animator.last).map(([k, v]) => [k, r4(v)]));
+  const shots = [];
+  for (const yaw of yaws) {
+    frameBoth(yaw);
+    const img = new Image(); img.src = r3d.snapshot(); await img.decode();
+    shots.push({ yaw, img, cover: coverage() });
+  }
+  const svg = r2d.svg.cloneNode(true), uid = r2d.uid + '-';
+  svg.innerHTML = r2d.svg.innerHTML.replaceAll(uid, `c${s.i}-${uid}`);
+  cells[s.i] = { svg, shots, data: { phase: r4(s.phase), ms: Math.round(s.ms), action: avatar.action, expression: avatar.currentExpressionId, pose, cover3d: Math.min(...shots.map(x => x.cover)), ...measure() } };
+}
+stepTo(totalMs + 400);
+
+const gl = r3d.renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+const webgl = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+if (gl.isContextLost() || r3d.renderer.info.render.triangles < 1000 || cells.some(c => c.data.cover3d < 0.03)) throw new Error('3D did not draw');
+if (r3d.quality === 'high' && !r3d.scene.environment) logs.push('warn: high quality without environment map');
+
+const clean = q.get("clean") === "1";
+const addCell = (row, node, html) => {
+  if (clean) row = "r2";
+  const cell = document.createElement('div'); cell.className = 'cell'; cell.style.cssText = `width:${W}px;height:${H + (clean ? 0 : 38)}px`;
+  const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = html;
+  if (clean) cell.classList.add("clean"); else cell.append(tag); if (node) cell.append(node); $(row).append(cell);
+};
+for (const c of cells) {
+  const d = c.data, info = (n, m) => `<b>${n} p=${d.phase} ${d.ms}ms</b> ${d.action}/${d.expression}<br>到頭側 R ${m.R.toHead.toFixed(2)} L ${m.L.toHead.toFixed(2)}｜離表面 R ${m.R.gap.toFixed(2)} L ${m.L.gap.toFixed(2)}`;
+  addCell('r2', c.svg, info('2D', d.d2));
+  c.shots.forEach(s => {
+    addCell(yaws.length > 1 ? 'r2' : 'r3', s.img, info('3D', d.d3) + (yaws.length > 1 || s.yaw ? ` 鏡頭 ${s.yaw}°` : ''));
+  });
+}
+if (clean) document.getElementById("head").remove(); else document.getElementById("head").textContent = `${location.host}  ${actionId}  expr=${avatar.expression}  mode=${loop ? 'loop' : 'once'}  blend=${+blend}  總長 ${totalMs}ms (duration ${act.duration} x repeat ${act.repeat || 1})  equip=${q.get('equip') || '-'}  body=${q.get('body') || 'default'}  3D=${r3d.quality}`;
+window.__qa.result = {
+  origin: location.origin, search: location.search, webgl, quality: r3d.quality, environment: !!r3d.scene.environment, triangles: r3d.renderer.info.render.triangles, bodyMeshes: refs.names,
+  action: actionId, mode: loop ? 'loop' : 'once', blend, totalMs, duration: act.duration, repeat: act.repeat || 1, body: b, equipment: avatar.equipment,
+  eye: { d2: refs.eye2.map(r4), d3: refs.eye3.map(r4) }, headSide: { d2: refs.h2.map(r4), d3: refs.h3.map(r4) }, cells: cells.map(c => c.data),
+  maxStepPerFrame: worst, trace: { columns: ['ms', 'armL', 'armR', 'tilt', 'squash', 'action'], rows: trace }, console: logs,
+};
+await document.fonts.ready;
+window.__qa.status = 'ready'; document.title = 'READY';
+</script>
+</body>
+</html>
