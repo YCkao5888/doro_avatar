@@ -10,3 +10,6 @@ artifacts/doro/round1/*/
 artifacts/doro/round1/round[0-9]*/*/
 artifacts/doro/round1/round[0-9]*/*.json
 artifacts/**/manifest-*.json
+
+artifacts/doro/final/src/*/
+artifacts/doro/final/*.json

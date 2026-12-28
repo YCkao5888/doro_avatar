@@ -49,3 +49,4 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 04:47 定時檢查。
 - 04:55 deliver-5(12 檔)合併,QA round7 驗收中,通過即 commit+push。Dev 1 待命。Dev 2 查 GPU 記憶體中。
 - 05:12 QA round7 通過,commit+push。剩:Dev 2 GPU 記憶體、最終打包、低度問題(鰓溝鋸齒、矮寬體型領結)。
+- 05:14 最初版 vs 最終版對照圖:artifacts/doro/final/compare.png。Dev 2 記憶體修正驗證長測中(忙碌峰值約 370MB,會回落)。

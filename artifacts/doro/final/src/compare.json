@@ -1,0 +1,4 @@
+{"w":440,"h":429,"tables":[
+{"title":"角色","cols":["2D 平常","3D 平常","3D 斜側","2D 抱頭","3D 抱頭"],"rows":[{"label":"最初版","cells":[["first/calm.png",0],["first/calm.png",1],["first/calm.png",2],["first/headache.png",0],["first/headache.png",1]]},{"label":"最終版","cells":[["now/calm.png",0],["now/calm.png",1],["now/calm.png",2],["now/headache.png",0],["now/headache.png",1]]}]},
+{"title":"裝備","cols":["2D 皇冠","3D 皇冠","3D 圍巾","2D 雨傘","3D 雨傘"],"rows":[{"label":"最初版","cells":[["first/crown.png",0],["first/crown.png",1],["first/scarf.png",1],["first/umbrella.png",0],["first/umbrella.png",1]]},{"label":"最終版","cells":[["now/crown.png",0],["now/crown.png",1],["now/scarf.png",1],["now/umbrella.png",0],["now/umbrella.png",1]]}]},
+{"title":"另外兩個配色","cols":["2D 天空藍","3D 天空藍","2D 蜜桃橘","3D 蜜桃橘","3D 蜜桃橘 斜側"],"rows":[{"label":"最終版","cells":[["now/sky.png",0],["now/sky.png",1],["now/peach.png",0],["now/peach.png",1],["now/peach.png",2]]}]}]}
