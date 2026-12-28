@@ -60,7 +60,7 @@ function startServer(root) {
 // Layout at 100%. The character stands in the stage; the margins around it are only
 // used by leaning poses, high jumps and hats (measured over every action and item).
 // Positions (x, y) always mean the stage's top left corner, not the window's.
-const STAGE = { width: 220, height: 250 }, MARGIN = { side: 44, top: 72 };
+const STAGE = { width: 220, height: 250 }, MARGIN = { side: 60, top: 72 };
 const DEFAULT_BODY = { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 }; // share of the stage, until the page has measured it
 
 /** Window rectangle for a stage position. */

@@ -13,3 +13,4 @@ artifacts/**/manifest-*.json
 
 artifacts/doro/final/src/*/
 artifacts/doro/final/*.json
+*.vsix

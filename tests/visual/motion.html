@@ -3,8 +3,10 @@
 <!-- 以虛擬時鐘每秒 60 格連續播放（彈簧開、眨眼關），2D 與 3D 同一個 Animator，放在桌寵大小的視窗裡量。
      ?kind=single            每個動作各播 max(2 圈, 1.5 秒) 後回 idle
      ?kind=pair&from=idle    from 切到 idle,walk,jump,headache,wave,sleep；在 from 的 30%、55%、80% 三個時間點切
+     ?kind=mid               跳躍途中換裝、改視窗大小、隔 3 秒才恢復；含剛換動作的混合期間
+     ?kind=still             physics:false 時同一時刻的姿勢要與播放過程無關（截圖可重現）
      ?kind=chain             跳躍途中 0.2 秒內連切 3～4 個動作
-     &eq=head:partyHat,handL:umbrella  &acts=jump,wave  &win=220,250,72,44（舞台寬、高、上方與兩側外圍 px；桌寵預設）
+     &eq=head:partyHat,handL:umbrella  &acts=jump,wave  &win=220,250,72,60（舞台寬、高、上方與兩側外圍 px；桌寵預設）
      &strip=12               single 時另外畫每個動作的等距影格（上 2D、下 3D）
    量法（單位 = 身體半徑）
      突跳  某一格位移 > .06，且 > 前後兩格位移較大者的 2.5 倍（正常的快動作前後格也快，不會中）
@@ -30,7 +32,7 @@ import { ThreeRenderer } from '../../packages/renderer-3d/three-renderer.js';
 import { surfaceAt, surfacePoint } from '../../packages/core/body-shape.js';
 import * as THREE from 'three';
 const q=new URLSearchParams(location.search),kind=q.get('kind')||'single',sleep=ms=>new Promise(r=>realTimeout(r,ms)),$=i=>document.getElementById(i);
-const [SW,SH,MT,MS]=(q.get('win')||'220,250,72,44').split(',').map(Number),WW=SW+2*MS,WH=SH+MT;
+const [SW,SH,MT,MS]=(q.get('win')||'220,250,72,60').split(',').map(Number),WW=SW+2*MS,WH=SH+MT;
 for(const i of['w2','w3'])$(i).style.cssText+=`;width:${WW}px;height:${WH}px`;for(const i of['c2','c3'])$(i).style.cssText=`position:absolute;left:${MS}px;top:${MT}px;width:${SW}px;height:${SH}px`;
 const ch=await loadCharacter(new URL('../../character/doro/character.json',location.href).href),av=new Avatar(ch),an=new Animator(av);an.nextBlink=Infinity;
 const o={bleed:{top:MT/SH,side:MS/SW},pixelRatioCap:1.5};const r2=new SvgRenderer($('c2'),av,an,o),r3=new ThreeRenderer($('c3'),av,an,o);await r3._envReady;r3.renderer.setAnimationLoop(null);
@@ -89,6 +91,19 @@ if(kind==='single'){const acts=(q.get('acts')||Object.keys(ch.actions).join()).s
   for(const a of acts){settle();const A=ch.actions[a],loop=!!A.loop,len=loop?Math.max(1.5,A.duration*2):A.duration*(A.repeat||1)+.6,n=Math.round(len*60),S=[];const row=N?rows(a):null;play(a);
     const from=now;for(let i=0;i<n;i++){now+=dt;draw();S.push(sample(i%2===0));if(row&&Math.floor(i*N/n)!==Math.floor((i-1)*N/n)){await face();draw();await shoot(row)}}
     analyse(a,S)}
+}else if(kind==='mid'){
+  const size=(w,h)=>{for(const i of['c2','c3']){$(i).style.width=w+'px';$(i).style.height=h+'px'}r2._applyViewBox?.();r3._resize()};
+  const base=Object.entries(av.equipment).filter(x=>x[1]),wear=e=>{for(const s in e)av.equip(s,e[s])};
+  const E={'戴派對帽':()=>wear({head:'partyHat'}),'脫帽':()=>wear({head:null}),'拿看板':()=>wear({handR:'sign'}),'放下手持物':()=>wear({handR:null,handL:null}),'視窗變矮':()=>size(220,170),'視窗變高':()=>size(220,400),'換體型':()=>av.setBody({width:1.05}),'停 3 秒':()=>{now+=3000}};
+  for(const[n,f]of Object.entries(E))for(const at of[.25,.4,.55,.7])for(const mix of[0,3,9,11]){av.reset();for(const[s,i]of base)av.equip(s,i);size(SW,SH);settle();
+    if(mix){play('happyBounce');for(let i=0;i<15;i++){now+=dt;draw()}}play('jump');const pre=mix||Math.round(ch.actions.jump.duration*at*60),S=[];if(mix&&at!==.25)continue;
+    for(let i=0;i<pre;i++){now+=dt;draw();if(i>=pre-8)S.push(sample(false))}const cut=S.length;f();for(let i=0;i<45;i++){now+=dt;draw();S.push(sample(false))}
+    if(cut<3)S.unshift(S[0],S[0]);for(const s of S)for(const k of['headItem','handRItem','handLItem'])delete s.p3[k];const from=R.jumps.length;analyse(`${n} ${mix?'混合第 '+mix+' 格':'@'+at}`,S,cut-1);R.jumps=R.jumps.slice(0,from).concat(R.jumps.slice(from).filter(j=>/^(body|head|face|foot)/.test(j.part)&&!(n==='停 3 秒'&&Math.abs(j.i-cut)<=1)))}
+}else if(kind==='still'){R.checks=[];an.physics=false;const key=()=>{const s=sample(false);return JSON.stringify([s.p2,s.p3],(k,v)=>typeof v==='number'?+v.toFixed(4):v)};
+  for(const a of['jump','happyBounce','headache','spin','wave']){const D=ch.actions[a].duration*1000,ph=[.15,.4,.62,.9],seek=p=>{play('idle');now+=5000;draw();play(a,true);an.from=null;now+=D*p;draw();return key()},one=ph.map(seek),back=[...ph].reverse().map(seek).reverse();
+    // the same moments reached by playing all frames, and after changing clothes in mid-air
+    const run=ph.map(p=>{play('idle');now+=5000;draw();play(a,true);an.from=null;const t0=now,n=17;for(let i=1;i<=n;i++){now=t0+D*p*i/n;draw()}return key()}),worn=ph.map(p=>{play('idle');now+=5000;draw();play(a,true);an.from=null;const t0=now;now=t0+D*p*.5;draw();const h=av.equipment.head;av.equip('head',null);draw();av.equip('head',h);now=t0+D*p;draw();return key()});
+    for(const[n,v]of Object.entries({倒著取樣:back,逐格播放:run,途中換裝:worn}))R.checks.push({status:v.every((x,i)=>{const A=JSON.parse(x),B=JSON.parse(one[i]);return A.every((o,d)=>Object.keys(o).every(k=>dist(o[k],B[d][k])<.001))})?'PASS':'FAIL',name:`${a} ${n}後同一時刻姿勢相同`,detail:v.map((x,i)=>{if(x===one[i])return'';const A=JSON.parse(x),B=JSON.parse(one[i]);return ph[i]+'：'+A.flatMap((o,d)=>Object.keys(o).map(k=>[dist(o[k],B[d][k]),(d?'3D ':'2D ')+k])).filter(t=>t[0]>1e-4).map(t=>t[1]+' '+t[0].toFixed(3)).join('、')}).filter(Boolean).join('；')})}
 }else if(kind==='chain'){
   for(const seq of['idle,headache,walk','walk,wave,idle','headache,sleep,jump','jump,idle,jump,wave','sleep,jump,headache,idle','happyBounce,cheer,spin'])for(const at of[.25,.4,.55,.7])for(const gap of[2,4]){settle();play('jump');const pre=Math.round(ch.actions.jump.duration*at*60),S=[];
     for(let i=0;i<pre;i++){now+=dt;draw();if(i>=pre-8)S.push(sample(true))}const cut=S.length;for(const a of seq.split(',')){play(a);for(let i=0;i<gap;i++){now+=dt;draw();S.push(sample(true))}}for(let i=0;i<45;i++){now+=dt;draw();S.push(sample(i%2===0))}

@@ -678,7 +678,7 @@ export class ThreeRenderer {
 
   /** Points of the held items in every pose of every action (world units), jumps at their lowest height. */
   _heldReach() {
-    const av = this.avatar, held = [this.parts.handLItem, this.parts.handRItem].filter(Boolean), points = [], out = [], v = new THREE.Vector3();
+    const av = this.avatar, held = [this.parts.handLItem, this.parts.handRItem].filter(Boolean), points = [], out = [], tops = this._heldTops = {}, v = new THREE.Vector3();
     for (const o of held) o.traverse(m => {
       if (!m.isMesh || m.userData.outline) return;
       const at = m.geometry.attributes.position;
@@ -691,13 +691,14 @@ export class ThreeRenderer {
       for (const k of far) points.push([m, new THREE.Vector3().fromBufferAttribute(at, k)]);
     });
     for (const [id, act] of Object.entries(av.character.actions)) {
-      const low = airRoom(act, 0, -Infinity);
+      const low = airRoom(act, 0, -Infinity); let top = 0; // highest point apart from the jump itself
       for (let i = 0; i < 12; i++) for (const yaw of id === 'walk' ? [-WALK_YAW, WALK_YAW] : [0]) {
         const P = samplePose(act, i / 12 * act.duration);
         this._placeBody(P, P.y * low, P.squash > 1 ? 1 + (P.squash - 1) * low : P.squash, yaw);
         this.parts.root.updateMatrixWorld(true);
-        for (const [m, c] of points) out.push(...v.copy(c).applyMatrix4(m.matrixWorld).toArray());
+        for (const [m, c] of points) { out.push(...v.copy(c).applyMatrix4(m.matrixWorld).toArray()); top = Math.max(top, v.y / av.body.scale - P.y * low); }
       }
+      tops[id] = top;
     }
     return out;
   }
@@ -723,7 +724,7 @@ export class ThreeRenderer {
     let dist = distFor(h, w);
     if (bare) { // held items may use the free space around the container, so the character stays large
       const near = distFor(...bare), { top = 0, side = 0 } = this.bleed, k = Math.hypot(1, 0.12), pts = this._reach ||= this._heldReach();
-      const tx = t * this.camera.aspect * (1 + 2 * side) * 0.93, ty = t * (1 + 2 * top) * 0.96;
+      const tx = t * this.camera.aspect * (1 + 2 * side) * 0.91, ty = t * (1 + 2 * top) * 0.96;
       // step back until every pose fits; what is still missing sideways is made up by a small step to the side
       for (let z = 1; ; z -= 0.02) {
         dist = near / z; h = bare[0] / z; // the floor stays where it is without the item
@@ -956,8 +957,10 @@ export class ThreeRenderer {
           target = new THREE.Group(); tilt.add(target);
         } else target = holder;
         target.add(m.isMesh && pr.type !== 'text' && pr.type !== 'plane' && !(pr.opacity < 1) && pr.outline !== 0 ? outline(m, pr.outline ?? LOOK.outline.item) : m);
-        if (pr.hug && exact) closeOutline(m, slot === 'head' ? 64 : 32, 1, liftWeight(pr.hug === true ? 0.3 : pr.hug, m)); // shares the bit of the straps or gills: whichever never crosses it
-        else if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr.outlineLift, m));
+        if (pr.hug && exact) { // shares the bit of the straps or gills: whichever never crosses it
+          closeOutline(m, slot === 'head' ? 64 : 32, 1, liftWeight(pr.hug === true ? 0.3 : pr.hug, m));
+          if (slot === 'head') m.material.stencilZFail = THREE.KeepStencilOp; // parts hidden in the head must not cut the line in front of them
+        } else if (pr.outlineLift && ol) liftOutline(m.children[0].material, 1, liftWeight(pr.outlineLift, m));
       }
       anchors[slot].add(g);
     }
@@ -1163,9 +1166,10 @@ export class ThreeRenderer {
 
     const [y, sy] = this.airScale.apply(P, av.actionStartedAt, () => { // once per action
       this._limit = this._airLimit();
-      const holding = av.equipment.handL || av.equipment.handR; // a raised arm lifts the item, too
-      return this._air = airRoom(av.character.actions[av.action], this._bounds.max.y + (holding ? 0.38 : 0), this._limit);
-    });
+      const holding = av.equipment.handL || av.equipment.handR, rest = this._bounds.max.y; // a raised arm lifts the item, too
+      const top = !holding ? rest : this._reach ? Math.max(rest, this._heldTops[av.action] || 0) : rest + 0.38;
+      return this._air = airRoom(av.character.actions[av.action], top, this._limit);
+    }, now);
     const sx = 1 + (1 - sy) * 0.8;
     this._updateEffect(now, y, sy);
     const wantYaw = av.action === 'walk' ? av.facing * WALK_YAW : 0;

@@ -62,3 +62,5 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 06:19 4e8244f commit+push;deliver-7 合併到工作樹(未 commit)。打包前最後一批(左手旗出界、高瘦頭盔、肩帶末端、半空換裝)交 Dev 1 → deliver-8,限 07:20。之後 QA 短驗 → commit → Dev 2 打包。
 - 06:32 Dev 2 留白重量:3D 389 組有 4 組碰邊,已出 dev2-hold.patch(MARGIN.side 44→60、跳躍高度用實際手持物高度、泡泡跟著頭)。與 Dev 1 第 1 項重疊,請 Dev 1 以此為底審查併入 deliver-8。
 - 06:47 定時檢查。
+- 06:47 deliver-7 已 commit;deliver-8(含 dev2-hold)合併到工作樹,單元測試已跑,交 QA round10 短驗。
+- 07:16 QA round10:可打包、無必修(69 項迴歸 0 FAIL)。commit+push,Dev 2 開始最終打包。低度遺留:背刺+頭盔背面凸點、3D 肩帶較直、極端高瘦草帽線斷續、泡泡會蓋到部分看板文字。

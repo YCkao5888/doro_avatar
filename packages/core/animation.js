@@ -88,18 +88,22 @@ export function airRoom(action, top, limit, floor = 0.32) {
 
 /**
  * Height and stretch of the pose as shown, scaled by airRoom(). Every action has its own scale, so a
- * change in mid-air carries the difference over and lets it fade together with the pose. One per renderer.
+ * change in mid-air carries the difference over and lets it fade together with the pose. Other changes of
+ * the scale (dressing, resizing) fade by themselves. One per renderer.
  */
 export class AirScale {
   constructor(animator) { this.animator = animator; this.air = 1; this.key = NaN; this.off = [0, 0]; }
 
   /** @param {number} key  changes whenever `room` (a function giving the scale) has to be asked again  @returns {[number, number]} y, squash */
-  apply(P, key, room) {
-    const left = this.animator.blendLeft, scaled = ([y, sq]) => [y * this.air, sq > 1 ? 1 + (sq - 1) * this.air : sq];
+  apply(P, key, room, now) {
+    const { blendLeft, blendMs, physics } = this.animator, live = physics && now - this.now < 250;
+    this.now = now;
+    if (key !== this.key) this.since = !blendLeft && live ? now : null; // null: fade with the pose
+    const left = this.since == null ? blendLeft : 1 - ease(Math.min(1, (now - this.since) / blendMs)), scaled = ([y, sq]) => [y * this.air, sq > 1 ? 1 + (sq - 1) * this.air : sq];
     if (key !== this.key) {
       this.key = key; this.air = room();
-      const now = this.raw && scaled(this.raw);
-      this.off = now && left > 0 ? now.map((v, i) => (this.shown[i] - v) / left) : [0, 0];
+      const fresh = this.raw && scaled(this.raw);
+      this.off = fresh && left > 0 ? fresh.map((v, i) => (this.shown[i] - v) / left) : [0, 0];
     }
     const [y, sq] = scaled(this.raw = [P.y, P.squash]);
     return this.shown = [Math.max(Math.min(0, P.y), y + this.off[0] * left), sq + this.off[1] * left];

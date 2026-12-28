@@ -320,7 +320,7 @@ export class SvgRenderer {
       this._limit = m?.d ? m.f / m.d / U / s - 0.06 : Infinity;
       this._halfRoom = m?.a ? Math.min(m.e, window.innerWidth - m.e) / m.a / U / s - 0.04 : Infinity;
       return this._air = airRoom(act, this._rest.top, this._limit);
-    });
+    }, now);
     const wide = Math.min(1 + (1 - sy) * 0.8, Math.max(1, this._halfRoom / this._rest.half)), sx = wide * k * av.facing;
     P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);

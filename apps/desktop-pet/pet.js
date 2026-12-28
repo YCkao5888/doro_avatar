@@ -80,6 +80,7 @@ hit.addEventListener('contextmenu', e => { e.preventDefault(); if (over) host.sh
 
 // ---------- where the body is, for screen edges ----------
 /** Screen edges are checked against the body: gills, head and feet at rest, without hats or held items. */
+let body = { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 }; // share of the stage
 function measureBody() {
   if (!view.renderer?.loop?.frames) return measureSoon(); // nothing drawn yet
   const L = bodyLayout(av.body), s = av.body.scale, R = view.renderer;
@@ -98,7 +99,8 @@ function measureBody() {
     at = (x, y) => [m.e + x * U * m.a, m.f - y * U * m.d];
   }
   const [l, t] = at(-half, top), [r, b] = at(half, 0), lim = v => Math.max(0, Math.min(1, v));
-  host.setBody({ left: lim((l - st.x) / st.width), right: lim((r - st.x) / st.width), top: lim((t - st.y) / st.height), bottom: lim((b - st.y) / st.height) });
+  body = { left: lim((l - st.x) / st.width), right: lim((r - st.x) / st.width), top: lim((t - st.y) / st.height), bottom: lim((b - st.y) / st.height) };
+  host.setBody(body);
 }
 let bodyTimer;
 const measureSoon = () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(measureBody, 1500); }; // the 3D camera eases to its new place first
@@ -106,10 +108,11 @@ const measureSoon = () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(meas
 // ---------- speech bubble: stay on the screen when the pet is near an edge ----------
 av.addEventListener('speech', () => {
   const el = view.speech, st = box.getBoundingClientRect(), pad = 6;
-  const up = av.equipment.head ? st.height * 0.12 : 0, base = st.height * 0.22 - up; // above a hat
-  const half = el.offsetWidth / 2 + pad, mid = screenX + st.x + st.width / 2, top = screenY + st.y + base - el.offsetHeight;
-  el.style.marginLeft = Math.max(screen.availLeft + half, Math.min(screen.availLeft + screen.availWidth - half, mid)) - mid + 'px';
-  el.style.marginTop = Math.max(0, screen.availTop + pad - top) - up + 'px';
+  // over the head, which a held item may push aside; higher above a hat
+  const dx = ((body.left + body.right) / 2 - 0.5) * st.width, dy = (body.top - 0.07 - (av.equipment.head ? 0.12 : 0) - 0.22) * st.height;
+  const half = el.offsetWidth / 2 + pad, center = screenX + st.x + st.width / 2, top = screenY + st.y + st.height * 0.22 + dy - el.offsetHeight;
+  el.style.marginLeft = Math.max(screen.availLeft + half, Math.min(screen.availLeft + screen.availWidth - half, center + dx)) - center + 'px';
+  el.style.marginTop = Math.max(0, screen.availTop + pad - top) + dy + 'px';
 });
 
 // ---------- looking at the mouse: main.js polls it, except while asleep ----------
