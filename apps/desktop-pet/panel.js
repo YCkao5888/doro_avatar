@@ -49,7 +49,7 @@ addEventListener('focus', () => { if (document.activeElement === document.body) 
 $('text').focus();
 
 // ---------- model settings ----------
-const values = () => ({ baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
+const values = () => ({ hotkey: $('hotkey').value, baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
 function explain() {
   let name = ''; try { name = new URL($('baseUrl').value).hostname; } catch { /* still typing */ }
   $('where').textContent = !name ? '沒有設定時仍可手動使用清單，新的事會照原文記下。'
@@ -58,6 +58,7 @@ function explain() {
 async function openSettings() {
   const s = await host.settings();
   $('baseUrl').value = s.baseUrl; $('model').value = s.model; $('apiKey').value = ''; $('apiKey').placeholder = s.hasKey ? '已儲存（輸入新的可取代）' : '不需要就留空';
+  $('hotkey').replaceChildren(...s.hotkeys.map(([k, label]) => new Option(label, k, false, k === s.hotkey)));
   $('settings').hidden = false; $('gear').setAttribute('aria-expanded', 'true'); $('tested').textContent = ''; explain();
 }
 const closeSettings = () => { $('settings').hidden = true; $('gear').setAttribute('aria-expanded', 'false'); };

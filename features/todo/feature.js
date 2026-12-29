@@ -30,6 +30,7 @@ const guide = [
   '- priority：使用者表示緊急、重要、優先用 high，不急、有空再做用 low，其他情況省略。',
   '- 使用者要你安排優先順序時，依截止時間與重要性判斷，用 todo.order 排好未完成的代辦，並用 say 簡短說明理由。',
   '- 使用者說某件事不用做了、取消了，是 todo.remove；說做好了、買好了、寄出去了，是 todo.done。',
+  '- 「先放著」「先不用排」「晚點再說」只是延後，不是刪除：不要動它，或把 priority 設為 low。「時間拿掉」「不用排時間」是把 due 設為「無」；只有提到提醒時才動 remind。',
   '- 只有使用者明顯在講清單上的那一件時才修改它；內容不同的事就用 todo.add 新增，即使主題或專案相近：清單上有「修登入頁當機」，使用者說「登入頁的字要改大」是另一件新的事。',
   '- 一件事只新增一次，提醒寫在同一件的 remind，不要另外新增一件「提醒…」。',
   '- 不支援每天、每週這種重複提醒；遇到時先記下最近的一次，並用 say 說明。',
@@ -130,7 +131,7 @@ export function createTodoFeature(o = {}) {
     if (ordered) lines.push('順序排好了：', ...store.items.filter(i => !i.done).slice(0, 10).map((i, n) => `${n + 1}. ${describe(i, now)}`));
     for (const c of lists) lines.push(list(c, now).text);
     lines.push(...problems);
-    return { text: lines.join('\n') || '沒有需要更動的地方。', mood: say.done.length ? 'cheer' : problems.length ? 'confused' : ops.length ? 'happy' : undefined };
+    return { text: lines.join('\n') || '沒有需要更動的地方。', changed: ops.length > 0, mood: say.done.length ? 'cheer' : problems.length ? 'confused' : ops.length ? 'happy' : undefined };
   }
 
   function context(now) {
@@ -167,7 +168,7 @@ export function createTodoFeature(o = {}) {
       return { type: 'add', item: { title, due, remindAt: at && toDate(at) > now ? at : null } };
     });
     try { store.dispatch(ops); } catch (e) { return { text: `${e.message}。`, mood: 'confused' }; }
-    return { text: `先照原文記下 ${ops.length} 件，放在「${INBOX}」。` };
+    return { changed: true, text: `先照原文記下 ${ops.length} 件，放在「${INBOX}」。` };
   }
 
   return { id: 'todo', name: '代辦', store, guide, tools, context, run, quick, offline };

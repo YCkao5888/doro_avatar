@@ -116,6 +116,26 @@ export function byProject(items) {
 /** Due before now: a date alone is late only when the day is over. */
 export function isLate(i, now) { return !i.done && !!i.due && (i.due.length > 10 ? toDate(i.due) < now : i.due < stamp(now).slice(0, 10)); }
 
+/** Its reminder went off within the last day and nobody has dealt with it. */
+export const isRinging = (i, now) => !i.done && i.reminded && !!i.remindAt && now - toDate(i.remindAt) < 864e5;
+const isToday = (i, now) => { const d = stamp(now).slice(0, 10); return !i.done && (i.due?.slice(0, 10) === d || i.remindAt?.slice(0, 10) === d); };
+
+/** What to look at first: gone off, late, today, important, then by date. urgent counts the first three. */
+export function focus(items, now, max = 5) {
+  const rank = i => (isRinging(i, now) ? 0 : isLate(i, now) ? 1 : isToday(i, now) ? 2 : i.priority === 'high' ? 3 : i.due ? 4 : 5);
+  const open = items.filter(i => !i.done).map(i => [rank(i), i]).sort((a, b) => a[0] - b[0] || (a[1].due ?? '9').localeCompare(b[1].due ?? '9'));
+  return { shown: open.slice(0, max).map(x => x[1]), total: open.length, urgent: open.filter(x => x[0] < 3).length };
+}
+
+/** A few short lines for a speech bubble. Empty when there is nothing to do. */
+export function glanceText(items, now) {
+  const { shown, total, urgent } = focus(items, now, 3);
+  if (!total) return '';
+  const cut = s => (s.length > 16 ? s.slice(0, 15) + '…' : s);
+  const line = i => `・${cut(i.title)}${isRinging(i, now) ? '（時間到）' : isLate(i, now) ? '（逾期）' : i.due ? `（${whenLabel(i.due, now)}）` : ''}`;
+  return [urgent ? `今天要顧 ${urgent} 件：` : `今天沒有到期的，手上有 ${total} 件：`, ...shown.map(line), ...(total > shown.length ? [`…還有 ${total - shown.length} 件`] : [])].join('\n');
+}
+
 export function describe(i, now) {
   const more = [i.priority === 'high' && '優先', i.priority === 'low' && '不急', i.due && `${whenLabel(i.due, now)}${isLate(i, now) ? '，已逾期' : ''}`,
     i.remindAt && !i.reminded && !i.done && `提醒 ${whenLabel(i.remindAt, now)}`].filter(Boolean);

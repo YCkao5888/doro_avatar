@@ -10,13 +10,14 @@
 <header>
   <h1>嘟嚕的代辦</h1>
   <button id="undo" type="button" disabled>復原</button>
-  <button id="gear" type="button" aria-expanded="false">模型設定</button>
+  <button id="gear" type="button" aria-expanded="false">設定</button>
 </header>
 <form id="settings" hidden>
   <label>模型位址<input id="baseUrl" placeholder="http://127.0.0.1:11434/v1" spellcheck="false"></label>
   <label>模型名稱<input id="model" list="models" placeholder="留空：用伺服器上的第一個" spellcheck="false"></label>
   <datalist id="models"></datalist>
   <label>金鑰<input id="apiKey" type="password" placeholder="不需要就留空" autocomplete="off"></label>
+  <label>快捷鍵<select id="hotkey" title="在任何程式裡叫出小卡"></select></label>
   <p id="where"></p>
   <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button><button class="primary">儲存</button></div>
 </form>

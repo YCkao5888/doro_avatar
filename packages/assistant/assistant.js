@@ -6,7 +6,7 @@
 //   guide     instructions for the model (string)
 //   tools     { 'todo.add': { description, params: {name: JSON schema}, required: [names] } }
 //   context(now)            -> { text, refs }  what the model may see now; refs is handed back to run()
-//   run(commands, refs, now)-> { text, mood? } checks and carries out this feature's commands, as one undo step
+//   run(commands, refs, now)-> { text, mood?, changed? } checks and carries out this feature's commands, as one undo step
 //   quick?(text, now)       -> { text, mood? } | null  answers without a model
 //   offline?(text, now)     -> { text, mood? } | null  fallback when the model cannot be reached
 
@@ -85,7 +85,7 @@ export function createAssistant({ features, model, now = () => new Date() }) {
     }
     for (const c of commands) if (c.tool === 'say' && typeof c.text === 'string' && c.text.trim()) out.push({ text: c.text.trim().slice(0, 1000) });
     if (!out.length) return { text: '嗯……我沒聽懂，可以換個說法嗎？', mood: 'confused' };
-    return { text: out.map(r => r.text).join('\n'), mood: out.find(r => r.mood)?.mood };
+    return { text: out.map(r => r.text).join('\n'), mood: out.find(r => r.mood)?.mood, changed: out.some(r => r.changed) };
   }
 
   /** One at a time, so "change that one" always sees the result of the sentence before. */

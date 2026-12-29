@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { createStore, toText, byProject } from '../model.js';
+import { createStore, toText, byProject, focus, glanceText } from '../model.js';
 import { createTodoFeature } from '../feature.js';
 import { createAssistant } from '../../../packages/assistant/assistant.js';
 import { ModelError } from '../../../packages/assistant/openai-client.js';
@@ -47,6 +47,16 @@ test('each reminder comes once, also after undo; a new time reminds again', () =
   s.dispatch({ type: 'update', id: 'i1', patch: { remindAt: '2026-12-29T14:10' } });
   s.dispatch({ type: 'done', id: 'i2', done: true });
   clock = new Date(2026, 11, 29, 16); assert.deepEqual(s.takeDue().map(i => i.title), ['A']); clock = new Date(2026, 11, 29, 14, 20);
+});
+
+test('what matters now comes first', () => {
+  const s = createStore({ now, newId: ids() });
+  assert.equal(glanceText(s.items, now()), '');
+  s.dispatch([add('有空再做'), add('重要', { priority: 'high' }), add('下週', { due: '2027-01-05' }), add('今天', { due: '2026-12-29' }), add('遲了', { due: '2026-12-28' }), add('響過', { remindAt: '2026-12-29T14:00' }), add('做完', { due: '2026-12-29' })]);
+  s.takeDue(); s.dispatch({ type: 'done', id: 'i7', done: true });
+  const f = focus(s.items, now());
+  assert.deepEqual(f.shown.map(i => i.title), ['響過', '遲了', '今天', '重要', '下週']); assert.equal(f.total, 6); assert.equal(f.urgent, 3);
+  assert.match(glanceText(s.items, now()), /^今天要顧 3 件：\n・響過（時間到）\n・遲了（逾期）\n・今天（今天）\n…還有 3 件$/);
 });
 
 test('commands become items, in one undo step', async () => {

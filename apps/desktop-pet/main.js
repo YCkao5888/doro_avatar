@@ -126,7 +126,8 @@ function buildMenu() {
   const setMode = v => { settings.mode = v; save(); send({ type: 'mode', mode: v }); };
   return Menu.buildFromTemplate([
     { label: win?.isVisible() ? '隱藏嘟嚕' : '顯示嘟嚕', click: toggleVisible },
-    { label: '代辦清單…', enabled: !!assistant, click: () => assistant.open() },
+    { label: `快速記下／看代辦${assistant?.hotkey() ? `（${assistant.hotkey()}）` : ''}`, enabled: !!assistant, click: () => assistant.toggleCard() },
+    { label: '整理代辦與設定…', enabled: !!assistant, click: () => assistant.open() },
     { label: '說句話', click: () => send({ type: 'talk' }) },
     { type: 'separator' },
     { label: '表情', submenu: radios(m.expressions, m.state.expression, id => ({ type: 'expression', id })) },
@@ -211,8 +212,9 @@ function setupIPC() {
   });
   on('pet:drag-end', () => { stopDrag(); keepVisible(); });
   on('pet:asleep', v => { asleep = v === true; updateGaze(); });
-  on('pet:menu-model', model => { menuModel = model; refreshMenu(); });
-  on('pet:open-panel', () => assistant?.open());
+  on('pet:menu-model', model => { menuModel = model; refreshMenu(); assistant?.refresh(); });
+  on('pet:open-card', () => assistant?.toggleCard());
+  on('pet:hover', () => assistant?.glance());
   on('pet:show-menu', () => buildMenu().popup({ window: win }));
 }
 
@@ -237,7 +239,8 @@ else {
     try {
       assistant = await createAssistantHost({
         root: ROOT, origin, dir: path.join(app.getPath('userData'), 'assistant'), icon: path.join(__dirname, 'icons', 'tray@2x.png'),
-        anchor: () => win.getBounds(), onMood: (mood, say) => send({ type: 'mood', mood, say }),
+        anchor: () => ({ x: settings.x, y: settings.y, width: Math.round(STAGE.width * settings.size), height: Math.round(STAGE.height * settings.size) }),
+        onBadge: count => send({ type: 'badge', count }), onMood: (mood, say) => send({ type: 'mood', mood, say }),
       });
       refreshMenu();
     } catch (e) { dialog.showErrorBox('代辦功能無法啟動', String(e?.message || e)); } // the pet itself still works

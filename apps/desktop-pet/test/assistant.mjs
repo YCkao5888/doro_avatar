@@ -22,7 +22,7 @@ const child = spawn(exe ?? createRequire(import.meta.url)('electron'), [...(exe 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(what, fn, ms = 20000) {
   let last;
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { const v = await fn().catch(e => { last = e; }); if (v) return v; }
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { if (child.exitCode !== null) throw new Error('程式已經結束'); const v = await fn().catch(e => { last = e; }); if (v) return v; }
   throw new Error(`等不到：${what} ${last?.message ?? ''}`);
 }
 async function attach(file) {
@@ -35,7 +35,10 @@ async function attach(file) {
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description);
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
   };
-  const cdp = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const cdp = (method, params = {}) => new Promise((r, no) => {
+    const t = setTimeout(() => no(new Error(`${file} 沒有回應：${params.expression ?? method}`)), 15000);
+    waiting.set(++id, m => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id, method, params }));
+  });
   await cdp('Runtime.enable'); await cdp('Log.enable');
   return {
     cdp, errors,
@@ -50,7 +53,11 @@ let code = 0;
 try {
   const pet = await attach('pet.html');
   await until('嘟嚕', () => pet.run(`!!document.querySelector('svg.avatar-2d')`));
-  const open = async () => { await until('代辦視窗', async () => { await pet.run('petHost.openPanel()'); return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).some(t => t.url.endsWith('panel.html')); }); return attach('panel.html'); };
+  await sleep(800);
+  await pet.run('petHost.openCard()');
+  const card = await attach('card.html');
+  await until('小卡', () => card.run(`document.querySelector('.glance-none')?.textContent.includes('目前沒有代辦')`));
+  const open = async () => { await card.run('assistantHost.openPanel()'); return attach('panel.html'); };
   let p = await open();
   const file = () => JSON.parse(readFileSync(path.join(profile, 'assistant', 'todo.json'), 'utf8')).items;
   const $ = s => `document.querySelector(${JSON.stringify(s)})`;
@@ -94,10 +101,45 @@ try {
   await until('拖曳排序', async () => file()[0].title.endsWith('兩包'));
   await p.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }); await p.shot('dark.png');
 
+  // the small card: what matters now, put off, one more thing, tick off
+  await pet.run('petHost.openCard()'); await sleep(600);
+  await until('時間到的在最上面', () => card.run(`${$('.glance-row')}.textContent.includes('時間到')`));
+  await card.shot('card.png');
+  await card.run(`${$('.glance-later button')}.click()`);
+  await until('延後提醒', async () => file().some(i => i.remindAt && !i.reminded));
+  await card.run(`${$('#text')}.focus()`); await card.type('提醒我'); await card.key('Enter', 13);
+  await until('小卡回覆', () => card.run(`!${$('#reply')}.hidden && ${$('#reply')}.textContent.length > 6`), 40000);
+  await card.shot('card-reply.png');
+  const before = file().filter(i => i.done).length;
+  await card.run(`${$('.glance-row input')}.click()`);
+  await until('小卡勾選', async () => file().filter(i => i.done).length === before + 1);
+  await card.run(`${$('#undo')}.click()`);
+  await until('小卡復原', async () => file().filter(i => i.done).length === before);
+
+  // notes save themselves, also when the card closes at once
+  const noteFile = () => JSON.parse(readFileSync(path.join(profile, 'assistant', 'notes.json'), 'utf8')).notes;
+  await card.run(`${$('[data-tab=notes]')}.click()`);
+  await card.type('草稿第一行'); await card.key('Enter', 13); await card.type('第二行');
+  await until('自動存檔', async () => noteFile()[0].text === '草稿第一行\n第二行');
+  await card.shot('notes.png');
+  await card.type('，補一句'); await card.key('Escape', 27);
+  await until('收起前存檔', async () => noteFile()[0].text.endsWith('補一句'));
+  await card.run(`${$('.notes-bar .del')}.click()`); await until('刪除筆記', async () => noteFile().length === 0);
+  await card.key('z', 90); // plain z types; the real shortcut follows
+  await card.run(`${$('.notes textarea')}.value = ''; dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))`);
+  await until('復原筆記', async () => noteFile().some(n => n.text.startsWith('草稿')));
+
+  // resting the mouse on the pet: it says what is next, and the number is there
+  await sleep(300);
+  await until('停留時說代辦', async () => { await pet.run('petHost.hover()'); return pet.run(`/今天要顧|手上有/.test(document.querySelector('.avatar-speech.show')?.textContent)`); }, 15000);
+  assert.equal(await pet.run(`document.querySelector('#badge').hidden`), false);
+  await sleep(400); await pet.shot('hover.png');
+  assert.deepEqual(card.errors, []);
+
   // closing and opening keeps everything
   assert.deepEqual(p.errors, []); assert.deepEqual(pet.errors, []);
   await p.run('window.close()'); await sleep(500); p = await open();
-  await until('重新開啟', () => p.run(`document.querySelectorAll('.todo-row').length === 3 && ${$('#settings')}.hidden`));
+  await until('重新開啟', () => p.run(`document.querySelectorAll('.todo-row').length === ${file().filter(i => !i.done).length} && ${$('#settings')}.hidden`));
   assert.equal(await p.run('typeof require'), 'undefined');
   console.log('OK');
   await Promise.race([pet.cdp('Browser.close'), sleep(5000)]);

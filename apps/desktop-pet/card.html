@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>嘟嚕小卡</title>
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="../../features/todo/glance.css">
+<link rel="stylesheet" href="../../features/notes/view.css">
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<div id="card">
+  <nav>
+    <button type="button" class="tab" data-tab="todo" aria-pressed="true">代辦</button>
+    <button type="button" class="tab" data-tab="notes" aria-pressed="false">筆記</button>
+    <span class="space"></span>
+    <button type="button" class="link" id="all">全部與設定</button>
+  </nav>
+  <section id="todo">
+    <textarea id="text" rows="1" maxlength="4000" aria-label="記一件事或問嘟嚕" placeholder="記一件事，或問「這週要做什麼」"></textarea>
+    <div id="reply" role="status" hidden><p></p><button type="button" id="undo">復原</button></div>
+    <div id="glance"></div>
+  </section>
+  <section id="notes" hidden></section>
+  <footer id="hint"></footer>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="card.js"></script>
+</body>
+</html>

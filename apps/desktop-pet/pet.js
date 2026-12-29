@@ -10,7 +10,7 @@ import { U } from '../../packages/core/face.js';
 const host = window.petHost || {
   settings: async () => ({ mode: new URLSearchParams(location.search).get('mode') || '2d', size: 1 }),
   saveSnapshot() {}, setBody() {}, setAsleep() {}, setIgnoreMouse() {}, walkBy() {}, dragStart() {}, dragEnd() {},
-  setMenuModel() {}, openPanel() {}, showMenu() {}, onCommand() {},
+  setMenuModel() {}, openCard() {}, hover() {}, showMenu() {}, onCommand() {},
 };
 
 const settings = await host.settings();
@@ -54,7 +54,8 @@ function onCharacter(x, y) {
   return px[3] > 200; // the ground shadow is fainter
 }
 let over = false, down = null;
-const setOver = v => { if (v !== over && !down) { over = v; hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
+let restTimer;
+const setOver = v => { if (v !== over && !down) { over = v; clearTimeout(restTimer); if (v) restTimer = setTimeout(() => { if (over && !down) host.hover(); }, 700); hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
 addEventListener('mousemove', e => { if (!down) setOver(onCharacter(e.clientX, e.clientY)); }); // the browser sends at most one per frame
 document.documentElement.addEventListener('mouseleave', () => setOver(false));
 
@@ -73,7 +74,7 @@ function release(e) {
   if (!down) return;
   const { dragging } = down;
   down = null; hit.style.cursor = over ? 'grab' : '';
-  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') { brain.poke(); host.openPanel(); }
+  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') { brain.poke(); host.openCard(); }
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.addEventListener(type, release);
 hit.addEventListener('contextmenu', e => { e.preventDefault(); if (over) host.showMenu(); });
@@ -101,7 +102,15 @@ function measureBody() {
   const [l, t] = at(-half, top), [r, b] = at(half, 0), lim = v => Math.max(0, Math.min(1, v));
   body = { left: lim((l - st.x) / st.width), right: lim((r - st.x) / st.width), top: lim((t - st.y) / st.height), bottom: lim((b - st.y) / st.height) };
   host.setBody(body);
+  placeBadge();
 }
+/** A number at the top of the head, given by the shell. */
+const badge = document.getElementById('badge');
+function placeBadge() {
+  const st = box.getBoundingClientRect(), mid = (body.left + body.right) / 2;
+  badge.style.left = st.x + st.width * (mid + (body.right - mid) * 0.55) + 'px'; badge.style.top = st.y + st.height * (body.top + 0.03) + 'px';
+}
+placeBadge();
 let bodyTimer;
 const measureSoon = () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(measureBody, 1500); }; // the 3D camera eases to its new place first
 
@@ -161,6 +170,7 @@ const MOODS = {
   happy: { expression: 'happy', action: 'nod' },
   cheer: { expression: 'starry', action: 'cheer' },
   confused: { expression: 'confused' },
+  tell: { ms: 7000 },
   remind: { expression: 'surprised', action: 'wave', ms: 8000 },
 };
 function showMood({ mood, say }) {
@@ -168,7 +178,7 @@ function showMood({ mood, say }) {
   if (!m) return;
   av.setExpression(m.expression ?? av.expression, m.expression ? { duration: m.ms ?? 3000 } : undefined);
   if (m.action) av.play(m.action);
-  if (say) av.say(say, 10000);
+  if (say) av.say(say, Math.max(m.ms ?? 0, 6000));
 }
 
 host.onCommand(async cmd => {
@@ -176,6 +186,7 @@ host.onCommand(async cmd => {
   if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
   if (cmd.type === 'size') { size = cmd.size; return; }
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
+  if (cmd.type === 'badge') { badge.hidden = !cmd.count; badge.textContent = cmd.count > 99 ? '99+' : cmd.count; return; }
   brain.wake();
   switch (cmd.type) {
     case 'mood': showMood(cmd); break;

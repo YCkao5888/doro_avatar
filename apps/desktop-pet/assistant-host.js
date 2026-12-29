@@ -1,10 +1,14 @@
 // Runs the assistant and its features in the main process: files, model settings, the
-// window, and reminders. The pet only hears about moods (see onMood), never about to-dos.
+// windows (a small card for every day, a large one to organise), the shortcut and reminders. The pet only hears about moods (see onMood), never about to-dos.
 
-const { BrowserWindow, Notification, clipboard, ipcMain, powerMonitor, safeStorage, screen } = require('electron');
+const { BrowserWindow, Notification, globalShortcut, clipboard, ipcMain, powerMonitor, safeStorage, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+
+// Not Alt+Shift+...: Windows uses that to switch the input language.
+const HOTKEYS = ['Control+Alt+D', 'Control+Alt+Space', 'Control+Shift+Space', 'F8', 'off'];
+const hotkeyLabel = k => (k === 'off' ? '不使用' : k.replace('Control', 'Ctrl'));
 
 /** JSON file that is never half written. A damaged one is kept aside instead of being overwritten. */
 function jsonFile(file) {
@@ -24,21 +28,22 @@ function jsonFile(file) {
 }
 
 /**
- * @param {{root: string, origin: string, dir: string, icon: string, anchor: () => Electron.Rectangle, onMood: (mood: string, say?: string) => void}} o
- *   root: folder with the web files; dir: where the data is kept; anchor: the pet's window, to open next to it
+ * @param {{root: string, origin: string, dir: string, icon: string, anchor: () => Electron.Rectangle,
+ *   onMood: (mood: string, say?: string) => void, onBadge: (count: number) => void}} o
+ *   root: folder with the web files; dir: where the data is kept; anchor: where the pet stands, to open next to it
  */
-async function createAssistantHost({ root, origin, dir, icon, anchor, onMood }) {
+async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, onBadge }) {
   const load = p => import(pathToFileURL(path.join(root, p)).href);
-  const [{ createAssistant }, { createClient, cleanBaseUrl }, { createTodoFeature }] = await Promise.all(
-    ['packages/assistant/assistant.js', 'packages/assistant/openai-client.js', 'features/todo/feature.js'].map(load));
+  const [{ createAssistant }, { createClient, cleanBaseUrl }, { createTodoFeature }, { focus, glanceText }, { createNotes }] = await Promise.all(
+    ['packages/assistant/assistant.js', 'packages/assistant/openai-client.js', 'features/todo/feature.js', 'features/todo/model.js', 'features/notes/model.js'].map(load));
 
-  let win = null;
-  const tell = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(`assistant:${ch}`, ...a); };
+  let win = null, card = null;
+  const tell = (ch, ...a) => { for (const w of [win, card]) if (w && !w.isDestroyed()) w.webContents.send(`assistant:${ch}`, ...a); };
 
   // ---------- model settings ----------
   const settingsFile = jsonFile(path.join(dir, 'settings.json')), saved = settingsFile.load();
   const text = v => (typeof v === 'string' ? v.trim().slice(0, 500) : '');
-  let config = { baseUrl: cleanBaseUrl(saved?.baseUrl) ?? '', model: text(saved?.model), key: text(saved?.key) };
+  let config = { baseUrl: cleanBaseUrl(saved?.baseUrl) ?? '', model: text(saved?.model), key: text(saved?.key), hotkey: HOTKEYS.includes(saved?.hotkey) ? saved.hotkey : HOTKEYS[0] };
   /** The key is stored encrypted for this user account. */
   const apiKey = () => { try { return config.key ? safeStorage.decryptString(Buffer.from(config.key, 'base64')) : ''; } catch { return ''; } };
   let client = createClient({ ...config, apiKey: apiKey() });
@@ -47,52 +52,129 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood }) 
   const todoFile = jsonFile(path.join(dir, 'todo.json'));
   const todo = createTodoFeature({ data: todoFile.load(), save: d => todoFile.save(d) });
   const assistant = createAssistant({ features: [todo], model: () => client });
-  const state = () => ({ items: todo.store.items, canUndo: todo.store.canUndo });
-  todo.store.onChange(() => tell('state', state()));
+  const noteFile = jsonFile(path.join(dir, 'notes.json'));
+  const notes = createNotes({ data: noteFile.load(), save: d => noteFile.save(d) });
+  let hotkeyOn = false;
+  const state = () => ({ items: todo.store.items, canUndo: todo.store.canUndo, notes: notes.notes, hotkey: hotkeyOn ? hotkeyLabel(config.hotkey) : '' });
+  const badge = () => onBadge(focus(todo.store.items, new Date()).urgent);
+  todo.store.onChange(() => { tell('state', state()); badge(); });
+  notes.onChange(() => tell('state', state()));
 
-  // ---------- window ----------
+  // ---------- the shortcut that works in every program ----------
+  function bindHotkey() {
+    globalShortcut.unregisterAll(); // this app has no others
+    try { hotkeyOn = config.hotkey !== 'off' && globalShortcut.register(config.hotkey, () => toggleCard(true)); } catch { hotkeyOn = false; }
+    tell('state', state());
+    return hotkeyOn || config.hotkey === 'off';
+  }
+
+  // ---------- the small card ----------
+  const CARD = 330, lim = (v, lo, hi) => Math.round(Math.max(lo, Math.min(Math.max(lo, hi), v)));
+  const secure = { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false };
+  let cardHeight = 200, cardGone = 0, cardAt = null;
+  function guard(w) {
+    w.removeMenu();
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.on('will-navigate', e => e.preventDefault());
+  }
+  /** Next to the pet, growing upwards; on the display in use when the pet is on another one. */
+  function placeCard() {
+    const a = anchor(), pet = screen.getDisplayMatching(a), here = cardAt ?? pet, area = here.workArea;
+    const height = Math.min(cardHeight, area.height);
+    if (here.id !== pet.id) return card.setBounds({ x: Math.round(area.x + (area.width - CARD) / 2), y: Math.round(area.y + area.height / 4), width: CARD, height });
+    const left = a.x + a.width / 2 > area.x + area.width / 2;
+    card.setBounds({ x: lim(left ? a.x - CARD - 4 : a.x + a.width + 4, area.x, area.x + area.width - CARD), y: lim(a.y + a.height - height, area.y, area.y + area.height - height), width: CARD, height });
+  }
+  /** Hiding alone can leave the keyboard with the hidden card. Lowered first, the window right below it is the one used before. */
+  function hideCard() {
+    if (!card?.isVisible()) return;
+    cardGone = Date.now();
+    if (card.isFocused()) { card.setAlwaysOnTop(false); card.blur(); }
+    card.hide();
+  }
+  /** Made in advance: a window that is still loading when the shortcut is pressed does not get the keyboard. */
+  function makeCard() {
+    const c = card = new BrowserWindow({
+      width: CARD, height: cardHeight, title: '嘟嚕小卡', show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      skipTaskbar: true, alwaysOnTop: true, webPreferences: secure,
+    });
+    guard(c);
+    c.on('blur', () => { if (Date.now() - cardShown > 250) hideCard(); }); // the focus may flicker while it opens
+    c.on('closed', () => { card = null; });
+    c.loadURL(`${origin}/apps/desktop-pet/card.html`);
+  }
+  let cardShown = 0;
+  function showCard(byKey) {
+    cardAt = byKey ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : null;
+    if (!card) makeCard();
+    cardShown = Date.now();
+    placeCard(); card.setAlwaysOnTop(true, 'pop-up-menu'); card.show(); card.focus(); tell('card-shown');
+    setTimeout(() => { if (card?.isVisible() && !card.isFocused()) card.focus(); }, 260);
+  }
+  /** A click on the pet first takes the focus from the card, which hides it; that click must not open it again. */
+  function toggleCard(byKey = false) { if (card?.isVisible()) hideCard(); else if (byKey || Date.now() - cardGone > 400) showCard(byKey); }
+
+  // ---------- the large window ----------
   function open({ focus = true } = {}) {
+    hideCard();
     if (win) { if (win.isMinimized()) win.restore(); if (focus) win.show(); else win.showInactive(); return; }
     const a = anchor(), area = screen.getDisplayMatching(a).workArea, width = Math.min(440, area.width), height = Math.min(660, area.height);
     const left = a.x + a.width / 2 > area.x + area.width / 2; // on the roomier side of the pet
-    const lim = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
     win = new BrowserWindow({
       width, height, minWidth: 340, minHeight: 420, title: '嘟嚕的代辦', icon, show: false,
       x: lim(left ? a.x - width : a.x + a.width, area.x, area.x + area.width - width), y: lim(a.y + a.height - height, area.y, area.y + area.height - height),
-      webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+      webPreferences: secure,
     });
-    win.removeMenu();
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', e => e.preventDefault());
+    guard(win);
     win.once('ready-to-show', () => (focus ? win.show() : win.showInactive()));
     win.on('closed', () => { win = null; });
     win.loadURL(`${origin}/apps/desktop-pet/panel.html`);
   }
 
   // ---------- reminders ----------
+  let quiet = 0; // until then nothing else may replace what the pet is saying
   function checkReminders() {
     let due;
     try { due = todo.store.takeDue(); } catch (e) { return console.error('提醒檢查失敗', e); }
     if (!due.length) return;
     const names = due.slice(0, 5).map(i => i.title), more = due.length > 5 ? `…等 ${due.length} 件` : '';
     const line = `${due.length === 1 ? `該做「${names[0]}」囉！` : `有 ${due.length} 件事時間到了：\n${names.join('\n')}${more}`}`;
+    quiet = Date.now() + 12000;
     onMood('remind', line.length > 80 ? `有 ${due.length} 件事時間到了喔！` : line);
     tell('say', `⏰ ${line}`);
-    const fallback = () => { open({ focus: false }); }; // the system shows no notifications
+    const fallback = () => showCard(false); // the system shows no notifications
     if (!Notification.isSupported()) return fallback();
     const n = new Notification({ title: '嘟嚕提醒你', body: names.join('\n') + more, icon });
-    notes.add(n); // keep it alive, or a click after garbage collection does nothing
-    n.on('click', () => open()); n.on('failed', fallback); n.on('close', () => notes.delete(n));
+    shownNotes.add(n); // keep it alive, or a click after garbage collection does nothing
+    n.on('click', () => showCard(false)); n.on('failed', fallback); n.on('close', () => shownNotes.delete(n));
     n.show();
   }
-  const notes = new Set();
-  const timer = setInterval(checkReminders, 10000);
+  const shownNotes = new Set();
+  // ---------- telling without being asked ----------
+  const dayFile = jsonFile(path.join(dir, 'state.json'));
+  let told = dayFile.load()?.told ?? '', lastDay = '';
+  /** Once a day, when someone is at the computer: what is up today. */
+  function daily() {
+    const now = new Date(), day = now.toDateString();
+    if (day !== lastDay) { lastDay = day; badge(); tell('state', state()); } // "today" has moved on
+    if (told === day || Date.now() < quiet || now.getHours() < 6 || powerMonitor.getSystemIdleTime() > 60) return;
+    told = day; dayFile.save({ told });
+    const line = glanceText(todo.store.items, now);
+    if (line) { quiet = Date.now() + 8000; onMood('tell', line); }
+  }
+  /** The mouse rests on the pet: it says what is next. Not again and again. */
+  function glance() {
+    if (card?.isVisible() || Date.now() < quiet) return;
+    const line = glanceText(todo.store.items, new Date());
+    if (line) { quiet = Date.now() + 8000; onMood('tell', line); }
+  }
+  const timer = setInterval(() => { checkReminders(); badge(); daily(); }, 10000);
   powerMonitor.on('resume', checkReminders);
   setTimeout(checkReminders, 3000); // what came due while the pet was not running
 
   // ---------- messages from the window ----------
   const handle = (ch, fn) => ipcMain.handle(`assistant:${ch}`, (e, ...a) => {
-    if (!win || e.senderFrame !== win.webContents.mainFrame || e.senderFrame.origin !== origin) throw new Error('not allowed');
+    if (![win, card].some(w => w && e.senderFrame === w.webContents.mainFrame) || e.senderFrame.origin !== origin) throw new Error('not allowed');
     return fn(...a);
   });
   handle('state', state);
@@ -107,10 +189,22 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood }) 
   handle('ask', async t => {
     onMood('think');
     const r = await assistant.ask(t);
-    onMood(r.mood ?? 'calm');
+    const watching = card?.isVisible() || win?.isVisible();
+    onMood(r.mood ?? 'calm', watching ? undefined : r.text.length > 90 ? r.text.slice(0, 88) + '…' : r.text); // sent and closed: the pet answers
     return r;
   });
-  handle('settings', () => ({ baseUrl: config.baseUrl, model: config.model, hasKey: !!config.key }));
+  const attempt = fn => { try { fn(); return null; } catch (e) { return e.message; } };
+  handle('put-note', (id, t) => attempt(() => notes.put(id, t)));
+  handle('remove-note', id => notes.remove(id));
+  handle('restore-note', () => notes.restore());
+  handle('open-panel', () => open());
+  handle('close-card', hideCard);
+  handle('card-height', h => {
+    if (!Number.isFinite(h)) return;
+    cardHeight = lim(h, 80, 620);
+    if (card?.isVisible()) placeCard();
+  });
+  handle('settings', () => ({ hotkey: config.hotkey, hotkeys: HOTKEYS.map(k => [k, hotkeyLabel(k)]), baseUrl: config.baseUrl, model: config.model, hasKey: !!config.key }));
   /** The saved key is used only for the saved server, so a new address cannot receive it. */
   const keyFor = s => text(s?.apiKey) || (cleanBaseUrl(s?.baseUrl) === config.baseUrl ? apiKey() : '');
   handle('test-model', async s => {
@@ -122,13 +216,16 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood }) 
     if (baseUrl === null) return '位址要以 http:// 或 https:// 開頭';
     const key = keyFor(s);
     if (key && !safeStorage.isEncryptionAvailable()) return '這台電腦無法安全儲存金鑰';
-    config = { baseUrl, model: text(s.model), key: key ? safeStorage.encryptString(key).toString('base64') : '' };
+    config = { baseUrl, model: text(s.model), key: key ? safeStorage.encryptString(key).toString('base64') : '', hotkey: HOTKEYS.includes(s.hotkey) ? s.hotkey : config.hotkey };
     settingsFile.save(config);
     client = createClient({ ...config, apiKey: key });
-    return null;
+    return bindHotkey() ? null : `已儲存，但 ${hotkeyLabel(config.hotkey)} 被其他程式占用，請換一組快捷鍵`;
   });
 
-  return { open, dispose() { clearInterval(timer); powerMonitor.off('resume', checkReminders); } };
+  if (!bindHotkey()) console.warn('快捷鍵被其他程式占用', config.hotkey);
+  badge();
+  const cardTimer = setTimeout(() => { if (!card) makeCard(); }, 1500); // after the pet itself has started
+  return { open, toggleCard, glance, refresh: badge, hotkey: () => (hotkeyOn ? hotkeyLabel(config.hotkey) : ''), dispose() { globalShortcut.unregisterAll(); clearInterval(timer); clearTimeout(cardTimer); powerMonitor.off('resume', checkReminders); } };
 }
 
 module.exports = { createAssistantHost, jsonFile };
