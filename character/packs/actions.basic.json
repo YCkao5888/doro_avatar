@@ -158,5 +158,24 @@
       { "t": 0.5, "squash": 0.91 },
       { "t": 1,   "squash": 0.93 }
     ]
+  },
+  "eat": {
+    "name": "吃東西", "duration": 0.6, "loop": true, "look": false,
+    "keys": [
+      { "t": 0,   "squash": 1,    "pitch": 0, "armL": 70, "armR": 70, "gill": -0.2, "tail": 8 },
+      { "t": 0.3, "squash": 0.95, "pitch": 4, "armL": 82, "armR": 82, "gill": 0.5 },
+      { "t": 0.5, "tail": -8 },
+      { "t": 0.6, "squash": 1.02, "pitch": 0, "armL": 72, "armR": 72, "gill": 0 },
+      { "t": 1,   "squash": 1,    "pitch": 0, "armL": 70, "armR": 70, "gill": -0.2, "tail": 8 }
+    ]
+  },
+  "nuzzle": {
+    "name": "撒嬌", "duration": 1.4, "loop": false, "look": false, "expression": "bliss",
+    "keys": [
+      { "t": 0,    "tilt": 0,  "squash": 1,    "gill": 0,   "armL": 5,  "armR": 5 },
+      { "t": 0.25, "tilt": -7, "squash": 0.93, "gill": 0.7, "armL": 18, "armR": 18, "tail": 14 },
+      { "t": 0.6,  "tilt": 7,  "squash": 0.93, "gill": 0.7, "armL": 18, "armR": 18, "tail": -14 },
+      { "t": 1,    "tilt": 0,  "squash": 1,    "gill": 0,   "armL": 5,  "armR": 5,  "tail": 0 }
+    ]
   }
 }

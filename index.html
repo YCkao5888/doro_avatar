@@ -18,7 +18,7 @@
   h1{margin:0;font-size:30px}
   header p{margin:0;flex:1 1 260px}
   .play{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;margin-top:12px;align-items:center}
-  #stage{height:min(56vh,460px);min-height:300px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  #stage{height:min(56vh,460px);min-height:300px;cursor:pointer;touch-action:pan-y pinch-zoom;-webkit-tap-highlight-color:transparent}
   fieldset{border:0;margin:0 0 14px;padding:0}
   legend{padding:0 0 4px;font-weight:700}
   .row{display:flex;flex-wrap:wrap;gap:6px}
@@ -34,10 +34,11 @@
 </head>
 <body>
 <main>
-  <header><h1>嘟嚕 Doro</h1><p>點牠一下，或把滑鼠停在旁邊，等牠慢慢看過來。</p></header>
+  <header><h1>嘟嚕 Doro</h1><p>點牠一下、來回摸摸牠的頭，或餵牠吃點東西。</p></header>
   <div class="play">
     <div id="stage" role="img" aria-label="嘟嚕，圓滾滾的泥沼蠑螈"></div>
     <div>
+      <fieldset><legend>餵食</legend><div class="row" id="foods"></div></fieldset>
       <fieldset><legend>做動作</legend><div class="row" id="actions"></div></fieldset>
       <fieldset><legend>穿戴</legend><div class="row" id="items"></div></fieldset>
       <fieldset><legend>配色</legend><div class="row" id="themes"></div></fieldset>
@@ -54,14 +55,22 @@
 </main>
 <script type="module">
 import { AvatarView } from './packages/ui/view.js';
-import { PetBrain } from './packages/core/behavior.js';
+import { PetBrain, StrokeSensor } from './packages/core/behavior.js';
 
 const $ = id => document.getElementById(id);
 const view = await AvatarView.create($('stage'), { mode: '2d', followPointer: true, maxFps: 60, pixelRatioCap: 2, bleed: { top: 0.2, side: 0.1 }, speechOptions: { top: '16%' } });
 const pet = view.avatar, { actions, equipment, themes } = pet.character;
 const brain = new PetBrain(pet, { canWalk: false });
 brain.start();
-$('stage').onclick = () => brain.poke();
+const strokes = new StrokeSensor();
+let stroked = 0;
+$('stage').onclick = () => { if (performance.now() - stroked > 600) brain.poke(); };
+$('stage').onpointermove = e => { // back and forth over the head, with the mouse or a finger
+  const r = $('stage').getBoundingClientRect(), x = (e.clientX - r.x - r.width / 2) / r.height, y = (e.clientY - r.y) / r.height;
+  if (Math.abs(x) > 0.42 || y < 0.1 || y > 0.72) return strokes.reset();
+  if (strokes.feed(e.clientX)) { stroked = performance.now(); brain.stroke(); }
+};
+$('stage').onpointerdown = $('stage').onpointerleave = () => strokes.reset();
 
 function buttons(box, list, click) {
   for (const [id, label, color] of list) {
@@ -73,8 +82,10 @@ function buttons(box, list, click) {
 }
 const press = (box, on) => { for (const b of $(box).children) b.setAttribute('aria-pressed', String(on(b.dataset.id))); };
 
-const MOVES = { wave: 'happy', dance: 'happy', headache: 'confused', jump: 'surprised', spin: 'dizzy', sleep: 'sleepy' };
+buttons('foods', Object.entries(equipment).filter(([, it]) => it.food).map(([id, it]) => [id, it.name]), id => { clearTimeout(rest); brain.eat(id); });
+
 let rest;
+const MOVES = { wave: 'happy', dance: 'happy', headache: 'confused', jump: 'surprised', spin: 'dizzy', sleep: 'sleepy' };
 buttons('actions', Object.keys(MOVES).filter(a => actions[a]).map(a => [a, actions[a].name]), id => {
   clearTimeout(rest);
   pet.setExpression(MOVES[id], { duration: 3500 }); pet.play(id);

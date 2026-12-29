@@ -27,6 +27,11 @@ const FACE = {
 };
 const EYE_Y = -4;
 
+/** Food is held just below the mouth (px from the face center). */
+export const FOOD_Y = FACE.mouthY + 5;
+/** Size of food that is partly eaten: item param `left`, 1..0. */
+export const foodScale = (params = {}) => 0.4 + 0.6 * Math.max(0, Math.min(1, params.left ?? 1));
+
 /** Positions the rest of the character depends on (glasses, hands): eye center and widest eye half width, px. */
 export function faceLayout(body) {
   // keep the eyes on the head when the body is slim

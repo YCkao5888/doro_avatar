@@ -309,7 +309,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   if (!bindHotkey()) console.warn('快捷鍵被其他程式占用', config.hotkey);
   badge();
   const cardTimer = setTimeout(() => { if (!card) makeCard(); }, 1500); // after the pet itself has started
-  return { open, toggleCard, glance, showReview() { reviewWaiting = true; showCard(false); }, refresh: badge, hotkey: () => (hotkeyOn ? hotkeyLabel(config.hotkey) : ''), dispose() { globalShortcut.unregisterAll(); clearInterval(loop); clearInterval(calendarTimer); clearTimeout(cardTimer); powerMonitor.off('resume', checkReminders); } };
+  return { open, toggleCard, glance, cardOpen: () => !!card?.isVisible(), showReview() { reviewWaiting = true; showCard(false); }, refresh: badge, hotkey: () => (hotkeyOn ? hotkeyLabel(config.hotkey) : ''), dispose() { globalShortcut.unregisterAll(); clearInterval(loop); clearInterval(calendarTimer); clearTimeout(cardTimer); powerMonitor.off('resume', checkReminders); } };
 }
 
 module.exports = { createAssistantHost, jsonFile };

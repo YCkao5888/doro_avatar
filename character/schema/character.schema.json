@@ -55,7 +55,7 @@
         "action": { "type": "string" },
         "equipment": {
           "type": "object",
-          "properties": { "head": {}, "face": {}, "neck": {}, "back": {}, "handR": {}, "handL": {} },
+          "properties": { "head": {}, "face": {}, "neck": {}, "back": {}, "handR": {}, "handL": {}, "mouth": {} },
           "additionalProperties": false
         },
         "itemParams": { "type": "object" }

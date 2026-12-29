@@ -1,7 +1,7 @@
 {
   "name": "avatar-desktop-pet",
   "productName": "Doro Pet",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
   "author": "YCKAO & Ellie",
   "private": true,
@@ -12,6 +12,7 @@
     "smoke": "node test/smoke.mjs",
     "smoke:assistant": "node test/assistant.mjs",
     "smoke:bubble": "electron test/bubble.js",
+    "smoke:play": "electron test/play.js && electron test/play-app.js",
     "icons": "electron scripts/make-icons.js",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never"
@@ -27,7 +28,7 @@
     "appId": "local.avatar.doropet",
     "productName": "Doro Pet",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "lib.js", "assistant-host.js", "calendar-source.js", "calendar-outlook.js", "calendar-ical.js", "panel-preload.js", "icons/*"],
+    "files": ["main.js", "preload.js", "lib.js", "play.js", "assistant-host.js", "calendar-source.js", "calendar-outlook.js", "calendar-ical.js", "panel-preload.js", "icons/*"],
     "extraResources": [
       { "from": "../../packages", "to": "web/packages", "filter": ["**/*", "!**/test/**"] },
       { "from": "../../features", "to": "web/features", "filter": ["**/*", "!**/test/**"] },
@@ -35,7 +36,7 @@
       { "from": "../../CHANGELOG.md", "to": "web/CHANGELOG.md" },
       { "from": "../../LICENSE", "to": "web/LICENSE" },
       { "from": "../../THIRD_PARTY_NOTICES.md", "to": "web/THIRD_PARTY_NOTICES.md" },
-      { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js", "panel.html", "panel.js", "panel.css", "card.html", "card.js", "card.css"] }
+      { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js", "panel.html", "panel.js", "panel.css", "card.html", "card.js", "card.css", "food.html", "food.js"] }
     ],
     "electronLanguages": ["zh-TW", "zh_TW", "en-US", "en"],
     "win": {

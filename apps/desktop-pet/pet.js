@@ -2,7 +2,7 @@
 // window.petHost), which is handy for debugging: open /apps/desktop-pet/pet.html.
 
 import { AvatarView } from '../../packages/ui/view.js';
-import { PetBrain } from '../../packages/core/behavior.js';
+import { PetBrain, StrokeSensor } from '../../packages/core/behavior.js';
 import { SLOTS, SLOT_LABELS } from '../../packages/core/character.js';
 import { bodyLayout, gillFingers } from '../../packages/core/body-shape.js';
 import { U } from '../../packages/core/face.js';
@@ -10,7 +10,7 @@ import { U } from '../../packages/core/face.js';
 const host = window.petHost || {
   settings: async () => ({ mode: new URLSearchParams(location.search).get('mode') || '2d', size: 1 }),
   saveSnapshot() {}, setBody() {}, setAsleep() {}, setIgnoreMouse() {}, walkBy() {}, dragStart() {}, dragEnd() {},
-  setMenuModel() {}, openCard() {}, hover() {}, showMenu() {}, onCommand() {},
+  setMenuModel() {}, openCard() {}, hover() {}, stopPlay() {}, showMenu() {}, onCommand() {},
 };
 
 const settings = await host.settings();
@@ -59,9 +59,17 @@ function onCharacter(x, y) {
   return px[3] > 200; // the ground shadow is fainter
 }
 let over = false, down = null;
-let restTimer;
-const setOver = v => { if (v !== over && !down) { over = v; clearTimeout(restTimer); if (v) restTimer = setTimeout(() => { if (over && !down) host.hover(); }, 700); hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
-addEventListener('mousemove', e => { if (!down) setOver(onCharacter(e.clientX, e.clientY)); }); // the browser sends at most one per frame
+let restTimer, rested = false, stroked = -Infinity; // stroked: when, last
+const strokes = new StrokeSensor(); // slipping off the edge for a moment while stroking is not a new visit, see setOver
+/** Moving back and forth on the head strokes it; holding still makes it say what is up, once per visit. */
+function touch(x, y) {
+  clearTimeout(restTimer);
+  const st = box.getBoundingClientRect(), v = (y - st.y) / st.height;
+  if (v < body.top + (body.bottom - body.top) * 0.55 && strokes.feed(x)) { rested = true; stroked = performance.now(); brain.stroke(); }
+  if (!rested) restTimer = setTimeout(() => { if (over && !down && !brain.eating && !brain.travelling) { rested = true; host.hover(); } }, 700);
+}
+const setOver = v => { if (v !== over && !down) { over = v; clearTimeout(restTimer); rested = performance.now() - stroked < 1500; hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
+addEventListener('mousemove', e => { if (!down) { setOver(onCharacter(e.clientX, e.clientY)); if (over) touch(e.clientX, e.clientY); } }); // the browser sends at most one per frame
 document.documentElement.addEventListener('mouseleave', () => setOver(false));
 
 hit.addEventListener('pointerdown', e => {
@@ -79,7 +87,10 @@ function release(e) {
   if (!down) return;
   const { dragging } = down;
   down = null; hit.style.cursor = over ? 'grab' : '';
-  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') { brain.poke(); host.openCard(); }
+  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') {
+    if (brain.following) { host.stopPlay(); av.setExpression('happy', { duration: 2000 }); av.say('好，我待在這裡'); return; }
+    brain.poke(); host.openCard();
+  }
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.addEventListener(type, release);
 hit.addEventListener('contextmenu', e => { e.preventDefault(); if (over) host.showMenu(); });
@@ -147,26 +158,32 @@ const currentTheme = () => Object.keys(C.themes).find(id => Object.entries(theme
 
 let sent = '';
 function sendMenuModel() {
+  if (brain.eating) return; // food in the mouth is not something it wears
   const model = {
     expressions: Object.entries(C.expressions).map(([id, e]) => [id, e.name || id]),
     actions: Object.entries(C.actions).map(([id, a]) => [id, a.name || id]),
     themes: Object.entries(C.themes).map(([id, t]) => [id, t.name || id]),
     slots: SLOTS.map(slot => ({
       slot, label: SLOT_LABELS[slot] || slot,
-      items: Object.entries(C.equipment).filter(([, it]) => it.slots.includes(slot)).map(([id, it]) => [id, it.name || id]),
+      items: Object.entries(C.equipment).filter(([, it]) => it.slots.includes(slot) && !it.food).map(([id, it]) => [id, it.name || id]),
     })).filter(s => s.items.length),
+    foods: Object.entries(C.equipment).filter(([, it]) => it.food).map(([id, it]) => [id, it.name || id]),
     state: { equipment: av.equipment, expression: av.expression, theme: currentTheme(), mode: view.mode },
   };
   const key = JSON.stringify(model);
   if (key !== sent) { sent = key; host.setMenuModel(model); }
 }
 let saved = JSON.stringify(av.snapshot());
+function keep() {
+  const snap = av.snapshot(), key = JSON.stringify(snap);
+  if (key !== saved) { saved = key; host.saveSnapshot(snap); } // temporary faces do not change the snapshot
+}
 av.addEventListener('change', e => {
   if (!['equipment', 'body', 'expression'].includes(e.detail.type)) return;
   sendMenuModel();
+  if (brain.eating) return;
   if (e.detail.type !== 'expression') measureSoon();
-  const snap = av.snapshot(), key = JSON.stringify(snap);
-  if (key !== saved) { saved = key; host.saveSnapshot(snap); } // temporary faces do not change the snapshot
+  keep();
 });
 sendMenuModel();
 measureSoon();
@@ -195,6 +212,13 @@ host.onCommand(async cmd => {
   if (cmd.type === 'size') { size = cmd.size; placeStage(); placeBadge(); return; }
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
   if (cmd.type === 'badge') { badge.hidden = !cmd.text; badge.textContent = cmd.text; badge.classList.toggle('calm', !!cmd.calm); return; }
+  if (cmd.type === 'follow') {
+    brain.following = cmd.on; brain.wake();
+    if (cmd.on) av.say('要去哪裡？我跟著你'); else if (av.action === 'sit' && !brain.quiet) av.play('idle');
+    return;
+  }
+  if (cmd.type === 'go') return brain.go(cmd.dir);
+  if (cmd.type === 'arrive') return brain.arrive();
   if (cmd.type === 'quiet') {
     if (cmd.on === brain.quiet) return;
     brain.wake(); brain.quiet = cmd.on;
@@ -204,6 +228,8 @@ host.onCommand(async cmd => {
   brain.wake();
   switch (cmd.type) {
     case 'mood': showMood(cmd); break;
+    case 'spot': av.setExpression('starry', { duration: 2500 }); av.say(`是${C.equipment[cmd.id].name}！`); break;
+    case 'eat': brain.eat(cmd.id).then(() => { sendMenuModel(); if (!brain.eating) keep(); }); break; // whatever else was changed meanwhile
     case 'expression': av.setExpression(cmd.id); break;
     case 'action': av.play(cmd.id); break;
     case 'equip': av.equip(cmd.slot, cmd.id); break;

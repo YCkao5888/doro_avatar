@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN, BUBBLE } = require('./lib.js');
+const { createPlay } = require('./play.js');
 const { createAssistantHost } = require('./assistant-host.js');
 
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
@@ -16,6 +17,7 @@ const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'pet-settings.jso
 
 let assistant = null;
 let win, tray, settings, origin, dragTimer, saveTimer, menuModel = null;
+let play = null, foodWin = null, focusing = false;
 let gazeTimer = null, gazeAt = null, asleep = false;
 
 // ---------- settings ----------
@@ -44,7 +46,7 @@ function moveTo(x, y) {
   win.setBounds(windowRect(settings.x, settings.y, settings.size));
   save();
 }
-const keepVisible = () => { if (win && !dragTimer) moveTo(...clamp(settings.x, settings.y)); };
+const keepVisible = () => { if (win && !dragTimer && !play?.moving) moveTo(...clamp(settings.x, settings.y)); };
 
 function createWindow() {
   if (settings.x === null || settings.y === null) {
@@ -72,8 +74,8 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.once('ready-to-show', () => win.showInactive());
-  for (const [ev, on] of [['show', true], ['hide', false]]) win.on(ev, () => { refreshMenu(); send({ type: 'visible', on }); updateGaze(); });
-  win.on('closed', () => { win = null; stopDrag(); }); // stopDrag also ends the gaze timer
+  for (const [ev, on] of [['show', true], ['hide', false]]) win.on(ev, () => { if (!on) play.stop(); refreshMenu(); send({ type: 'visible', on }); updateGaze(); });
+  win.on('closed', () => { win = null; play.stop(); stopDrag(); }); // stopDrag also ends the gaze timer
   win.loadURL(`${origin}/apps/desktop-pet/pet.html`);
 }
 
@@ -85,6 +87,31 @@ function setSize(size) {
   settings.size = size;
   moveTo(...clamp(settings.x + STAGE.width * less / 2, settings.y + STAGE.height * less)); // keep the feet in place
   send({ type: 'size', size });
+}
+
+// ---------- playing: follow the mouse, food ----------
+/** A small window with the food at the mouse. It takes the click that puts it down, and none after that. */
+function openFood(id, at) {
+  const size = Math.round(64 * Math.max(0.8, settings.size)), box = p => ({ x: Math.round(p.x - size / 2), y: Math.round(p.y - size / 2), width: size, height: size });
+  const w = foodWin = new BrowserWindow({
+    ...box(at), title: '嘟嚕的食物', show: false, transparent: true, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    hasShadow: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, acceptFirstMouse: true, ...(MAC ? { type: 'panel' } : {}),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+  });
+  w.setAlwaysOnTop(true, 'pop-up-menu');
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', e => e.preventDefault());
+  w.once('ready-to-show', () => w.showInactive());
+  w.on('closed', () => { if (foodWin === w) foodWin = null; });
+  w.loadURL(`${origin}/apps/desktop-pet/food.html?id=${encodeURIComponent(id)}`);
+  const live = fn => (...a) => { if (!w.isDestroyed()) fn(...a); };
+  return { move: live(p => w.setBounds(box(p))), drop: live(() => { w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, 'floating'); win?.moveTop(); }), close: live(() => w.destroy()) };
+}
+function createPlaying() {
+  return createPlay({
+    pet: () => settings, move: moveTo, areas: () => screen.getAllDisplays().map(d => d.workArea), cursor: () => screen.getCursorScreenPoint(), send, openFood,
+    held: () => !!dragTimer || !!assistant?.cardOpen(), onChange: () => refreshMenu(), onIdle: keepVisible,
+  });
 }
 
 // ---------- looking at the mouse ----------
@@ -129,6 +156,8 @@ function buildMenu() {
     { label: `快速記下／看代辦${assistant?.hotkey() ? `（${assistant.hotkey()}）` : ''}`, enabled: !!assistant, click: () => assistant.toggleCard() },
     { label: '今天的回顧', enabled: !!assistant, click: () => assistant.showReview() },
     { label: '整理代辦與設定…', enabled: !!assistant, click: () => assistant.open() },
+    { label: '餵食', submenu: (m.foods || []).map(([id, name]) => ({ label: name, click: () => play.carry(id) })) },
+    { label: '跟著滑鼠走', type: 'checkbox', checked: play.following, enabled: !focusing, click: i => play.follow(i.checked) },
     { label: '說句話', click: () => send({ type: 'talk' }) },
     { type: 'separator' },
     { label: '表情', submenu: radios(m.expressions, m.state.expression, id => ({ type: 'expression', id })) },
@@ -199,13 +228,16 @@ function setupIPC() {
   });
   on('pet:set-ignore', ignore => win.setIgnoreMouseEvents(settings.passThrough || !!ignore, { forward: true }));
   on('pet:walk-by', dx => {
-    if (dragTimer || !Number.isFinite(dx) || Math.abs(dx) > 200) return;
+    if (dragTimer || play.moving || !Number.isFinite(dx) || Math.abs(dx) > 200) return;
     const x = settings.x + dx, to = clamp(x, settings.y);
     moveTo(...to);
     if (to[0] !== Math.round(x)) send({ type: 'edge', dir: Math.sign(dx) });
   });
+  on('pet:stop-play', () => play.stop());
+  ipcMain.on('pet:drop-food', (e, ok) => { if (foodWin && e.senderFrame === foodWin.webContents.mainFrame && e.senderFrame.origin === origin) play.drop(ok === true); });
   on('pet:drag-start', () => {
     if (settings.passThrough) return;
+    if (play.following) play.follow(false);
     const c = screen.getCursorScreenPoint(), dx = settings.x - c.x, dy = settings.y - c.y;
     stopDrag();
     dragTimer = setInterval(() => { const p = screen.getCursorScreenPoint(); moveTo(p.x + dx, p.y + dy); }, 16);
@@ -234,6 +266,7 @@ else {
     session.defaultSession.setPermissionCheckHandler(() => false);
     settings = loadSettings();
     origin = `http://127.0.0.1:${await startServer(ROOT)}`;
+    play = createPlaying();
     setupIPC();
     createWindow();
     createTray();
@@ -241,7 +274,7 @@ else {
       assistant = await createAssistantHost({
         root: ROOT, origin, dir: path.join(app.getPath('userData'), 'assistant'), icon: path.join(__dirname, 'icons', 'tray@2x.png'),
         anchor: () => ({ x: settings.x, y: settings.y, width: Math.round(STAGE.width * settings.size), height: Math.round(STAGE.height * settings.size) }),
-        onBadge: (text, calm) => send({ type: 'badge', text, calm }), onQuiet: on => send({ type: 'quiet', on }), onMood: (mood, say) => send({ type: 'mood', mood, say }),
+        onBadge: (text, calm) => send({ type: 'badge', text, calm }), onQuiet: on => { if (on !== focusing) { focusing = on; if (on && play.following) play.follow(false); refreshMenu(); } send({ type: 'quiet', on }); }, onMood: (mood, say) => send({ type: 'mood', mood, say }),
       });
       refreshMenu();
     } catch (e) { dialog.showErrorBox('代辦功能無法啟動', String(e?.message || e)); } // the pet itself still works

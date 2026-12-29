@@ -1,0 +1,71 @@
+// What the character does when it is stroked, fed or led somewhere (packages/core/behavior.js).
+import test from 'node:test';
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { normalizeCharacter } from '../packages/core/character.js';
+import { Avatar } from '../packages/core/avatar.js';
+import { PetBrain, StrokeSensor } from '../packages/core/behavior.js';
+
+const ROOT = path.resolve(import.meta.dirname, '../character/doro');
+const json = f => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8').replace(/^\uFEFF/, ''));
+function pet() {
+  const def = json('character.json'), packs = Object.fromEntries(Object.entries(def.packs).map(([k, list]) => [k, Object.assign({}, ...list.map(json))]));
+  const av = new Avatar(normalizeCharacter(def, packs)), said = [];
+  av.addEventListener('speech', e => said.push(e.detail.text));
+  return { av, brain: new PetBrain(av), said };
+}
+const quick = { biteMs: 10 };
+
+test('only going back and forth counts as stroking', () => {
+  const feed = (xs, step = 60) => { const s = new StrokeSensor(); return xs.map((x, i) => s.feed(x, i * step)).some(Boolean); };
+  assert.equal(feed([0, 30, 60, 90, 120, 150]), false, '經過');
+  assert.equal(feed([0, 3, -3, 4, -2, 3, -3, 2]), false, '手抖');
+  assert.equal(feed([0, 20, 40, 20, 0, 20, 40, 20, 0]), true, '來回摸');
+  assert.equal(feed([0, 40, 0, 40, 0, 40], 900), false, '太慢');
+});
+
+test('eating: bite by bite, and what it wore comes back', async () => {
+  const { av, brain, said } = pet(), sizes = [];
+  av.equip('handL', 'umbrella');
+  const before = JSON.stringify(av.snapshot());
+  av.addEventListener('equipment', () => { if (av.equipment.mouth) sizes.push(av.itemParams.mouth.left); });
+  assert.equal(await brain.eat('umbrella', quick), false, '不是食物');
+  const meal = brain.eat('pudding', quick);
+  assert.equal(await brain.eat('watermelon', quick), false, '一次吃一個');
+  assert.equal(await meal, true);
+  assert.deepEqual(sizes, [1, 0.75, 0.5, 0.25]);
+  assert.equal(JSON.stringify(av.snapshot()), before);
+  assert.equal(av.currentExpressionId, 'love'); assert.ok(av.character.equipment.pudding.food.say.includes(said.at(-1)));
+  brain.stop();
+});
+
+test('dragging takes the food away', async () => {
+  const { av, brain } = pet(), meal = brain.eat('driedFish', quick);
+  brain.dragStart();
+  assert.equal(await meal, false); assert.equal(av.equipment.mouth, null);
+  brain.dragEnd();
+});
+
+test('being led: walks, stops, does not wander off or fall asleep', () => {
+  const { av, brain } = pet();
+  brain.following = true;
+  brain.go(-1); assert.equal(av.action, 'walk'); assert.equal(av.facing, -1);
+  brain._tick(); assert.equal(av.action, 'walk');
+  brain.arrive(); assert.equal(av.action, 'idle');
+  brain.lastInteraction = -1e9; brain._tick(); assert.equal(av.action, 'sit'); assert.equal(brain.asleep, false);
+  brain.following = false; brain.quiet = true; brain.go(1); brain.arrive(); assert.equal(av.action, 'sit');
+});
+
+test('stroking wakes it gently', () => {
+  const { av, brain, said } = pet();
+  brain.asleep = true; brain.stroke(); brain.stroke();
+  assert.equal(av.action, 'nuzzle'); assert.equal(av.currentExpressionId, 'bliss'); assert.equal(said.length, 1);
+});
+
+test('every food can be eaten: drawn in 2D and 3D', () => {
+  const food = Object.entries(pet().av.character.equipment).filter(([, i]) => i.food);
+  assert.ok(food.length >= 3);
+  for (const [id, i] of food) assert.ok(i.slots.includes('mouth') && i.svg && i.mesh?.length && i.food.say?.length, id);
+});
+setTimeout(() => process.exit(), 4000).unref();

@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const STATE = 'doroPet.state'; // { mode: '2d'|'3d', snapshot }
-const SLOT_LABELS = { head: '頭部', face: '臉部', neck: '脖子', back: '背部', handR: '右手', handL: '左手' };
+const SLOT_LABELS = { head: '頭部', face: '臉部', neck: '脖子', back: '背部', handR: '右手', handL: '左手', mouth: '嘴邊' };
 
 const readJSON = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 

@@ -5,7 +5,7 @@
 // Coordinate system: origin at the feet, y down (SVG), 50px = 1 body radius.
 // The silhouette, limbs and arm poses come from core/body-shape.js, shared with 3D.
 
-import { U, faceSVG, faceKey, effectSVG } from '../core/face.js';
+import { U, faceSVG, faceKey, effectSVG, FOOD_Y, foodScale } from '../core/face.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
 import { shade } from '../core/color.js';
@@ -265,6 +265,7 @@ export class SvgRenderer {
         <g data-part="face">${faceSVG(face, this._faceOpts(blink))}</g>
         <g transform="translate(0,${f(L.neckY)}) scale(${f(bodyWidth(L.units, NECK_YN) * 1.034)},1)">${itemSvg('neck')}</g>
         <g data-part="faceItem"><g transform="translate(0,${f(L.cy - L.units.eye[1] * U)}) scale(${f(L.units.eye[0] / GLASSES_X)},${b.faceScale})">${itemSvg('face')}</g></g>
+        <g data-part="mouthItem"><g transform="translate(0,${f(L.faceY + FOOD_Y * b.faceScale)}) scale(${f(b.faceScale * foodScale(av.itemParams.mouth))})">${itemSvg('mouth')}</g></g>
         <g data-part="headItem"><g transform="translate(0,${f(L.top + 2 + headSink(L.units, b, item('head')?.it) * U)}) scale(${headScale(b, item('head')?.it)})">${itemSvg('head')}</g></g>
         ${arm(-1)}${arm(1)}
       </g></g>
@@ -333,7 +334,7 @@ export class SvgRenderer {
     P_.headItem.setAttribute('transform', `rotate(${f(P.sway * HAT_SWAY)},0,${f(L.cy - HAT_PIVOT * L.ry)})`);
     const gx = f(P.lookX * 2.5 * av.facing), gy = -P.lookY * 1.8; // 2D: the face slides over the head
     P_.face.setAttribute('transform', `translate(${gx},${f(L.faceY + gy)})`);
-    P_.faceItem.setAttribute('transform', `translate(${gx},${f(gy)})`);
+    for (const k of ['faceItem', 'mouthItem']) P_[k].setAttribute('transform', `translate(${gx},${f(gy)})`);
     rot(P_.tail, P.tail);
     rot(P_.gillR, P.gill * 10);
     rot(P_.gillL, -P.gill * 10);

@@ -89,8 +89,21 @@
 | neck | 脖子中央 | 身體中軸（依該高度的身體半徑縮放，半徑 1 ＝ 貼合身體） |
 | back | 身體中心（畫在身體後） | 背部表面 |
 | handR/L | 手的末端 | 手的末端 |
+| mouth | 嘴巴下緣，圖形往下畫 | 同左，貼著臉部表面 |
 
 **建議**：新裝備做成新的 pack 檔（例如 `equipment.winter.json`），再加進 `character.json` 的 `packs.equipment` 陣列。
+
+## 新增食物
+
+食物是 `slots: ["mouth"]` 的裝備，多一個 `food` 欄位，放在 `character/packs/equipment.food.json`。加進去就會出現在桌寵的「餵食」選單與互動頁：
+
+```json
+"cookie": { "name": "餅乾", "slots": ["mouth"], "food": { "love": false, "say": ["脆脆的"] }, "svg": "…", "mesh": [] }
+```
+
+- `love: true` 是牠的最愛，吃完反應更大；`say` 是吃完隨機說的話，至少一句。
+- `svg` 約 40×30 px，也會單獨顯示在桌面上；`mesh` 要另外畫，z 約 0.1–0.4 才會在臉的前面。
+- 吃的過程由 `PetBrain.eat(id)` 控制，食物會一口口變小（`itemParams.mouth.left`，1 到 0），不會存進使用者的造型。
 
 ## 新增角色
 
@@ -121,6 +134,9 @@
 - `pokeReactions`: 被點擊時的反應
 - `sleepAfterMs`: 多久沒互動會睡著
 - `lines`: 隨機台詞
+- `strokeLines`: 被摸頭時說的話
+
+程式要帶著牠移動時用 `PetBrain` 的 `go(方向)`、`arrive()`；摸頭用 `StrokeSensor` 判斷、`stroke()` 反應。例子見 `apps/desktop-pet/pet.js` 與 `index.html`。
 
 ## 看板劇本
 

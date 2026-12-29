@@ -7,7 +7,7 @@
 // Units: 1 = one body radius. Origin at the feet, +y up, +z towards the viewer.
 
 import * as THREE from 'three';
-import { U, FACE_BOX, faceSVG, faceKey, effectSVG } from '../core/face.js';
+import { U, FACE_BOX, faceSVG, faceKey, effectSVG, FOOD_Y, foodScale } from '../core/face.js';
 import { svgDocument, svgToImage } from '../core/svg-image.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
@@ -916,11 +916,13 @@ export class ThreeRenderer {
 
     // equipment anchors
     const anchors = {}, fs = b.faceScale;
-    for (const k of ['head', 'face', 'neck', 'back']) { anchors[k] = new THREE.Group(); tilt.add(anchors[k]); }
+    for (const k of ['head', 'face', 'neck', 'back', 'mouth']) { anchors[k] = new THREE.Group(); tilt.add(anchors[k]); }
     const [hw, hh] = headScale(b, av.character.equipment[av.equipment.head]);
     anchors.head.position.set(0, L.ry - 0.04 * hh - headSink(L, b, av.character.equipment[av.equipment.head]), 0); anchors.head.scale.set(hw, hh, hw);
     anchors.face.position.set(0, L.eye[1], bodyDepth(L, L.eye[1] / L.ry));
     anchors.face.scale.set(L.eye[0] / GLASSES_X, fs, fs); // lenses always sit on the eyes
+    const foodY = L.faceY - FOOD_Y * fs / U;
+    anchors.mouth.position.set(0, foodY, bodyDepth(L, foodY / L.ry)); anchors.mouth.scale.setScalar(fs * foodScale(av.itemParams.mouth));
     anchors.neck.position.set(0, L.neckY, 0);
     anchors.neck.scale.set(bodyWidth(L, NECK_YN), 1, bodyDepth(L, NECK_YN));
     anchors.back.position.set(0, 0, -bodyDepth(L, 0)); anchors.back.scale.setScalar(b.width);

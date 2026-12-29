@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const Module = require('module');
 const { spawn } = require('child_process');
-const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, MARGIN } = require('../lib.js');
+const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, bodyRect, besideGap, goalBeside, MARGIN } = require('../lib.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
@@ -101,6 +101,17 @@ test('the body stays on a display', () => {
     assert.ok(r.width >= 420 && 100 - r.y >= 220);
     assert.strictEqual(r.x + r.width / 2, 100 + w / 2); assert.strictEqual(r.y + r.height, 100 + Math.round(250 * size) + 220);
   }
+});
+
+test('goes next to a point, never on top of it', () => {
+  const A = { x: 0, y: 0, width: 1920, height: 1040 }, B = { x: 1920, y: 0, width: 1280, height: 984 }, body = { left: 0.1, right: 0.9, top: 0.4, bottom: 0.96 };
+  const at = (x, y, p, gap = 40, areas = [A, B]) => { const pet = { x, y, size: 1, body }, g = goalBeside(pet, p, gap, areas), r = bodyRect({ ...pet, ...g }); return { r, gap: besideGap(r, p) }; };
+  let g = at(1000, 500, { x: 500, y: 500 }); assert.ok(g.r.x > 500 && Math.abs(g.gap - 40) < 2); // stays on its side
+  g = at(100, 500, { x: 500, y: 500 }); assert.ok(g.r.x < 500 && Math.abs(g.gap - 40) < 2);
+  g = at(1000, 500, { x: 1900, y: 500 }); assert.ok(g.r.x + g.r.width <= 1862);
+  g = at(1700, 500, { x: 5, y: 1035 }, 40, [A]); assert.ok(g.r.x >= 43 && g.r.y + g.r.height <= 1041);
+  g = at(-10, 500, { x: 3, y: 500 }, 40, [A]); assert.ok(g.gap >= 38); // no room on its side: the other one
+  g = at(1000, 500, { x: 1930, y: 500 }); assert.ok(g.r.x >= 1920 && g.gap >= 38); // on the other display with the point
 });
 
 test('every file of the main process can be parsed', () => { // a mistake there stops the pet at the start

@@ -13,5 +13,8 @@
   "smug":      { "name": "得意",   "eyes": "line",   "mouth": "cat" },
   "dizzy":     { "name": "暈眩",   "eyes": "x",      "mouth": "wavy",  "effect": "sparkle" },
   "starry":    { "name": "閃亮",   "eyes": "star",   "mouth": "grin",  "blush": true, "effect": "sparkle" },
-  "idea":      { "name": "靈光",   "eyes": "wide",   "mouth": "grin",  "effect": "idea" }
+  "idea":      { "name": "靈光",   "eyes": "wide",   "mouth": "grin",  "effect": "idea" },
+  "bliss": { "name": "舒服", "eyes": "happy", "mouth": "cat", "blush": true, "effect": "heart" },
+  "bite": { "name": "張嘴吃", "eyes": "happy", "mouth": "o", "blush": true },
+  "chew": { "name": "咀嚼", "eyes": "happy", "mouth": "wavy", "blush": true }
 }

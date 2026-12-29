@@ -11,7 +11,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary',
 };
 // Only what the pet page needs. In development the root is the whole repo.
-const PUBLIC = ['packages/', 'character/', 'features/', ...['pet.html', 'pet.js', 'panel.html', 'panel.js', 'panel.css', 'card.html', 'card.js', 'card.css'].map(f => `apps/desktop-pet/${f}`)];
+const PUBLIC = ['packages/', 'character/', 'features/', ...['pet.html', 'pet.js', 'panel.html', 'panel.js', 'panel.css', 'card.html', 'card.js', 'card.css', 'food.html', 'food.js'].map(f => `apps/desktop-pet/${f}`)];
 
 /** URL path -> absolute file inside root, or null when it is not public. */
 function resolvePublic(root, urlPath) {
@@ -91,6 +91,32 @@ function clampToDisplays(x, y, size, body, workAreas) {
   const a = workAreas.reduce((best, r) => (dist(r) < dist(best) ? r : best));
   const lim = (v, lo, hi) => Math.round(Math.max(lo, Math.min(Math.max(lo, hi), v)));
   return [lim(x, a.x - left, a.x + a.width - w - left), lim(y, a.y - top, a.y + a.height - h - top)];
+}
+
+/** The character's body on the screen, for a pet { x, y, size, body }. */
+function bodyRect({ x, y, size, body }) {
+  const W = STAGE.width * size, H = STAGE.height * size;
+  return { x: x + body.left * W, y: y + body.top * H, width: (body.right - body.left) * W, height: (body.bottom - body.top) * H };
+}
+/** Distance from a point to a rectangle, 0 inside it. */
+const besideGap = (r, p) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
+
+/**
+ * Stage position with the body next to a point, `gap` px away: on the side where the pet already is,
+ * on the other one when the edge of the display leaves no room there.
+ */
+function goalBeside(pet, point, gap, workAreas) {
+  const { x, y, size, body } = pet, r = bodyRect(pet), side = r.x + r.width / 2 >= point.x ? 1 : -1;
+  // the display the point is on, so that the pet follows to another one
+  const inside = workAreas.filter(a => point.x >= a.x && point.x < a.x + a.width && point.y >= a.y - 100 && point.y < a.y + a.height + 100);
+  const spot = s => {
+    const [gx, gy] = clampToDisplays(x + (s > 0 ? point.x + gap : point.x - gap - r.width) - r.x, y + point.y - r.height / 2 - r.y, size, body, inside.length ? inside : workAreas);
+    return { x: gx, y: gy, gap: besideGap(bodyRect({ x: gx, y: gy, size, body }), point) };
+  };
+  const a = spot(side);
+  if (a.gap >= gap - 1.5) return a;
+  const b = spot(-side);
+  return b.gap > a.gap ? b : a;
 }
 
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -174,4 +200,4 @@ async function cleanOldUnpacks({ tmp, exec, now = Date.now(), fs: f = fs.promise
   return gone;
 }
 
-module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN, BUBBLE };
+module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, bodyRect, besideGap, goalBeside, STAGE, MARGIN, BUBBLE };

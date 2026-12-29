@@ -3,12 +3,33 @@
 // can have its own personality. Apps supply movement through onWalk.
 
 const rand = (a, b) => a + Math.random() * (b - a);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function weighted(list) {
   const total = list.reduce((s, x) => s + (x.weight ?? 1), 0);
   let r = Math.random() * total;
   for (const x of list) if ((r -= x.weight ?? 1) <= 0) return x;
   return list[0];
+}
+
+/**
+ * Tells stroking from a mouse that only passes by: the pointer goes back and forth on the head.
+ * feed() returns true while it is being stroked.
+ */
+export class StrokeSensor {
+  constructor({ travel = 14, turns = 3, withinMs = 1600 } = {}) { Object.assign(this, { travel, turns, withinMs }); this.reset(); }
+  reset() { this.from = null; this.dir = 0; this.at = []; }
+  /** @param {number} x  px, along the head */
+  feed(x, now = performance.now()) {
+    this.from ??= x;
+    const d = x - this.from;
+    if (Math.sign(d) === this.dir || !this.dir) { // further the same way: measure from the far end
+      if (!this.dir && Math.abs(d) >= this.travel) this.dir = Math.sign(d);
+      if (this.dir) this.from = x;
+    } else if (Math.abs(d) >= this.travel) { this.dir = Math.sign(d); this.from = x; this.at.push(now); }
+    this.at = this.at.filter(t => now - t < this.withinMs);
+    return this.at.length >= this.turns;
+  }
 }
 
 export class PetBrain {
@@ -31,6 +52,9 @@ export class PetBrain {
     this.lastInteraction = performance.now();
     this.asleep = false;
     this.quiet = false; // true: stays in place, says nothing by itself and does not fall asleep
+    this.following = false; // true: stays with the mouse (see go) instead of wandering about
+    this.travelling = false; // true while the app moves the character somewhere
+    this.eating = null; // the food { id } while it eats
     this.busy = false; // true while a scripted sequence (kiosk) or drag is in control
   }
 
@@ -43,7 +67,8 @@ export class PetBrain {
   }
 
   _tick() {
-    if (this.busy) return;
+    if (this.busy || this.eating || this.travelling) return;
+    if (this.following) { this.lastInteraction = performance.now(); if (this.avatar.action === 'idle') this.avatar.play('sit'); return; }
     if (this.quiet) { this.lastInteraction = performance.now(); return; }
     const av = this.avatar;
     if (!this.asleep && performance.now() - this.lastInteraction > this.cfg.sleepAfterMs && av.character.actions.sleep) {
@@ -76,6 +101,63 @@ export class PetBrain {
     if (this.walking) { this.walking = false; this.onWalkEnd?.(); }
   }
 
+  /** What to do when nothing is going on. */
+  get _rest() { return this.quiet ? 'sit' : 'idle'; }
+
+  /** The app is moving the character: walk that way (dir ±1). May be called again and again. */
+  go(dir) {
+    this.wake(); this._endWalk();
+    const av = this.avatar;
+    if (dir) av.setFacing(dir);
+    if (!this.travelling || av.action === 'idle' || av.action === 'sit') av.play('walk');
+    this.travelling = true;
+  }
+  /** It is there, or the way was given up. */
+  arrive() {
+    if (!this.travelling) return;
+    this.travelling = false;
+    if (this.avatar.action === 'walk') this.avatar.play(this._rest);
+  }
+
+  /** Food from the equipment pack (items with "food"). Resolves to false when it cannot eat now. */
+  async eat(id, { biteMs = 650, bites = 4 } = {}) {
+    const av = this.avatar, item = av.character.equipment[id];
+    if (!item?.food || this.eating || this.busy) return false;
+    this.wake(); this._endWalk(); this.travelling = false;
+    const before = av.equipment.mouth === id ? null : av.equipment.mouth;
+    const meal = this.eating = { id };
+    av.equip('mouth', id, { left: 1 }); av.play('eat');
+    for (let n = 1; n <= bites && this.eating === meal; n++) {
+      av.setExpression('bite', { duration: biteMs }); await sleep(biteMs * 0.4);
+      if (this.eating !== meal) break;
+      if (n < bites) av.setItemParams('mouth', { left: 1 - n / bites }); else av.equip('mouth', before);
+      av.setExpression('chew', { duration: biteMs }); await sleep(biteMs * 0.6);
+    }
+    if (this.eating && this.eating !== meal) return false; // the next one has begun
+    const done = !!this.eating;
+    this.eating = null;
+    delete av.itemParams.mouth;
+    if (av.equipment.mouth === id) av.equip('mouth', before);
+    this.lastInteraction = performance.now();
+    if (!done) return false;
+    const { love, say } = item.food;
+    av.setExpression(love ? 'love' : 'happy', { duration: 3000 });
+    av.play(love ? 'happyBounce' : 'nod', { then: this._rest });
+    if (say?.length) av.say(pick(say));
+    return true;
+  }
+
+  /** Being stroked; call it as long as it goes on. */
+  stroke() {
+    if (this.busy || this.eating || this.travelling) return;
+    this.wake(); this._endWalk();
+    const av = this.avatar, now = performance.now();
+    this.lastInteraction = now;
+    av.setExpression('bliss', { duration: 1800 });
+    if (av.action !== 'nuzzle') av.play('nuzzle', { then: this._rest });
+    if (this.cfg.strokeLines?.length && now - (this._strokeSaid ?? -Infinity) > 15000) { this._strokeSaid = now; av.say(pick(this.cfg.strokeLines)); }
+  }
+
   /** Call when walking hits a screen edge: turn around. */
   bounce() {
     if (!this.walking) return;
@@ -90,6 +172,7 @@ export class PetBrain {
   }
 
   poke() {
+    if (this.eating) return;
     if (this.wake()) { this.avatar.setExpression('surprised', { duration: 1500 }); this.avatar.say('……嗯？我醒了！'); return; }
     this._endWalk();
     const r = pick(this.cfg.pokeReactions);
@@ -99,7 +182,7 @@ export class PetBrain {
   }
 
   dragStart() {
-    this.wake(); this._endWalk(); this.busy = true;
+    this.wake(); this._endWalk(); this.busy = true; this.eating = null; this.travelling = false;
     if (this.cfg.dragExpression) this.avatar.setExpression(this.cfg.dragExpression, { duration: 600000 });
     if (this.avatar.character.actions.headache) this.avatar.play('headache', { loop: true });
   }

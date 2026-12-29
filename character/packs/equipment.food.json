@@ -1,0 +1,37 @@
+{
+  "pudding": {
+    "name": "布丁", "slots": ["mouth"],
+    "food": { "love": true, "say": ["布丁！最喜歡了～", "軟軟的……再來一個？", "焦糖的部分最好吃"] },
+    "svg": "<ellipse cx='0' cy='24' rx='19' ry='4.5' fill='#ffffff' stroke='{{outline}}' stroke-width='2.5'/><path d='M -10,3 Q 0,0 10,3 L 14,21 Q 0,26 -14,21 Z' fill='#ffdf85' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><path d='M -10,3 Q 0,0 10,3 L 11.6,9.5 Q 8,14 5,10 Q 1,15 -3,10 Q -7,14 -11.6,9.5 Z' fill='#9a5526'/><path d='M -10,3 Q 0,0 10,3 L 14,21 Q 0,26 -14,21 Z' fill='none' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/>",
+    "mesh": [
+      { "type": "lathe", "points": [[0, -0.02], [0.19, -0.03], [0.21, -0.07], [0.285, -0.42], [0.25, -0.45], [0, -0.45]], "color": "#ffdf85", "pos": [0, 0, 0.32] },
+      { "type": "lathe", "points": [[0, 0], [0.17, -0.005], [0.215, -0.05], [0.238, -0.17], [0.2, -0.19], [0, -0.19]], "color": "#9a5526", "pos": [0, 0, 0.32], "outline": 0 },
+      { "type": "cylinder", "args": [0.39, 0.3, 0.05, 28], "color": "#ffffff", "pos": [0, -0.48, 0.32] }
+    ]
+  },
+  "driedFish": {
+    "name": "小魚乾", "slots": ["mouth"],
+    "food": { "say": ["喀滋喀滋", "鹹鹹的，不錯", "有海的味道"] },
+    "svg": "<path d='M 10,9 L 25,0 Q 20,9 25,18 Z' fill='#7f9aa8' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><path d='M -21,9 C -13,-3 7,-3 15,9 C 7,21 -13,21 -21,9 Z' fill='#a9c0cb' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><path d='M -7,4 Q -4,9 -7,14 M 1,5 Q 4,9 1,13' stroke='#7f9aa8' stroke-width='2' fill='none' stroke-linecap='round'/><circle cx='-13' cy='7.5' r='1.9' fill='{{outline}}'/>",
+    "mesh": [
+      { "type": "shape", "path": "M 10,9 L 25,0 Q 20,9 25,18 Z", "depth": 0.08, "color": "#7f9aa8", "pos": [0, 0, 0.12] },
+      { "type": "shape", "path": "M -21,9 C -13,-3 7,-3 15,9 C 7,21 -13,21 -21,9 Z", "depth": 0.12, "puff": 0.05, "color": "#a9c0cb", "pos": [0, 0, 0.16] },
+      { "type": "tube", "path": "M -7,4 Q -4,9 -7,14", "radius": 0.02, "color": "#7f9aa8", "pos": [0, 0, 0.27], "outline": 0 },
+      { "type": "tube", "path": "M 1,5 Q 4,9 1,13", "radius": 0.02, "color": "#7f9aa8", "pos": [0, 0, 0.27], "outline": 0 },
+      { "type": "sphere", "args": [0.04, 12, 8], "color": "{{outline}}", "pos": [-0.26, -0.15, 0.26], "outline": 0 }
+    ]
+  },
+  "watermelon": {
+    "name": "西瓜", "slots": ["mouth"],
+    "food": { "say": ["好多水，像下雨天", "籽要吐出來嗎？", "涼涼的～"] },
+    "svg": "<path d='M 0,1 L 20,22 Q 0,34 -20,22 Z' fill='#3f9a4f' stroke='{{outline}}' stroke-width='2.5' stroke-linejoin='round'/><path d='M 0,3 L 17,20.5 Q 0,30.5 -17,20.5 Z' fill='#f4f8d8'/><path d='M 0,3 L 15,18.5 Q 0,27.5 -15,18.5 Z' fill='#f2555a'/><g fill='#3a2320'><ellipse cx='0' cy='11' rx='1.3' ry='2'/><ellipse cx='-6' cy='17' rx='1.3' ry='2'/><ellipse cx='5' cy='18' rx='1.3' ry='2'/></g>",
+    "mesh": [
+      { "type": "shape", "path": "M 0,1 L 20,22 Q 0,34 -20,22 Z", "depth": 0.16, "color": "#3f9a4f", "pos": [0, 0, 0.14] },
+      { "type": "shape", "path": "M 0,3 L 17,20.5 Q 0,30.5 -17,20.5 Z", "depth": 0.18, "color": "#f4f8d8", "pos": [0, 0, 0.15], "outline": 0 },
+      { "type": "shape", "path": "M 0,3 L 15,18.5 Q 0,27.5 -15,18.5 Z", "depth": 0.2, "color": "#f2555a", "pos": [0, 0, 0.16], "outline": 0 },
+      { "type": "sphere", "args": [0.032, 10, 8], "color": "#3a2320", "pos": [0, -0.22, 0.27], "outline": 0 },
+      { "type": "sphere", "args": [0.032, 10, 8], "color": "#3a2320", "pos": [-0.12, -0.34, 0.27], "outline": 0 },
+      { "type": "sphere", "args": [0.032, 10, 8], "color": "#3a2320", "pos": [0.1, -0.36, 0.27], "outline": 0 }
+    ]
+  }
+}

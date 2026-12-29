@@ -46,8 +46,8 @@ export const PALETTE_DEFAULTS = {
   cheek: '#ff9db8', eye: '#1c1c22', spike: '#5f7f9c', mud: '#8a6a4f', spot: '#5f97ad',
 };
 
-export const SLOTS = ['head', 'face', 'neck', 'back', 'handR', 'handL'];
-export const SLOT_LABELS = { head: '頭部', face: '臉部', neck: '脖子', back: '背部', handR: '右手', handL: '左手' };
+export const SLOTS = ['head', 'face', 'neck', 'back', 'handR', 'handL', 'mouth'];
+export const SLOT_LABELS = { head: '頭部', face: '臉部', neck: '脖子', back: '背部', handR: '右手', handL: '左手', mouth: '嘴邊' };
 
 async function fetchJSON(url) {
   const res = await fetch(url);

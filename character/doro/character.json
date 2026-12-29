@@ -74,7 +74,7 @@
   "packs": {
     "expressions": ["../packs/expressions.basic.json"],
     "actions": ["../packs/actions.basic.json"],
-    "equipment": ["../packs/equipment.basic.json", "../packs/equipment.kiosk.json"]
+    "equipment": ["../packs/equipment.basic.json", "../packs/equipment.kiosk.json", "../packs/equipment.food.json"]
   },
   "behavior": {
     "sleepAfterMs": 60000,
@@ -96,6 +96,7 @@
       { "action": "headache", "expression": "derp", "say": "嘟……嚕？" },
       { "action": "spin", "expression": "dizzy" }
     ],
+    "strokeLines": ["呼……再摸一下", "頭頂那邊，對", "嘟嚕～～"],
     "dragExpression": "surprised",
     "lines": ["今天也要慢慢來喔", "好想泡泥巴……", "下雨了嗎？", "嘟嚕嘟嚕～", "要不要休息一下？", "我的牙齒歪歪的，很帥吧？"]
   }
