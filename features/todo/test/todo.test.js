@@ -107,7 +107,7 @@ test('without a model: keep the words, never guess at changes', async () => {
   const down = new ModelError('network', '連不上模型伺服器');
   let s = setup(down); let r = await s.a.ask('明天下午三點開會，還有買牛奶\n寄信');
   assert.ok(r.offline); assert.deepEqual(s.titles(), ['明天下午三點開會', '買牛奶', '寄信']); assert.equal(s.f.store.items[0].due, '2026-12-30T15:00');
-  s = setup(down, [add('A')]); r = await s.a.ask('把 A 刪掉'); assert.deepEqual(s.titles(), ['A']); assert.match(r.text, /連不上/);
+  s = setup(down, [add('A')]); r = await s.a.ask('把 A 刪掉'); assert.deepEqual(s.titles(), ['A']); assert.match(r.text, /連不上[^]*還沒處理/); assert.doesNotMatch(r.text, /清單上修改/);
 });
 
 test('repeating items: the next one comes with the tick and goes with taking it back', () => {

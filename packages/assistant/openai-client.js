@@ -2,7 +2,7 @@
 // llama.cpp, Hermes Agent... No DOM and no Node APIs besides fetch().
 
 export class ModelError extends Error {
-  /** @param {'config'|'network'|'http'|'output'} kind */
+  /** @param {'config'|'network'|'slow'|'http'|'output'} kind */
   constructor(kind, message) { super(message); this.kind = kind; }
 }
 
@@ -38,7 +38,9 @@ export function createClient({ baseUrl, model, apiKey, fetch: f = globalThis.fet
       });
       text = await res.text();
     } catch (e) {
-      throw new ModelError('network', e?.name === 'TimeoutError' ? '模型太久沒有回應' : '連不上模型伺服器');
+      // slow, or not there at all? A server that lists its models is there
+      if (e?.name === 'TimeoutError' && body && await call('/models', null, 3000).then(() => true, x => x.kind !== 'network')) throw new ModelError('slow', '有連到模型，但它太久沒有回答');
+      throw new ModelError('network', `沒有連到模型：連不上 ${new URL(base).host}，請確認這台電腦的網路或網段`);
     }
     if (!res.ok) {
       const e = new ModelError('http', `模型伺服器回報錯誤（HTTP ${res.status}）`);
@@ -48,7 +50,7 @@ export function createClient({ baseUrl, model, apiKey, fetch: f = globalThis.fet
     try { return JSON.parse(text); } catch { throw new ModelError('output', '模型伺服器的回覆不是 JSON'); }
   }
 
-  const models = async () => ((await call('/models', null, 10000)).data || []).map(m => m.id).filter(id => typeof id === 'string');
+  const models = async () => ((await call('/models', null, 6000)).data || []).map(m => m.id).filter(id => typeof id === 'string');
   let first; // used when no model is chosen
 
   /** One question, one JSON answer that should match the schema. The caller still has to check it. */

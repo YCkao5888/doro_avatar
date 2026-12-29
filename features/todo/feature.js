@@ -191,8 +191,9 @@ export function createTodoFeature(o = {}) {
 
   /** Without a model: write new things down as they were said, but never guess at changes. */
   function offline(raw, now) {
+    if (raw.length < 30 && !/提醒|記/.test(raw) && /有空|有沒有|空檔/.test(raw)) return null; // a question, not something to do
     const q = raw.length < 30 && /刪|取消|改成|改到|完成了|做完|搞定|優先|排序|排一下|順序|哪|什麼|嗎|？|\?/.test(raw);
-    if (q) return { text: '這句話需要模型才聽得懂。你可以先直接在清單上修改。', mood: 'confused' };
+    if (q) return null;
     const parts = raw.split(/[\n；;。]|(?:，|,)?還有(?:，|,)?/).map(s => s.replace(/^[\s\-*・•，,]+|[\s，,]+$/g, '')).filter(Boolean).slice(0, 50);
     if (!parts.length) return null;
     const ops = parts.map(title => {

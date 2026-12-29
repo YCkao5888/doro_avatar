@@ -9,7 +9,8 @@
 //   run(commands, refs, now, said)-> { text, mood?, changed?, private? } checks and carries out this feature's commands, as one undo step.
 //                              private: the answer is shown but never sent to the model. May be async
 //   quick?(text, now)       -> { text, mood? } | null  answers without a model
-//   offline?(text, now)     -> { text, mood? } | null  fallback when the model cannot be reached
+//   offline?(text, now)     -> { text, mood? } | null  fallback when the model cannot be reached; null for
+//                              anything it cannot do: the assistant then says that the model is missing
 
 const MAX_INPUT = 4000;
 const DAYS = '日一二三四五六';
@@ -73,10 +74,10 @@ export function createAssistant({ features, model, now = () => new Date() }) {
     } catch (e) {
       if (!e.kind) throw e;
       for (const f of features) {
-        const r = f.offline?.(text, now());
-        if (r) return { ...r, text: `（${e.message}）\n${r.text}`, offline: true };
+        const r = await f.offline?.(text, now());
+        if (r) return { ...r, text: `${r.text}\n（${e.message}）`, offline: true };
       }
-      return { text: `${e.message}，這件事現在做不到。`, mood: 'confused', offline: true };
+      return { text: `${e.message}。\n這句話我還沒處理，資料都沒有更動。`, mood: 'confused', offline: true };
     }
 
     const out = [];

@@ -62,3 +62,9 @@ test('without a connection it says why; also when only a part could be read', as
   assert.equal((await setup([], async () => ({ error: '還沒連接。' })).a.ask('今天有哪些會議')).text, '還沒連接。');
   assert.match((await setup([], async () => ({ ...await read(), error: 'Outlook 沒有開啟。這是 14:20 讀到的資料。' })).a.ask('今天有哪些會議')).text, /週會[^]*沒有開啟。這是 14:20 讀到的/);
 });
+test('without a model a question about a day is still answered, anything else is not guessed', async () => {
+  const f = createCalendarFeature({ read, hours: () => hours }), down = Object.assign(new Error('沒有連到模型'), { kind: 'network' });
+  const a = createAssistant({ features: [f], now: () => now, model: () => ({ json: async () => { throw down; } }) });
+  for (const [q, want] of [['明天下午三點有空嗎', /有空[^]*沒有連到模型/], ['我後天有會嗎', /面試/], ['我這週哪天有空', /空檔/]]) assert.match((await a.ask(q)).text, want, q);
+  for (const q of ['明天提醒我問他有沒有空', '幫我取消明天的會議好嗎', '跟客戶的會議是什麼時候']) assert.match((await a.ask(q)).text, /^沒有連到模型。\n這句話我還沒處理/, q);
+});

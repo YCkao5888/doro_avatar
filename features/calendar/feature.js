@@ -61,5 +61,12 @@ export function createCalendarFeature({ read, hours }) {
     return { text: await answer({ tool: free ? 'calendar.free' : 'calendar.list', when: time || '今天' }, now), private: true };
   }
 
-  return { id: 'calendar', name: '行事曆', guide, tools, run, quick, context: () => ({ text: '（會議內容由程式查詢，這裡看不到）', refs: new Map() }) };
+  /** Without a model: questions that name a day are still answered. */
+  async function offline(raw, now) {
+    const free = /有空|空檔|有沒有空/.test(raw), ask = /[嗎呢？?]\s*$|有沒有|哪|什麼|幾/.test(raw);
+    if (raw.length > 30 || !ask || !(free || /會議|行程|行事曆|開會|有會/.test(raw)) || /提醒|記|取消|改|小時|分鐘|鐘頭/.test(raw) || !rangeFrom(raw, now)) return null;
+    return { text: await answer({ tool: free ? 'calendar.free' : 'calendar.list', when: raw }, now), private: true };
+  }
+
+  return { id: 'calendar', name: '行事曆', guide, tools, run, quick, offline, context: () => ({ text: '（會議內容由程式查詢，這裡看不到）', refs: new Map() }) };
 }
