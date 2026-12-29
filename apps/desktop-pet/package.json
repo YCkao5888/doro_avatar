@@ -33,6 +33,8 @@
       { "from": "../../features", "to": "web/features", "filter": ["**/*", "!**/test/**"] },
       { "from": "../../character", "to": "web/character" },
       { "from": "../../CHANGELOG.md", "to": "web/CHANGELOG.md" },
+      { "from": "../../LICENSE", "to": "web/LICENSE" },
+      { "from": "../../THIRD_PARTY_NOTICES.md", "to": "web/THIRD_PARTY_NOTICES.md" },
       { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js", "panel.html", "panel.js", "panel.css", "card.html", "card.js", "card.css"] }
     ],
     "electronLanguages": ["zh-TW", "zh_TW", "en-US", "en"],

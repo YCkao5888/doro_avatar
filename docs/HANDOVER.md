@@ -25,7 +25,9 @@
 等使用者決定：
 
 - 英文名 Doro 與《NIKKE》的 DORO 同名，商用或做周邊前要處理，見 [查證](../artifacts/doro/name-check.md)。
-- 授權目前是「保留所有權利」，是否改為開源。
+- 授權目前是「保留所有權利」，允許個人非商業的本機使用，不收外部 PR，見 [LICENSE](../LICENSE)。是否改為開源或雙重授權尚未決定。
+- 公開的聯絡信箱：目前用 GitHub Issues。要改用信箱時，`tools/check-private.sh` 也要放行那個地址，否則 commit 會被擋下。
+- `index.html` 與 `character/doro/character.json` 仍寫「原創」，與 README 的說法不同，下次改介面或角色資料時一併處理。
 
 ## 要改什麼，看哪裡
 
@@ -72,7 +74,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 
 1. 改 `apps/desktop-pet/package.json` 與 `package-lock.json` 的版本號。
 2. `CHANGELOG.md` 最上面加一段，寫使用者看得懂的話（會顯示在桌寵的設定裡）。
-3. 更新這份文件的版本、日期、現況與下一步；行為有變的功能更新對應文件。README 只在重點改變時才動。
+3. 更新這份文件的版本、日期、現況與下一步；行為有變的功能更新對應文件。README 只在重點改變時才動。套件有增減或升級時，更新 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 4. 跑上表的測試。打包用 `npx.cmd electron-builder --win dir --publish never`，測 `dist/win-unpacked/Doro Pet.exe`。目前只發布原始碼，執行檔不上傳。
 5. Commit，加上 `vX.Y.Z` 標籤，push。
 

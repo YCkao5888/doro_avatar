@@ -1,40 +1,147 @@
-嘟嚕 Doro
+專案授權條款
 Copyright (c) 2026 YCKAO & Ellie. All rights reserved.
 
-嘟嚕（Doro）的設計與開發為 YCKAO & Ellie。
-Doro is designed and developed by YCKAO & Ellie.
+設計與開發：YCKAO & Ellie
+Designed and developed by YCKAO & Ellie.
 
-1. 適用範圍
-   本儲存庫中的角色設計（造型、配色、表情、動作、裝備、圖像、台詞、名稱）、
-   原始碼與文件，除第 4 條的第三方內容外，著作權均屬 YCKAO & Ellie。
+中文本文為準，文末附英文摘要。
 
-2. 公開不等於授權
-   公開本儲存庫是為了展示與交流。你可以在 GitHub 上瀏覽，並依 GitHub 服務條款
-   在 GitHub 上建立分支（fork）。除此之外，未經 YCKAO & Ellie 事先書面同意，
-   不得複製、修改、散布、再授權、商業使用、製作衍生作品或周邊商品，也不得將
-   內容用於訓練機器學習模型。
+定義
+   「本專案」：本儲存庫（目前名稱為「嘟嚕 Doro」）的全部內容，第三方內容除外。
+   專案或預設角色日後更改名稱，本條款仍繼續適用。
+   「預設角色資產」：character/ 與 docs/media/ 中的預設角色資料與媒體，以及本專案
+   其他位置呈現該角色的圖像，包括其具體造型、貼圖、動畫數據、裝備圖形與台詞。
+   「著作權人」：YCKAO & Ellie。
+   「書面同意」：著作權人，或其共同書面指定之授權代表，事前以書面作成的同意。
 
-3. 署名
-   取得同意後使用時，須標示：「嘟嚕 Doro — 設計與開發：YCKAO & Ellie」。
+1. 適用範圍與權利界定
+   1.1 在適用法律保護的範圍內，本條款涵蓋著作權人創作的具體表達，包括原始碼、
+       文件與預設角色資產。
+   1.2 本條款不對下列項目主張著作權：自然界生物的特徵（例如泥沼蠑螈的一般形態）、
+       單純的色彩、通用幾何圖案、抽象的動作概念，以及任何第三方既有的權利。
+   1.3 專案名稱與識別涉及商標等其他法律，不在本條款的著作權主張之內，本條款也不
+       授予任何名稱或標誌的使用權。
+   1.4 使用者依 docs/EXTENDING.md 的格式獨立創作、且不含預設角色資產的原創角色資料，
+       權利歸各該創作者所有。著作權人不因其使用本專案的 JSON 欄位與格式而主張權利，
+       創作者可自行決定如何散布或使用該資料；這不包含散布本專案的程式碼。
 
-4. 第三方內容
-   以下內容依其各自的授權，不受上述限制：
-   - three.js 0.170.0（MIT）：packages/vendor/three/，授權全文見該資料夾的 LICENSE
-   - 透過 npm 安裝的套件，例如 Electron（MIT）、ical.js（MPL-2.0），授權見各套件
-     ical.js 原始碼：https://github.com/kewisch/ical.js
+2. 授權範圍：公開不等於全面授權
+   2.1 GitHub：你可以依 GitHub 服務條款，在 GitHub 上瀏覽及建立分支（fork）。
+   2.2 本機使用：個人可為非商業用途，在自己的電腦下載、執行與測試本專案，並為自己
+       使用而在本機修改，包括以預設角色的 JSON 作為製作原創角色的範本。修改後的
+       內容如仍含預設角色資產，不得對外提供。
+   2.3 嵌入展示：個人的非商業網站可直接引用著作權人公布的官方展示網址來嵌入角色。
+       不得自行架設、轉存或重新散布其檔案。著作權人可隨時變更或停止該網址。
+   2.4 除 2.1 至 2.3 外，未經書面同意，不得：
+       (a) 作商業使用；
+       (b) 複製、散布、公開傳播、再授權，或重新打包發布；
+       (c) 對外架設服務，或提供第三人使用；
+       (d) 製作預設角色的衍生作品或周邊商品；
+       (e) 用於訓練或微調機器學習模型。
+   2.5 未明示授予的一切權利均予保留。違反本條款時，2.2 與 2.3 的許可自動終止。
+       本條款不限制適用法律所允許的合理使用，或其他不得以約定排除的權利。
 
-5. 免責
-   本儲存庫內容按「現狀」提供，不附任何明示或默示的保證；在法律允許的範圍內，
-   作者不對使用所生的任何損害負責。
+3. 署名與商業授權
+   3.1 取得書面同意後使用時，須標示：「嘟嚕 Doro — 設計與開發：YCKAO & Ellie」。
+       專案如已更名，依屆時最新公告的名稱標示。
+   3.2 商業使用、企業部署或其他授權，請到下列網址提出，僅說明聯絡意願與大致用途。
+       該處內容是公開的，請勿張貼個人資料或商業機密；提出詢問不代表取得同意。
+       https://github.com/YCkao5888/doro_avatar/issues
+
+4. 第三方內容與商標
+   4.1 第三方套件與檔案依其各自的授權，不受第 2 條限制。清單見
+       THIRD_PARTY_NOTICES.md，授權全文見各套件所附的 LICENSE。
+   4.2 文件提及的第三方產品名稱與商標屬於各自的權利人，僅用於說明相容性或來源，
+       不表示有合作、贊助或背書關係。
+
+5. 免責與責任限制
+   5.1 本專案按「現狀」（AS IS）及「現有」（AS AVAILABLE）提供，不附任何明示或默示的
+       擔保，包括適售性、特定用途適用性、不侵權、持續可用性，以及資料不遺失。
+   5.2 在適用法律允許的最大範圍內，著作權人對使用或無法使用本專案所生的任何直接、
+       間接、附隨、衍生或懲罰性損害不負責任，包括 API 費用、模型輸出錯誤、行事曆
+       存取異常、全域熱鍵衝突與本機資料遺失。
+   5.3 適用法律不允許排除或限制的責任，不受本條影響。
+
+6. 權利異議與撤除
+   著作權人無意侵害第三方的權利。若你是權利人或其代理人，對名稱、圖案、素材或
+   程式碼有疑慮，請到下列網址提出，並說明涉及的內容、位置與權利依據。著作權人收到
+   後會儘速檢視，並視情況移除或替換。該處內容是公開的，請勿張貼個人資料或機密文件；
+   需要提供時，請先說明，再另行約定聯絡方式。
+   https://github.com/YCkao5888/doro_avatar/issues
 
 ---
 
 English summary (the Chinese text above prevails)
 
-All character design, artwork, source code and documentation in this repository,
-except third-party components, are owned by YCKAO & Ellie. The repository is
-public for viewing only. No permission is granted to copy, modify, distribute,
-use commercially, create derivative works or train machine learning models
-without prior written consent, other than viewing and forking on GitHub as
-provided by the GitHub Terms of Service. Third-party components remain under
-their own licenses. Provided "as is", without warranty of any kind.
+Definitions. "The Project" means everything in this repository (currently named
+"嘟嚕 Doro"), except third-party content. These terms continue to apply if the
+Project or its default character is renamed. "Default Character Assets" means the
+default character data and media in character/ and docs/media/, and images of that
+character elsewhere in the Project, including its specific design, textures,
+animation data, equipment graphics and lines. "Copyright holders" means
+YCKAO & Ellie. "Written consent" means prior written consent from the copyright
+holders or a representative they have jointly appointed in writing.
+
+1. Scope. To the extent protected by applicable law, these terms cover the specific
+   expression created by the copyright holders: source code, documentation and
+   Default Character Assets. No copyright is claimed in natural features of animals
+   (such as the general form of a mudpuppy), plain colours, generic geometric
+   patterns, abstract ideas of movement, or any existing third-party rights. Names
+   and branding are governed by trademark and other laws, not by this copyright
+   claim, and no right to use them is granted. Original character data that users
+   create independently in the format described in docs/EXTENDING.md, without
+   Default Character Assets, belongs to its creators. No rights are claimed in it
+   for using the Project's JSON fields and format, and its creators may distribute
+   and use it as they wish; this does not include distributing the Project's code.
+
+2. Permissions. Public does not mean fully licensed.
+   - You may view and fork the repository on GitHub under the GitHub Terms of Service.
+   - Individuals may, for non-commercial purposes, download, run and test the Project
+     on their own computers and modify it locally for their own use, including using
+     the default character's JSON as a template for an original character. Modified
+     content that still contains Default Character Assets may not be made available
+     to others.
+   - Personal, non-commercial websites may embed the character by linking directly to
+     the official demo address published by the copyright holders, but may not
+     self-host, copy or redistribute its files. That address may change or stop at
+     any time.
+   - Otherwise, without written consent, you may not: use the Project commercially;
+     copy, distribute, publicly transmit, sublicense, repackage or republish it; host
+     it as a service or provide it to third parties; create derivative works or
+     merchandise of the default character; or use it to train or fine-tune machine
+     learning models.
+   - All rights not expressly granted are reserved. The local-use and embedding
+     permissions end automatically if these terms are breached. Fair use and other
+     rights that cannot be excluded by agreement are not restricted.
+
+3. Attribution and commercial licensing. Permitted uses must display
+   "嘟嚕 Doro — 設計與開發：YCKAO & Ellie" (Designed and developed by YCKAO & Ellie),
+   using the latest announced name if the Project has been renamed. For commercial
+   licensing, open an issue at the address below stating only your interest and
+   general purpose. An enquiry does not constitute consent.
+
+4. Third-party content and trademarks. Third-party components remain under their own
+   licenses and are not subject to section 2; see THIRD_PARTY_NOTICES.md and the
+   LICENSE supplied with each component. Third-party names and trademarks belong to
+   their owners and are mentioned only to describe compatibility or origin, without
+   implying affiliation, sponsorship or endorsement.
+
+5. Disclaimer and limitation of liability. The Project is provided "AS IS" and "AS
+   AVAILABLE", without warranty of any kind, express or implied, including
+   merchantability, fitness for a particular purpose, non-infringement, continued
+   availability and freedom from data loss. To the maximum extent permitted by
+   applicable law, the copyright holders are not liable for any direct, indirect,
+   incidental, consequential or punitive damages arising from the use of or inability
+   to use the Project, including API charges, incorrect model output, calendar access
+   problems, global hotkey conflicts and loss of local data. Liability that cannot be
+   excluded or limited by applicable law is not affected.
+
+6. Rights concerns and takedown. The copyright holders do not intend to infringe
+   third-party rights. Rights holders or their agents with concerns about a name,
+   design, asset or code may open an issue at the address below, identifying the
+   content, its location and the basis of the claim. It will be reviewed as soon as
+   reasonably possible and removed or replaced as appropriate.
+
+Contact for sections 3 and 6: https://github.com/YCkao5888/doro_avatar/issues
+Issues are public. Do not post personal data or confidential material; if it is
+needed, say so first and another way to communicate will be arranged.

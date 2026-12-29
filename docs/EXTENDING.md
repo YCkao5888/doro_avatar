@@ -98,6 +98,8 @@
 2. 可共用 `character/packs/`，或指向自己的 pack。
 3. 用 `?character=/character/<新id>/character.json` 開啟 studio / kiosk。
 
+**權利**：依這裡的 JSON 結構獨立創作的原創角色包，著作權屬於創作者。複製預設角色當範本只限自己在本機使用；對外公開前，要把預設的造型、配色組合、動作、裝備圖形、圖像與台詞全部換成自己的，也不要附上 `character/packs/` 的檔案。角色包不得侵害第三方的著作權或商標。完整條款見 [LICENSE](../LICENSE)。
+
 身體輪廓、手腳、鰓、尾巴的形狀集中在 `packages/core/body-shape.js`（`PROFILE` 表），2D 與 3D 共用，改一次兩邊同步。要做完全不同體型的角色，有兩條路：
 - 在 renderer 加新的 body type（`character.json` 加 `"bodyType"`，在兩個 renderer 依此分支）。
 - 3D 改用美術建模的 glTF（`.glb`）：保留 Avatar/Animator/動作資料，寫一個 `GltfRenderer` 把姿勢參數對應到骨架骨頭即可，app 層不用改。

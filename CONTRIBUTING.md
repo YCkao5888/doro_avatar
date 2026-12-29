@@ -50,6 +50,13 @@ sh tools/check-private.sh --history      # 所有歷史；公開之前跑一次
 2. 通知維護者，不要在公開的 issue 裡貼出內容。
 3. 由維護者改寫歷史，並請 GitHub Support 清除快取。已被別人複製的內容無法收回。
 
-## 授權
+## 外部貢獻與授權
 
-嘟嚕的設計與開發為 YCKAO & Ellie，保留所有權利，見 [LICENSE](LICENSE)。提出修改前請先開 issue 討論；送出即表示內容是你自己的，並同意 YCKAO & Ellie 在本專案使用。
+「本專案」指這個儲存庫（目前名稱為「嘟嚕 Doro」），日後更名仍適用。著作權屬 YCKAO & Ellie，保留所有權利，見 [LICENSE](LICENSE)。
+
+- 歡迎到 [Issues](https://github.com/YCkao5888/doro_avatar/issues) 回報錯誤與提出功能建議。安全漏洞請改用 [SECURITY.md](SECURITY.md) 的私下回報。
+- **目前不併入外部的程式碼或素材 PR**，以避免權利歸屬混雜。收到的 PR 會直接關閉，不代表內容不好。
+- Issue 裡請用文字描述問題或想法，不要附上要納入本專案的程式碼、圖案或角色素材，也不要貼上別人的作品。
+- 上面的「分支與版本」等流程，適用於著作權人與其授權的維護者。
+
+**English.** "The Project" means this repository (currently named "嘟嚕 Doro"), including after any renaming. Bug reports and feature suggestions are welcome through [Issues](https://github.com/YCkao5888/doro_avatar/issues); report security problems privately as described in [SECURITY.md](SECURITY.md). To keep ownership clear, external code or asset pull requests are not merged at this time and will be closed. Please describe ideas in words, and do not attach code, artwork or character assets for inclusion, or other people's work. The branching and release steps above are for the copyright holders and maintainers they authorize.
