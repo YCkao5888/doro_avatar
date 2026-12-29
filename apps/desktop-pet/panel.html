@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>嘟嚕的代辦</title>
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="../../features/todo/view.css">
+</head>
+<body>
+<header>
+  <h1>嘟嚕的代辦</h1>
+  <button id="undo" type="button" disabled>復原</button>
+  <button id="gear" type="button" aria-expanded="false">模型設定</button>
+</header>
+<form id="settings" hidden>
+  <label>模型位址<input id="baseUrl" placeholder="http://127.0.0.1:11434/v1" spellcheck="false"></label>
+  <label>模型名稱<input id="model" list="models" placeholder="留空：用伺服器上的第一個" spellcheck="false"></label>
+  <datalist id="models"></datalist>
+  <label>金鑰<input id="apiKey" type="password" placeholder="不需要就留空" autocomplete="off"></label>
+  <p id="where"></p>
+  <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button><button class="primary">儲存</button></div>
+</form>
+<main id="view"></main>
+<section id="log" aria-live="polite" hidden></section>
+<form id="ask">
+  <textarea id="text" rows="2" maxlength="4000" aria-label="告訴嘟嚕" placeholder="跟嘟嚕說…例如：明天下午三點開會，前一小時提醒我"></textarea>
+  <button class="primary" id="send">送出</button>
+  <small id="hint"></small>
+</form>
+<div id="toast" role="status"></div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

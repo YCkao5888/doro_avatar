@@ -9,7 +9,7 @@ const stage = path.join(here, 'dist', 'stage');
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 for (const f of ['extension.js', 'README.md', 'media']) cpSync(path.join(here, f), path.join(stage, f), { recursive: true });
-for (const f of ['packages', 'character', 'apps/embed/pet-widget.js']) cpSync(path.join(repo, f), path.join(stage, 'web', f), { recursive: true });
+for (const f of ['packages', 'character', 'apps/embed/pet-widget.js']) cpSync(path.join(repo, f), path.join(stage, 'web', f), { recursive: true, filter: p => p !== path.join(repo, 'packages', 'assistant') }); // the assistant is only in the desktop pet
 
 const pkg = JSON.parse(readFileSync(path.join(here, 'package.json'), 'utf8'));
 delete pkg.scripts; delete pkg.devDependencies;

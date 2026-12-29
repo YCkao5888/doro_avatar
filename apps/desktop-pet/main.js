@@ -7,12 +7,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN } = require('./lib.js');
+const { createAssistantHost } = require('./assistant-host.js');
 
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
 // Packaged: electron-builder copies the web files to resources/web (see package.json).
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.resolve(__dirname, '..', '..');
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'pet-settings.json');
 
+let assistant = null;
 let win, tray, settings, origin, dragTimer, saveTimer, menuModel = null;
 let gazeTimer = null, gazeAt = null, asleep = false;
 
@@ -124,6 +126,7 @@ function buildMenu() {
   const setMode = v => { settings.mode = v; save(); send({ type: 'mode', mode: v }); };
   return Menu.buildFromTemplate([
     { label: win?.isVisible() ? '隱藏嘟嚕' : '顯示嘟嚕', click: toggleVisible },
+    { label: '代辦清單…', enabled: !!assistant, click: () => assistant.open() },
     { label: '說句話', click: () => send({ type: 'talk' }) },
     { type: 'separator' },
     { label: '表情', submenu: radios(m.expressions, m.state.expression, id => ({ type: 'expression', id })) },
@@ -209,6 +212,7 @@ function setupIPC() {
   on('pet:drag-end', () => { stopDrag(); keepVisible(); });
   on('pet:asleep', v => { asleep = v === true; updateGaze(); });
   on('pet:menu-model', model => { menuModel = model; refreshMenu(); });
+  on('pet:open-panel', () => assistant?.open());
   on('pet:show-menu', () => buildMenu().popup({ window: win }));
 }
 
@@ -222,6 +226,7 @@ else {
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    if (WIN) app.setAppUserModelId('local.avatar.doropet'); // same as build.appId; notifications need it
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     settings = loadSettings();
@@ -229,6 +234,13 @@ else {
     setupIPC();
     createWindow();
     createTray();
+    try {
+      assistant = await createAssistantHost({
+        root: ROOT, origin, dir: path.join(app.getPath('userData'), 'assistant'), icon: path.join(__dirname, 'icons', 'tray@2x.png'),
+        anchor: () => win.getBounds(), onMood: (mood, say) => send({ type: 'mood', mood, say }),
+      });
+      refreshMenu();
+    } catch (e) { dialog.showErrorBox('代辦功能無法啟動', String(e?.message || e)); } // the pet itself still works
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, keepVisible);
     if (WIN && process.env.PORTABLE_EXECUTABLE_FILE) { // later, so it does not slow down the start
       setTimeout(() => cleanOldUnpacks({ tmp: os.tmpdir(), exec: process.execPath, fs: require('original-fs').promises }), 15000);

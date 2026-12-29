@@ -10,7 +10,7 @@ import { U } from '../../packages/core/face.js';
 const host = window.petHost || {
   settings: async () => ({ mode: new URLSearchParams(location.search).get('mode') || '2d', size: 1 }),
   saveSnapshot() {}, setBody() {}, setAsleep() {}, setIgnoreMouse() {}, walkBy() {}, dragStart() {}, dragEnd() {},
-  setMenuModel() {}, showMenu() {}, onCommand() {},
+  setMenuModel() {}, openPanel() {}, showMenu() {}, onCommand() {},
 };
 
 const settings = await host.settings();
@@ -73,7 +73,7 @@ function release(e) {
   if (!down) return;
   const { dragging } = down;
   down = null; hit.style.cursor = over ? 'grab' : '';
-  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') brain.poke();
+  if (dragging) { host.dragEnd(); brain.dragEnd(); } else if (e.type === 'pointerup') { brain.poke(); host.openPanel(); }
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.addEventListener(type, release);
 hit.addEventListener('contextmenu', e => { e.preventDefault(); if (over) host.showMenu(); });
@@ -154,6 +154,23 @@ av.addEventListener('change', e => {
 sendMenuModel();
 measureSoon();
 
+// How the pet shows the moods it is told about. It does not know what they are about.
+const MOODS = {
+  think: { expression: 'confused', ms: 60000 },
+  calm: {},
+  happy: { expression: 'happy', action: 'nod' },
+  cheer: { expression: 'starry', action: 'cheer' },
+  confused: { expression: 'confused' },
+  remind: { expression: 'surprised', action: 'wave', ms: 8000 },
+};
+function showMood({ mood, say }) {
+  const m = MOODS[mood];
+  if (!m) return;
+  av.setExpression(m.expression ?? av.expression, m.expression ? { duration: m.ms ?? 3000 } : undefined);
+  if (m.action) av.play(m.action);
+  if (say) av.say(say, 10000);
+}
+
 host.onCommand(async cmd => {
   if (cmd.type === 'edge') { if (cmd.dir === walkDir) brain.bounce(); return; } // ignore edges reported before we already turned
   if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
@@ -161,6 +178,7 @@ host.onCommand(async cmd => {
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
   brain.wake();
   switch (cmd.type) {
+    case 'mood': showMood(cmd); break;
     case 'expression': av.setExpression(cmd.id); break;
     case 'action': av.play(cmd.id); break;
     case 'equip': av.equip(cmd.slot, cmd.id); break;

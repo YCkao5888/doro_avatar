@@ -7,7 +7,7 @@
 | 電腦桌寵（Windows／macOS） | `apps/desktop-pet/` | Electron 透明視窗，住在桌面上 |
 | VS Code 擴充 | `apps/vscode-pet/` | 住在檔案總管側邊欄，也能在編輯區開啟 |
 
-3D 用的 three.js 已放在 `packages/vendor/three/`，兩者都不需要網路。網頁版（工作室、看板、嵌入）不受影響，仍然不需要 Node 或 npm。
+3D 用的 three.js 已放在 `packages/vendor/three/`，兩者都不需要網路。唯一的例外是電腦桌寵的代辦功能：只會連到你自己設定的模型位址。網頁版（工作室、看板、嵌入）不受影響，仍然不需要 Node 或 npm。
 
 ## 測試狀態
 
@@ -42,7 +42,7 @@
 
 ## 操作
 
-- 點一下：戳牠。按住拖曳：搬家。右鍵：選單。只有畫出來的角色會接收滑鼠，周圍透明的地方可以直接點到後面的視窗。
+- 點一下：戳牠，並打開代辦視窗（見 [ASSISTANT.md](ASSISTANT.md)）。按住拖曳：搬家。右鍵：選單。只有畫出來的角色會接收滑鼠，周圍透明的地方可以直接點到後面的視窗。
 - 系統匣／選單列圖示：同一份選單。Windows 左鍵點圖示可隱藏或顯示。
 - 選單：表情、動作、裝備、配色、2D／3D、大小、會走動、匯入 `snapshot.json`。
 - **看著滑鼠**：預設開啟，嘟嚕偶爾會看向游標。只取游標座標換算方向，不記錄；隱藏、睡覺、拖曳時不會讀取。
@@ -75,6 +75,7 @@ npm install
 npm start          # 開發版（選單多了「開發者工具」，自動啟動停用）
 npm test           # 路徑檢查、螢幕範圍、設定檔的單元測試
 npm run smoke      # 真的啟動一次，確認 3D 有畫出來且沒有外部連線
+npm run smoke:assistant   # 真的啟動一次，操作代辦視窗
 # test/release/ 內是打包後免安裝版的驗收腳本（用法見檔頭；會啟動真的 exe，clean.mjs 必須用隔離的 TEMP）
 npm run icons      # 角色造型改變後，重畫所有圖示（含 VS Code 的）
 ```
@@ -87,6 +88,7 @@ code --extensionDevelopmentPath="$PWD\apps\vscode-pet"
 
 外殼的結構：
 
+- `assistant-host.js` 代辦與助理（視窗 `panel.*`），結構見 [ASSISTANT.md](ASSISTANT.md)。
 - `main.js` 視窗、選單、系統匣；`lib.js` 不依賴 Electron 的部分；`pet.js` 頁面；`preload.js` 兩者間的橋。
 - 頁面由只綁 `127.0.0.1` 的小伺服器提供，只開放 `packages/`、`character/` 與桌寵頁面。頁面在 sandbox 內執行，不能使用 Node，CSP 禁止外部資源。
 - 視窗比角色大：四周留白給側傾、跳躍與高帽子用，尺寸是 `lib.js` 的 `MARGIN`（以全部動作與裝備量測）。新增很大的動作或道具時要重新確認。

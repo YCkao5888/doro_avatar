@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { cleanBaseUrl, extractJSON, createClient } from '../openai-client.js';
+
+test('addresses', () => {
+  for (const u of ['http://h:5050', 'http://h:5050/', 'http://h:5050/v1/', ' http://h:5050/v1/chat/completions']) assert.equal(cleanBaseUrl(u), 'http://h:5050/v1');
+  for (const u of ['', null, 'h:5050', 'file:///c:/x', 'http://a:b@h/v1']) assert.equal(cleanBaseUrl(u), null);
+});
+test('JSON in all kinds of wrapping', () => {
+  for (const t of ['{"a":1}', '```json\n{"a":1}\n```', '<think>{hm}</think>\n{"a":1}', 'Sure: {"a":1} ok']) assert.deepEqual(extractJSON(t), { a: 1 });
+  assert.throws(() => extractJSON('no'), { kind: 'output' }); assert.throws(() => extractJSON(null), { kind: 'output' });
+});
+const reply = (body, status = 200) => ({ ok: status < 300, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
+test('falls back to a plain request, picks the first model, reports problems', async () => {
+  const sent = [];
+  const c = createClient({ baseUrl: 'http://h', apiKey: 'k', fetch: async (url, o) => {
+    if (url.endsWith('/models')) return reply({ data: [{ id: 'm1' }] });
+    const b = JSON.parse(o.body); sent.push(b); assert.equal(o.headers.Authorization, 'Bearer k');
+    return b.response_format ? reply('bad', 400) : reply({ choices: [{ message: { content: '{"commands":[]}' } }] });
+  } });
+  assert.deepEqual(await c.json({ system: 's', user: 'u', schema: {} }), { commands: [] });
+  assert.equal(sent.length, 2); assert.equal(sent[1].model, 'm1');
+  const bad = r => createClient({ baseUrl: 'http://h', model: 'm', fetch: async () => { if (r instanceof Error) throw r; return r; } }).json({});
+  await assert.rejects(bad(new Error('x')), { kind: 'network' }); await assert.rejects(bad(reply('x', 500)), { kind: 'http' }); await assert.rejects(bad(reply('<html>')), { kind: 'output' });
+  await assert.rejects(createClient({}).json({}), { kind: 'config' });
+});

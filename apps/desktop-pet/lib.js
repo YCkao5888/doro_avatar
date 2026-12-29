@@ -11,7 +11,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary',
 };
 // Only what the pet page needs. In development the root is the whole repo.
-const PUBLIC = ['packages/', 'character/', 'apps/desktop-pet/pet.html', 'apps/desktop-pet/pet.js'];
+const PUBLIC = ['packages/', 'character/', 'features/', ...['pet.html', 'pet.js', 'panel.html', 'panel.js', 'panel.css'].map(f => `apps/desktop-pet/${f}`)];
 
 /** URL path -> absolute file inside root, or null when it is not public. */
 function resolvePublic(root, urlPath) {

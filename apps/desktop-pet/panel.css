@@ -1,0 +1,28 @@
+:root{color-scheme:light dark;--bg:#fbfaf6;--field:#fff;--ink:#2b3440;--dim:#66707c;--line:#dfddd4;--soft:#f0eee6;--accent:#3a7d6b;--on:#fff;--bad:#b83a2e;--star:#c98a00}
+@media (prefers-color-scheme:dark){:root{--bg:#1f2429;--field:#171b1f;--ink:#e6e9ec;--dim:#9aa5b0;--line:#38414a;--soft:#2a3138;--accent:#7cc4ae;--on:#12211c;--bad:#ff9384;--star:#f0bd4a}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--field);border-radius:7px;padding:4px 10px}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+input,textarea,select{border:1px solid var(--line);background:var(--field);border-radius:7px;padding:5px 8px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+header{display:flex;align-items:center;gap:6px;padding:10px 12px 4px}
+h1{font-size:16px;margin:0;flex:1}
+#settings{display:grid;gap:6px;margin:6px 12px;padding:10px;border:1px solid var(--line);border-radius:9px}
+#settings label{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px}
+#settings p{margin:0;font-size:12px;color:var(--dim)}
+.end{display:flex;gap:6px;align-items:center}.end output{flex:1;font-size:12px;overflow-wrap:anywhere}
+#view{min-height:0}
+#log{max-height:30vh;overflow-y:auto;border-top:1px solid var(--line);padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;padding:6px 10px;border-radius:10px;max-width:92%;user-select:text}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--on)}
+.msg.pet{align-self:flex-start;background:var(--soft)}
+#ask{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:8px 12px 10px;border-top:1px solid var(--line)}
+#ask textarea{resize:none}
+#ask small{grid-column:1/3;color:var(--dim)}
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:5px 12px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}

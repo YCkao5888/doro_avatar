@@ -1,15 +1,16 @@
 {
   "name": "avatar-desktop-pet",
   "productName": "Doro Pet",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
   "author": "Avatar Project",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/lib.test.js",
+    "test": "node --test test/lib.test.js ../../packages/assistant/test/*.test.js ../../features/todo/test/*.test.js",
     "smoke": "node test/smoke.mjs",
+    "smoke:assistant": "node test/assistant.mjs",
     "icons": "electron scripts/make-icons.js",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never"
@@ -22,11 +23,12 @@
     "appId": "local.avatar.doropet",
     "productName": "Doro Pet",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "lib.js", "icons/*"],
+    "files": ["main.js", "preload.js", "lib.js", "assistant-host.js", "panel-preload.js", "icons/*"],
     "extraResources": [
-      { "from": "../../packages", "to": "web/packages" },
+      { "from": "../../packages", "to": "web/packages", "filter": ["**/*", "!**/test/**"] },
+      { "from": "../../features", "to": "web/features", "filter": ["**/*", "!**/test/**"] },
       { "from": "../../character", "to": "web/character" },
-      { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js"] }
+      { "from": ".", "to": "web/apps/desktop-pet", "filter": ["pet.html", "pet.js", "panel.html", "panel.js", "panel.css"] }
     ],
     "electronLanguages": ["zh-TW", "zh_TW", "en-US", "en"],
     "win": {
