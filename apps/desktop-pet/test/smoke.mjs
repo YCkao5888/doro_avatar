@@ -2,7 +2,7 @@
 //   node test/smoke.mjs                         development version
 //   node test/smoke.mjs <executable> [out.png]  packaged version
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -46,7 +46,7 @@ try {
   if (info.corner !== 0) throw new Error('背景不是透明的');
   if (info.external.length) throw new Error('使用了外部網路資源');
   if (info.node !== 'undefined') throw new Error('頁面可以使用 Node');
-  if (out) writeFileSync(out, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+  if (out) { mkdirSync(path.dirname(out), { recursive: true }); writeFileSync(out, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')); }
   console.log('OK');
   await Promise.race([cdp('Browser.close'), sleep(5000)]);
 } catch (e) { console.error('失敗：', e.message); code = 1; }

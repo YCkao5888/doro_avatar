@@ -65,7 +65,7 @@ const DEFAULT_BODY = { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 }; // sh
 
 // The speech bubble's text does not shrink with the pet, so a small pet needs relatively more room around it (test/bubble.js).
 // Below the feet there is room too, for when the pet stands at the top of the screen.
-const BUBBLE = { width: 420, top: 220, below: 220 };
+const BUBBLE = { width: 420, top: 240, below: 240 };
 
 /** Window rectangle for a stage position. The stage stands in the middle, BUBBLE.below above the window's bottom. */
 function windowRect(x, y, size) {
