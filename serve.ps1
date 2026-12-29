@@ -13,12 +13,20 @@ $mime = @{
 
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://localhost:$Port/")
-$listener.Start()
+try { $listener.Start() }
+catch {
+  Write-Host "Cannot listen on port $Port (already in use?). Stop the other server or run: serve.ps1 -Port 5174" -ForegroundColor Red
+  Write-Host $_.Exception.Message
+  exit 1
+}
 Write-Host "Avatar server: http://localhost:$Port/  (Ctrl+C to stop)"
 
 try {
   while ($listener.IsListening) {
-    $ctx = $listener.GetContext()
+    # GetContext() would block inside .NET, where PowerShell cannot react to Ctrl+C; wait in short steps instead
+    $next = $listener.GetContextAsync()
+    while (-not $next.Wait(200)) { }
+    $ctx = $next.Result
     $res = $ctx.Response
     try {
       $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
@@ -37,4 +45,4 @@ try {
     } catch { $res.StatusCode = 500 }
     finally { $res.Close() }
   }
-} finally { $listener.Stop() }
+} finally { $listener.Close() }
