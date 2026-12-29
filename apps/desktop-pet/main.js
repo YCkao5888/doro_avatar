@@ -4,8 +4,9 @@
 
 const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, dialog, session } = require('electron');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, isLoginItemOn, windowRect, STAGE, MARGIN } = require('./lib.js');
+const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN } = require('./lib.js');
 
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
 // Packaged: electron-builder copies the web files to resources/web (see package.json).
@@ -229,5 +230,8 @@ else {
     createWindow();
     createTray();
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, keepVisible);
+    if (WIN && process.env.PORTABLE_EXECUTABLE_FILE) { // later, so it does not slow down the start
+      setTimeout(() => cleanOldUnpacks({ tmp: os.tmpdir(), exec: process.execPath, fs: require('original-fs').promises }), 15000);
+    }
   }).catch(e => { dialog.showErrorBox('嘟嚕無法啟動', String(e?.message || e)); app.exit(1); });
 }

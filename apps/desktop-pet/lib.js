@@ -129,4 +129,44 @@ function isLoginItemOn(info, winName) {
   return (info.launchItems || []).some(i => i.name === winName && i.scope === 'user' && i.enabled);
 }
 
-module.exports = { isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN };
+const OLD_AGE = 10 * 60 * 1000;
+
+/**
+ * The portable .exe unpacks into <temp>\ns*.tmp\app and removes that folder when the pet closes, but not
+ * when everything is killed. Deletes such leftovers; whatever is in doubt stays. Never throws.
+ * @param {{tmp:string, exec:string, now?:number, fs?:object}} o  exec: our own running .exe;
+ *   fs: promise API (in Electron pass original-fs, the patched one treats app.asar as a folder)
+ * @returns {Promise<string[]>} names of the deleted folders
+ */
+async function cleanOldUnpacks({ tmp, exec, now = Date.now(), fs: f = fs.promises }) {
+  const gone = [], name = path.basename(exec);
+  try {
+    const own = (await f.realpath(path.dirname(path.dirname(exec)))).toLowerCase(), root = await f.realpath(tmp);
+    for (const entry of await f.readdir(root)) {
+      if (!/^ns.*\.tmp$/i.test(entry)) continue;
+      try {
+        const dir = path.join(root, entry), app = path.join(dir, 'app'), exe = path.join(app, name), res = path.join(app, 'resources');
+        if ((await f.realpath(dir)).toLowerCase() === own) continue;
+        const stats = []; // lstat: links and junctions are not directories
+        for (const p of [dir, app, res, exe]) stats.push(await f.lstat(p));
+        if (!stats.slice(0, 3).every(s => s.isDirectory()) || !stats[3].isFile()) continue;
+        if (stats.some(s => now - Math.max(s.mtimeMs, s.ctimeMs, s.birthtimeMs) < OLD_AGE)) continue;
+        await (await f.open(exe, 'r+')).close(); // refused while it runs
+        // refused while any file inside is open; the new name still matches, so an interrupted run is finished later
+        const to = path.join(root, /\.old\.tmp$/i.test(entry) ? entry.replace(/\.old\.tmp$/i, '.tmp') : entry.replace(/\.tmp$/i, '.old.tmp'));
+        await f.rename(dir, to);
+        const rm = p => f.rm(p, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 });
+        const inside = async (p, keep) => { for (const e of await f.readdir(p)) if (!keep.includes(e.toLowerCase())) await rm(path.join(p, e)); };
+        // what identifies the folder goes last
+        await inside(path.join(to, 'app', 'resources'), []);
+        await inside(path.join(to, 'app'), ['resources', name.toLowerCase()]);
+        await inside(to, ['app']);
+        await rm(to);
+        gone.push(entry);
+      } catch { /* not ours, in use or not allowed: leave it */ }
+    }
+  } catch { /* no access to the temp folder */ }
+  return gone;
+}
+
+module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN };

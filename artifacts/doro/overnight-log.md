@@ -69,3 +69,6 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 07:47 定時檢查:portable、setup、vsix 已產出到 apps/desktop-pet/dist;Dev 2 量測記憶體中。
 - 07:56 最終打包完成。打包時發現免安裝版重複點擊會刪掉執行中的檔案(切 3D 失敗),已加 unpackDirName:true 並驗證。圖示更新。10 分鐘忙碌+60 次切換模式:GPU 237–306MB,閒置 196MB 不再上升。QA 獨立驗打包檔中。
 - 08:00 QA 獨立驗打包檔:可交付、無必修(portable 實跑、重複點擊、內容與 HEAD 一致)。發現強制結束整個程序會留 756MB 暫存;文件已補。Dev 2 做啟動時清理,08:30 前交件,QA 驗過才換打包檔,否則維持 0.2.0。
+- 08:17 定時檢查:Dev 2 做 0.2.1 啟動清理。
+- 08:19 Dev 2 交 0.2.1(deliver-9、dist-021);統籌逐行看過清理條件,QA 獨立驗收中(隔離 TEMP)。注意:使用者開 0.2.1 免安裝版後 nseF61、nsjB10E 會被自動清掉,要先告知。
+- 08:27 QA 通過 0.2.1,dist 換成 0.2.1(0.2.0 移到 scratchpad)。更正:nseF61、nsjB10E、nsuF71 都沒有 app\Doro Pet.exe,0.2.1 不會自動清,要使用者決定。上一個 commit 訊息說加入打包檢查但檔案被 .gitignore 擋掉,這次改放 test/release/ 補上。

@@ -1,10 +1,66 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, isLoginItemOn, windowRect, MARGIN } = require('../lib.js');
+const { spawn } = require('child_process');
+const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, MARGIN } = require('../lib.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
+
+test('only abandoned portable folders are deleted', { skip: process.platform !== 'win32' }, async t => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'doro-test-')), tmp = path.join(box, 'tmp'), away = path.join(box, 'away');
+  let child;
+  t.after(async () => {
+    if (child) { child.kill(); await new Promise(r => child.once('close', r)); }
+    fs.rmSync(box, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  });
+  const unpack = (root, name, exe = 'Doro Pet.exe') => {
+    const app = path.join(root, name, 'app');
+    fs.mkdirSync(path.join(app, 'resources', 'web'), { recursive: true });
+    fs.mkdirSync(path.join(root, name, '7z-out'));
+    for (const f of [exe, 'resources/app.asar', 'resources/web/a.js', 'ffmpeg.dll']) fs.writeFileSync(path.join(app, f), 'x');
+    return path.join(app, exe);
+  };
+  const own = unpack(tmp, 'nsOwn.tmp');
+  unpack(tmp, 'nsOld.tmp'); unpack(tmp, 'nsHalf.old.tmp'); fs.rmSync(path.join(tmp, 'nsHalf.old.tmp', 'app', 'ffmpeg.dll'));
+  unpack(tmp, 'nsOther.tmp', 'Other.exe'); // another program's
+  fs.mkdirSync(path.join(tmp, 'nsInstaller.tmp')); fs.writeFileSync(path.join(tmp, 'nsInstaller.tmp', 'System.dll'), 'x');
+  unpack(tmp, 'nsNoRes.tmp'); fs.rmSync(path.join(tmp, 'nsNoRes.tmp', 'app', 'resources'), { recursive: true });
+  unpack(tmp, 'doro.tmp'); unpack(tmp, 'ns1.tmp.bak'); unpack(path.join(tmp, 'deeper'), 'nsDeep.tmp');
+  fs.writeFileSync(path.join(tmp, 'nsFile.tmp'), 'x');
+  unpack(away, 'nsLinked.tmp'); fs.symlinkSync(path.join(away, 'nsLinked.tmp'), path.join(tmp, 'nsLinked.tmp'), 'junction');
+  unpack(away, 'nsInner.tmp'); fs.mkdirSync(path.join(tmp, 'nsInner.tmp')); fs.symlinkSync(path.join(away, 'nsInner.tmp', 'app'), path.join(tmp, 'nsInner.tmp', 'app'), 'junction');
+  // a junction inside a leftover is removed, but not what it points to
+  fs.mkdirSync(path.join(away, 'photos')); fs.writeFileSync(path.join(away, 'photos', 'a.txt'), 'x');
+  fs.symlinkSync(path.join(away, 'photos'), path.join(tmp, 'nsOld.tmp', 'app', 'photos'), 'junction');
+  // in use: a file held open, and the .exe itself running
+  unpack(tmp, 'nsOpen.tmp'); const held = fs.openSync(path.join(tmp, 'nsOpen.tmp', 'app', 'ffmpeg.dll'), 'r');
+  const runs = unpack(tmp, 'nsRuns.tmp'); fs.copyFileSync(process.execPath, runs);
+  child = spawn(runs, ['-e', 'console.log(1);setInterval(()=>{},1e3)'], { cwd: box, stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise(r => child.stdout.once('data', r));
+  const before = fs.readdirSync(tmp).sort(), walk = p => fs.readdirSync(p, { recursive: true }).sort(), awayBefore = walk(away), openBefore = walk(path.join(tmp, 'nsOpen.tmp'));
+
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: own }), []); // all too new
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: own, now: Date.now() + 9 * 60e3 }), []);
+  assert.deepStrictEqual(fs.readdirSync(tmp).sort(), before);
+  const later = Date.now() + 11 * 60e3;
+  assert.deepStrictEqual((await cleanOldUnpacks({ tmp, exec: own, now: later })).sort(), ['nsHalf.old.tmp', 'nsOld.tmp']);
+  assert.deepStrictEqual(fs.readdirSync(tmp).sort(), before.filter(n => !['nsHalf.old.tmp', 'nsOld.tmp'].includes(n)));
+  assert.deepStrictEqual(walk(away), awayBefore);
+  assert.deepStrictEqual(walk(path.join(tmp, 'nsOpen.tmp')), openBefore); // skipped as a whole
+  fs.closeSync(held);
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: own, now: later }), ['nsOpen.tmp']); // no longer in use
+  assert.ok(fs.existsSync(own) && fs.existsSync(runs));
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp: path.join(box, 'none'), exec: own }), []);
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: path.join(box, 'x', 'app', 'Doro Pet.exe'), now: later }), []); // own folder unknown
+  // stopped half way: what is left can still be recognised next time
+  const stuck = unpack(tmp, 'nsStuck.tmp'), broken = { ...fs.promises, rm: async p => { if (p.endsWith('.dll')) throw new Error('EBUSY'); return fs.promises.rm(p, { recursive: true, force: true }); } };
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: own, now: later, fs: broken }), []);
+  assert.ok(!fs.existsSync(stuck));
+  assert.deepStrictEqual(await cleanOldUnpacks({ tmp, exec: own, now: later }), ['nsStuck.old.tmp']);
+});
 
 test('only the pet files are served', () => {
   for (const ok of ['/packages/core/avatar.js', '/character/doro/character.json', '/apps/desktop-pet/pet.html', '/apps/desktop-pet/../desktop-pet/pet.js'])
