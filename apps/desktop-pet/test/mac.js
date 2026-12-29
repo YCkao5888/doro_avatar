@@ -23,13 +23,13 @@ if (process.platform !== 'darwin') { console.log('只在 macOS 上測'); app.exi
     const toggle = () => template.find(i => i.label.startsWith('快速記下')).click();
     toggle(); await until('小卡拿到鍵盤', () => card.isVisible() && card.isFocused() && card.webContents.executeJavaScript('document.hasFocus()'));
     assert.match(front(), /TextEdit/, '小卡搶走了最前面的位置');
-    const old = clipboard.readText(); clipboard.writeText('貼上測試');
+    const old = await clipboard.readText(); await clipboard.writeText('貼上測試');
     await card.webContents.executeJavaScript(`document.querySelector('#text').focus()`);
     Menu.sendActionToFirstResponder('paste:');
-    await until('貼上', () => card.webContents.executeJavaScript(`document.querySelector('#text').value === '貼上測試'`)); clipboard.writeText(old);
+    await until('貼上', () => card.webContents.executeJavaScript(`document.querySelector('#text').value === '貼上測試'`)); await clipboard.writeText(old);
     assert.ok(Menu.getApplicationMenu().items.some(i => i.role === 'editmenu'), '沒有「編輯」選單');
     toggle(); await until('小卡收起', () => !card.isVisible()); await wait(300);
     assert.match(front(), /TextEdit/, '收起後沒有回到原本的程式');
     console.log('OK'); app.exit(0);
-  }).catch(e => { console.error('失敗：', e.message); app.exit(1); });
+  }).catch(e => { console.error('失敗：', e.stack); app.exit(1); });
 }

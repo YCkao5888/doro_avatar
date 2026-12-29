@@ -39,12 +39,15 @@ jobs:
       - run: sh ../../tools/ci-step.sh install npm ci
       - run: sh ../../tools/ci-step.sh unit npm test
       - name: 開發版：小卡的焦點與貼上
+        timeout-minutes: 3
         run: sh ../../tools/ci-step.sh mac npx electron test/mac.js
       - name: 開發版：互動
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }} # the Intel runners have no graphics card: too slow for this
+        timeout-minutes: 5
         run: sh ../../tools/ci-step.sh play npm run smoke:play
       - name: 開發版：泡泡
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        timeout-minutes: 5
         run: sh ../../tools/ci-step.sh bubble npm run smoke:bubble
       - name: 打包
         if: ${{ !cancelled() }}
@@ -60,18 +63,21 @@ jobs:
           done
       - name: 打包版：3D 有畫出來
         if: ${{ !cancelled() }}
+        timeout-minutes: 6
         run: sh ../../tools/ci-step.sh smoke node test/smoke.mjs "$PWD/${{ matrix.app }}/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots/smoke.png"
       - name: 打包版：小卡、代辦、筆記與專注計時
         if: ${{ !cancelled() }}
+        timeout-minutes: 6
         run: sh ../../tools/ci-step.sh packaged node test/assistant.mjs "$PWD/${{ matrix.app }}/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots"
-      - name: 小張截圖寫成註記，不登入也看得到
-        if: ${{ !cancelled() }}
-        run: |
-          for f in smoke card hover; do
-            [ -f "dist/shots/$f.png" ] || continue
-            sips -s format jpeg -s formatOptions 50 -Z 420 "dist/shots/$f.png" --out "$RUNNER_TEMP/$f.jpg" >/dev/null
-            echo "::notice title=image-$f::$(base64 -i "$RUNNER_TEMP/$f.jpg" | tr -d '\n')"
-          done
+      - name: 截圖 card（寫成註記，不登入也看得到）
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        run: sh ../../tools/ci-image.sh dist/shots/card.png
+      - name: 截圖 hover（寫成註記，不登入也看得到）
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        run: sh ../../tools/ci-image.sh dist/shots/hover.png
+      - name: 截圖 list（寫成註記，不登入也看得到）
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        run: sh ../../tools/ci-image.sh dist/shots/list.png
       - uses: actions/upload-artifact@v7
         with:
           name: DoroPet-mac-${{ matrix.arch }}
