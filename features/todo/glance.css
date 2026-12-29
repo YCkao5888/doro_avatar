@@ -13,3 +13,5 @@
 .glance-row .small{font-size:12px;padding:1px 8px;white-space:nowrap}
 .glance-row span.title:hover{text-decoration:none}
 .glance-end{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.glance-row .go{border:0;background:none;color:var(--dim);padding:0 4px;opacity:.5}
+.glance-row:hover .go,.glance-row .go:focus-visible{opacity:1;color:var(--accent)}

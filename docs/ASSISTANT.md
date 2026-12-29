@@ -46,6 +46,10 @@
 - **會議內容不會送給模型**：模型只聽懂你問哪一天、要多久。內容也只留在記憶體，不存檔。
 - 之後要接 Google 或其他行事曆：仿照 `apps/desktop-pet/calendar-outlook.js` 寫一個 `read()`，其餘不用改。
 
+## 專注計時
+
+小卡的代辦旁按 `▶`（25 分鐘），或說「我要專心寫報告 40 分鐘」。期間嘟嚕坐著不走動、不主動說話，頭上顯示剩餘分鐘；你設定的提醒仍會響。結束後自動計時休息 5 分鐘。
+
 ## 模型
 
 任何有 OpenAI 相容 API 的服務都可以，在大視窗的「設定」填位址：
@@ -90,6 +94,7 @@ features/todo/                          一個功能一個資料夾
   view.js、view.css                       大視窗的清單，只依賴傳進來的函式，可放進其他外殼
 features/calendar/                      行事曆：model.js 算會議與空檔，不管資料從哪來
 apps/desktop-pet/calendar-outlook.js    讀 Outlook
+features/focus/                         專注計時
 features/notes/                         筆記（純文字，自動存檔）
 apps/desktop-pet/assistant-host.js      外殼：存檔、視窗、快捷鍵、通知、金鑰
 apps/desktop-pet/card.*、panel.*        小卡、大視窗

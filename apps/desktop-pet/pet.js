@@ -186,7 +186,13 @@ host.onCommand(async cmd => {
   if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
   if (cmd.type === 'size') { size = cmd.size; return; }
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
-  if (cmd.type === 'badge') { badge.hidden = !cmd.count; badge.textContent = cmd.count > 99 ? '99+' : cmd.count; return; }
+  if (cmd.type === 'badge') { badge.hidden = !cmd.text; badge.textContent = cmd.text; badge.classList.toggle('calm', !!cmd.calm); return; }
+  if (cmd.type === 'quiet') {
+    if (cmd.on === brain.quiet) return;
+    brain.wake(); brain.quiet = cmd.on;
+    if (cmd.on) { brain._endWalk(); av.play('sit'); } else av.play('idle');
+    return;
+  }
   brain.wake();
   switch (cmd.type) {
     case 'mood': showMood(cmd); break;

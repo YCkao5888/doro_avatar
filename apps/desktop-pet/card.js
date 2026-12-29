@@ -2,6 +2,7 @@
 
 import { mountGlance } from '../../features/todo/glance.js';
 import { mountAgenda } from '../../features/calendar/glance.js';
+import { mountFocus } from '../../features/focus/glance.js';
 import { mountNotes } from '../../features/notes/view.js';
 
 const host = window.assistantHost, $ = id => document.getElementById(id);
@@ -10,9 +11,11 @@ function toast(text) { $('toast').textContent = text; $('toast').classList.add('
 function reply(text, undo) { $('reply').hidden = !text; $('reply').querySelector('p').textContent = text ?? ''; $('undo').hidden = !undo; }
 
 const glance = mountGlance($('glance'), {
+  focus: async i => { const error = await host.focus(25, i.title); reply(error ?? '開始專注 25 分鐘，我會安靜陪你。'); },
   openAll: () => host.openPanel(),
   dispatch: async op => { const error = await host.dispatch(op); reply(error ?? ({ done: '完成一件！', postpone: '移好了。' }[op.type] ?? '好，晚點再提醒你。'), !error); $('text').focus(); },
 });
+const focus = mountFocus($('focus'), { stop: () => host.focus(0) });
 const agenda = mountAgenda($('agenda'));
 const notes = mountNotes($('notes'), {
   put: host.putNote, toast,
@@ -21,7 +24,7 @@ const notes = mountNotes($('notes'), {
   toTodo: text => { select('todo'); ask(text); },
 });
 function show(s) {
-  glance.update(s.items); agenda.update(s.meetings); notes.update(s.notes);
+  glance.update(s.items); agenda.update(s.meetings); focus.update(s.focus); notes.update(s.notes);
   $('hint').textContent = tab === 'todo' ? `Enter 記下，Esc 收起${s.hotkey ? `。隨時按 ${s.hotkey} 叫我` : ''}` : '自動存檔，Esc 收起';
 }
 let state = await host.state();

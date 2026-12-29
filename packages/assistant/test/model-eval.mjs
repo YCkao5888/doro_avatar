@@ -1,6 +1,7 @@
 // Checks how well a real model understands everyday sentences.
 //   node packages/assistant/test/model-eval.mjs http://host:port/v1 [model]
 import { createTodoFeature } from '../../../features/todo/feature.js';
+import { createFocusFeature } from '../../../features/focus/feature.js';
 import { createCalendarFeature } from '../../../features/calendar/feature.js';
 import { createAssistant } from '../assistant.js';
 import { createClient } from '../openai-client.js';
@@ -24,6 +25,7 @@ const cases = [
   ['明天三點可以約人嗎', (s, r) => same(s) && /沒空/.test(r.text) && /林小姐/.test(r.text)],
   ['幫我看這週哪天可以排兩個小時的討論', (s, r) => same(s) && /明天（三）/.test(r.text) && /2 小時/.test(r.text)],
   ['跟林小姐的訪談是什麼時候', (s, r) => same(s) && /15:00–16:00/.test(r.text)],
+  ['我要專心寫報價單四十分鐘，不要吵我', (s, r) => same(s) && /專注 40 分鐘/.test(r.text)],
   ['後天早上十點要跟廠商開會，記一下', s => s.items.length === 5 && s.items[4].due === '2026-12-31T10:00'],
   ['明天有哪些會議，還有哪些代辦', (s, r) => same(s) && /林小姐訪談/.test(r.text) && /報價/.test(r.text)],
   ['幫我把明天三點的會取消', (s, r) => same(s) && r.text.length > 3],
@@ -66,7 +68,7 @@ async function worker() {
     let n = 0, raw;
     const f = createTodoFeature({ now, newId: () => `i${++n}` });
     f.store.dispatch(base.map(item => ({ type: 'add', item })));
-    const a = createAssistant({ features: [f, calendar], now, model: () => { const c = createClient({ baseUrl, model }); return { json: async q => (raw = await c.json(q)) }; } });
+    const a = createAssistant({ features: [f, calendar, createFocusFeature()], now, model: () => { const c = createClient({ baseUrl, model }); return { json: async q => (raw = await c.json(q)) }; } });
     const r = await a.ask(said);
     times.push(Date.now() - t);
     if (r.offline || !ok(f.store, r)) wrong.set(said, [...(wrong.get(said) ?? []), `${JSON.stringify(raw)}\n${r.text}`]);

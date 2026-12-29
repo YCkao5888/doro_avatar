@@ -132,6 +132,14 @@ try {
   await card.run(`${$('#undo')}.click()`);
   await until('小卡復原', async () => file().filter(i => i.done).length === before);
 
+  // focus: the pet shows the minutes and keeps quiet
+  await card.run(`${$('.glance-row .go')}.click()`);
+  await until('專注計時', () => card.run(`!${$('#focus')}.hidden && ${$('#focus')}.textContent.includes('專注中')`));
+  await until('頭上的分鐘', () => pet.run(`document.querySelector('#badge.calm')?.textContent.includes('25')`));
+  await card.shot('focus.png'); await sleep(600); await pet.shot('focus-pet.png');
+  await card.run(`${$('#focus button')}.click()`);
+  await until('結束專注', () => card.run(`${$('#focus')}.hidden`));
+
   // notes save themselves, also when the card closes at once
   const noteFile = () => JSON.parse(readFileSync(path.join(profile, 'assistant', 'notes.json'), 'utf8')).notes;
   await card.run(`${$('[data-tab=notes]')}.click()`);

@@ -39,13 +39,13 @@ function jsonFile(file) {
 
 /**
  * @param {{root: string, origin: string, dir: string, icon: string, anchor: () => Electron.Rectangle,
- *   onMood: (mood: string, say?: string) => void, onBadge: (count: number) => void}} o
+ *   onMood: (mood: string, say?: string) => void, onBadge: (text: string, calm: boolean) => void, onQuiet: (on: boolean) => void}} o
  *   root: folder with the web files; dir: where the data is kept; anchor: where the pet stands, to open next to it
  */
-async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, onBadge }) {
+async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, onBadge, onQuiet }) {
   const load = p => import(pathToFileURL(path.join(root, p)).href);
-  const [{ createAssistant }, { createClient, cleanBaseUrl }, { createTodoFeature }, { focus, glanceText, review }, { createNotes }, { createCalendarFeature }, { cleanEvents, upcoming, nextText }] = await Promise.all(
-    ['packages/assistant/assistant.js', 'packages/assistant/openai-client.js', 'features/todo/feature.js', 'features/todo/model.js', 'features/notes/model.js', 'features/calendar/feature.js', 'features/calendar/model.js'].map(load));
+  const [{ createAssistant }, { createClient, cleanBaseUrl }, { createTodoFeature }, { focus, glanceText, review }, { createNotes }, { createCalendarFeature }, { cleanEvents, upcoming, nextText }, { createFocusFeature }] = await Promise.all(
+    ['packages/assistant/assistant.js', 'packages/assistant/openai-client.js', 'features/todo/feature.js', 'features/todo/model.js', 'features/notes/model.js', 'features/calendar/feature.js', 'features/calendar/model.js', 'features/focus/feature.js'].map(load));
 
   let win = null, card = null;
   const tell = (ch, ...a) => { for (const w of [win, card]) if (w && !w.isDestroyed()) w.webContents.send(`assistant:${ch}`, ...a); };
@@ -61,16 +61,24 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   // ---------- features: to add one, create it here ----------
   const todoFile = jsonFile(path.join(dir, 'todo.json'));
   const todo = createTodoFeature({ data: todoFile.load(), save: d => todoFile.save(d) });
+  const focusFile = jsonFile(path.join(dir, 'focus.json'));
+  const focusTimer = createFocusFeature({ data: focusFile.load(), save: d => focusFile.save(d) }), timer = focusTimer.store;
   const outlook = createOutlookSource({ enabled: () => config.outlook, onChange: () => tell('state', state()) });
   const calendar = createCalendarFeature({ read: () => outlook.read(), hours: () => config });
   const meetings = () => cleanEvents(outlook.events);
   const refreshCalendar = () => { if (config.outlook && outlook.available) outlook.read({ maxAge: 9 * 60000 }).catch(e => console.error('行事曆讀取失敗', e)); };
-  const assistant = createAssistant({ features: [todo, calendar], model: () => client });
+  const assistant = createAssistant({ features: [todo, calendar, focusTimer], model: () => client });
   const noteFile = jsonFile(path.join(dir, 'notes.json'));
   const notes = createNotes({ data: noteFile.load(), save: d => noteFile.save(d) });
   let hotkeyOn = false;
-  const state = () => ({ items: todo.store.items, canUndo: todo.store.canUndo, notes: notes.notes, meetings: upcoming(meetings(), new Date()), hotkey: hotkeyOn ? hotkeyLabel(config.hotkey) : '' });
-  const badge = () => onBadge(focus(todo.store.items, new Date()).urgent);
+  const state = () => ({ items: todo.store.items, canUndo: todo.store.canUndo, focus: timer.run, notes: notes.notes, meetings: upcoming(meetings(), new Date()), hotkey: hotkeyOn ? hotkeyLabel(config.hotkey) : '' });
+  /** The number on the pet: minutes left while a timer runs, otherwise what needs attention today. */
+  function badge() {
+    const n = focus(todo.store.items, new Date()).urgent;
+    if (timer.run) onBadge(`${Math.ceil(timer.left() / 60000)} 分`, true); else onBadge(n ? (n > 99 ? '99+' : String(n)) : '', false);
+    onQuiet(timer.working);
+  }
+  timer.onChange(() => { tell('state', state()); badge(); });
   todo.store.onChange(() => { tell('state', state()); badge(); });
   notes.onChange(() => tell('state', state()));
 
@@ -163,9 +171,12 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     quiet = Date.now() + 12000;
     onMood('remind', line.length > 80 ? `有 ${due.length} 件事時間到了喔！` : line);
     tell('say', `⏰ ${line}`);
+    notify('嘟嚕提醒你', names.join('\n') + more);
+  }
+  function notify(title, body) {
     const fallback = () => showCard(false); // the system shows no notifications
     if (!Notification.isSupported()) return fallback();
-    const n = new Notification({ title: '嘟嚕提醒你', body: names.join('\n') + more, icon });
+    const n = new Notification({ title, body, icon });
     shownNotes.add(n); // keep it alive, or a click after garbage collection does nothing
     n.on('click', () => showCard(false)); n.on('failed', fallback); n.on('close', () => shownNotes.delete(n));
     n.show();
@@ -188,10 +199,10 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     const now = new Date(), day = now.toDateString(), clock = now.toTimeString().slice(0, 5);
     if (!config.reviewAt || reviewed === day || clock < config.reviewAt || now.getDay() % 6 === 0 || Date.now() < quiet || powerMonitor.getSystemIdleTime() > 60) return;
     reviewed = day; dayFile.save({ told, reviewed });
-    const r = review(todo.store.items, now);
-    if (!r.done.length && !r.left.length) return;
+    const r = review(todo.store.items, now), f = timer.today();
+    if (!r.done.length && !r.left.length && !f.times) return;
     reviewWaiting = true; quiet = Date.now() + 12000;
-    onMood('tell', `今天完成 ${r.done.length} 件${r.left.length ? `，還有 ${r.left.length} 件沒做完` : '，都做完了'}。\n點我看今天的回顧`);
+    onMood('tell', `今天完成 ${r.done.length} 件${r.left.length ? `，還有 ${r.left.length} 件沒做完` : '，都做完了'}。${f.times ? `\n專注 ${f.times} 次，共 ${f.minutes} 分鐘。` : ''}\n點我看今天的回顧`);
   }
   /** The mouse rests on the pet: it says what is next. Not again and again. */
   function glance() {
@@ -199,7 +210,17 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     const line = whatIsUp(new Date());
     if (line) { quiet = Date.now() + 8000; onMood('tell', line); }
   }
-  const timer = setInterval(() => { checkReminders(); badge(); daily(); lookBack(); }, 10000);
+  /** After the work a break of five minutes, after the break nothing: the next round is started by hand. */
+  function checkFocus() {
+    const ended = timer.tick();
+    if (!ended || ended.late) return; // the computer was asleep: no point in announcing it now
+    const work = ended.kind === 'work', line = work ? `專注 ${ended.minutes} 分鐘完成！休息 5 分鐘吧` : '休息結束，準備好再開始下一輪';
+    if (work) timer.start(5, '', 'break');
+    quiet = Date.now() + 12000;
+    onMood(work ? 'cheer' : 'remind', line);
+    notify('嘟嚕', line);
+  }
+  const loop = setInterval(() => { checkFocus(); checkReminders(); badge(); if (!timer.working) { daily(); lookBack(); } }, 5000);
   const calendarTimer = setInterval(refreshCalendar, 10 * 60000);
   refreshCalendar();
   powerMonitor.on('resume', checkReminders);
@@ -237,6 +258,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     const probe = createOutlookSource({ enabled: () => true }), r = await probe.read();
     return r.events ? `可以讀取：今天還有 ${upcoming(cleanEvents(r.events), new Date()).length} 場會議` : r.error;
   });
+  handle('focus', (minutes, what) => attempt(() => (minutes ? timer.start(minutes, what) : timer.stop())));
   handle('about', () => {
     let changes = '';
     try { changes = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'); } catch { /* shown as missing */ }
@@ -271,7 +293,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   if (!bindHotkey()) console.warn('快捷鍵被其他程式占用', config.hotkey);
   badge();
   const cardTimer = setTimeout(() => { if (!card) makeCard(); }, 1500); // after the pet itself has started
-  return { open, toggleCard, glance, showReview() { reviewWaiting = true; showCard(false); }, refresh: badge, hotkey: () => (hotkeyOn ? hotkeyLabel(config.hotkey) : ''), dispose() { globalShortcut.unregisterAll(); clearInterval(timer); clearInterval(calendarTimer); clearTimeout(cardTimer); powerMonitor.off('resume', checkReminders); } };
+  return { open, toggleCard, glance, showReview() { reviewWaiting = true; showCard(false); }, refresh: badge, hotkey: () => (hotkeyOn ? hotkeyLabel(config.hotkey) : ''), dispose() { globalShortcut.unregisterAll(); clearInterval(loop); clearInterval(calendarTimer); clearTimeout(cardTimer); powerMonitor.off('resume', checkReminders); } };
 }
 
 module.exports = { createAssistantHost, jsonFile };

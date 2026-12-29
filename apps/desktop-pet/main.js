@@ -241,7 +241,7 @@ else {
       assistant = await createAssistantHost({
         root: ROOT, origin, dir: path.join(app.getPath('userData'), 'assistant'), icon: path.join(__dirname, 'icons', 'tray@2x.png'),
         anchor: () => ({ x: settings.x, y: settings.y, width: Math.round(STAGE.width * settings.size), height: Math.round(STAGE.height * settings.size) }),
-        onBadge: count => send({ type: 'badge', count }), onMood: (mood, say) => send({ type: 'mood', mood, say }),
+        onBadge: (text, calm) => send({ type: 'badge', text, calm }), onQuiet: on => send({ type: 'quiet', on }), onMood: (mood, say) => send({ type: 'mood', mood, say }),
       });
       refreshMenu();
     } catch (e) { dialog.showErrorBox('代辦功能無法啟動', String(e?.message || e)); } // the pet itself still works

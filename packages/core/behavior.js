@@ -30,6 +30,7 @@ export class PetBrain {
     this.onWalkStart = onWalkStart; this.onWalkEnd = onWalkEnd; this.canWalk = canWalk;
     this.lastInteraction = performance.now();
     this.asleep = false;
+    this.quiet = false; // true: stays in place, says nothing by itself and does not fall asleep
     this.busy = false; // true while a scripted sequence (kiosk) or drag is in control
   }
 
@@ -43,6 +44,7 @@ export class PetBrain {
 
   _tick() {
     if (this.busy) return;
+    if (this.quiet) { this.lastInteraction = performance.now(); return; }
     const av = this.avatar;
     if (!this.asleep && performance.now() - this.lastInteraction > this.cfg.sleepAfterMs && av.character.actions.sleep) {
       this.asleep = true;
