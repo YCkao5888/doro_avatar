@@ -24,6 +24,11 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
+  "overrides": {
+    "@electron/universal": { "minimatch": "^11.0.30" },
+    "app-builder-lib": { "minimatch": "^11.0.30", "semver": "^7.8.6" },
+    "tar": "^8.2.3"
+  },
   "build": {
     "appId": "local.avatar.doropet",
     "productName": "Doro Pet",
