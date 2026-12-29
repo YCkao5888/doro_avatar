@@ -72,3 +72,4 @@ Dev 在副本 scratchpad\next 實作 → 統籌看實圖與合併 → 美術、Q
 - 08:17 定時檢查:Dev 2 做 0.2.1 啟動清理。
 - 08:19 Dev 2 交 0.2.1(deliver-9、dist-021);統籌逐行看過清理條件,QA 獨立驗收中(隔離 TEMP)。注意:使用者開 0.2.1 免安裝版後 nseF61、nsjB10E 會被自動清掉,要先告知。
 - 08:27 QA 通過 0.2.1,dist 換成 0.2.1(0.2.0 移到 scratchpad)。更正:nseF61、nsjB10E、nsuF71 都沒有 app\Doro Pet.exe,0.2.1 不會自動清,要使用者決定。上一個 commit 訊息說加入打包檢查但檔案被 .gitignore 擋掉,這次改放 test/release/ 補上。
+- 08:48 最後巡檢:headache 25/25、flows 16/16、首頁/工作室/圖鑑/看板畫面正常、無 console 訊息。所有 agent 已收工,9 點後總結。
