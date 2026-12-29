@@ -19,9 +19,16 @@ defaults:
     working-directory: apps/desktop-pet
 
 jobs:
-  mac: # one job: the Mac runners are often scarce
-    runs-on: macos-latest
-    timeout-minutes: 30
+  mac: # everything in one job per kind of Mac: the runners are often scarce
+    name: ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: macos-latest, app: dist/mac-arm64 }
+          - { arch: x64, os: macos-15-intel, app: dist/mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,10 +60,10 @@ jobs:
           done
       - name: 打包版：3D 有畫出來
         if: ${{ !cancelled() }}
-        run: sh ../../tools/ci-step.sh smoke node test/smoke.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots/smoke.png"
+        run: sh ../../tools/ci-step.sh smoke node test/smoke.mjs "$PWD/${{ matrix.app }}/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots/smoke.png"
       - name: 打包版：小卡、代辦、筆記與專注計時
         if: ${{ !cancelled() }}
-        run: sh ../../tools/ci-step.sh packaged node test/assistant.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots"
+        run: sh ../../tools/ci-step.sh packaged node test/assistant.mjs "$PWD/${{ matrix.app }}/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots"
       - name: 小張截圖寫成註記，不登入也看得到
         if: ${{ !cancelled() }}
         run: |
@@ -67,12 +74,12 @@ jobs:
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: DoroPet-mac
-          path: apps/desktop-pet/dist/*.dmg
+          name: DoroPet-mac-${{ matrix.arch }}
+          path: apps/desktop-pet/dist/*-${{ matrix.arch }}.dmg
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: smoke-screenshot
+          name: smoke-screenshot-${{ matrix.arch }}
           path: apps/desktop-pet/dist/shots
           if-no-files-found: ignore
