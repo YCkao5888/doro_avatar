@@ -49,7 +49,8 @@ addEventListener('focus', () => { if (document.activeElement === document.body) 
 $('text').focus();
 
 // ---------- model settings ----------
-const values = () => ({ hotkey: $('hotkey').value, reviewAt: $('reviewAt').value, baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
+const TIMES = ['reviewAt', 'workStart', 'workEnd', 'lunchStart', 'lunchEnd'];
+const values = () => ({ hotkey: $('hotkey').value, outlook: $('outlook').checked, ...Object.fromEntries(TIMES.map(k => [k, $(k).value])), baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
 function explain() {
   let name = ''; try { name = new URL($('baseUrl').value).hostname; } catch { /* still typing */ }
   $('where').textContent = !name ? '沒有設定時仍可手動使用清單，新的事會照原文記下。'
@@ -59,7 +60,8 @@ async function openSettings() {
   const s = await host.settings();
   $('baseUrl').value = s.baseUrl; $('model').value = s.model; $('apiKey').value = ''; $('apiKey').placeholder = s.hasKey ? '已儲存（輸入新的可取代）' : '不需要就留空';
   $('hotkey').replaceChildren(...s.hotkeys.map(([k, label]) => new Option(label, k, false, k === s.hotkey)));
-  $('reviewAt').value = s.reviewAt;
+  for (const k of TIMES) $(k).value = s[k];
+  $('outlook').checked = s.outlook; $('outlook').disabled = $('testCalendar').disabled = !s.canOutlook; $('calendarTested').textContent = s.canOutlook ? '' : '目前只支援 Windows';
   await showAbout();
   $('settings').hidden = false; document.body.classList.add('setting'); $('gear').setAttribute('aria-expanded', 'true'); $('tested').textContent = $('saved').textContent = ''; if (s.hotkeyBlocked) $('saved').textContent = '目前的快捷鍵被其他程式占用，可以換一組。'; explain();
 }
@@ -76,6 +78,7 @@ async function showAbout() {
 }
 const closeSettings = () => { $('settings').hidden = true; document.body.classList.remove('setting'); $('gear').setAttribute('aria-expanded', 'false'); };
 $('gear').onclick = () => ($('settings').hidden ? openSettings() : closeSettings());
+$('testCalendar').onclick = async () => { $('calendarTested').textContent = '讀取中…'; $('calendarTested').textContent = await host.testCalendar(); };
 $('cancel').onclick = closeSettings;
 $('shrink').onclick = () => host.shrink();
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { if ($('settings').hidden) host.shrink(); else closeSettings(); } });

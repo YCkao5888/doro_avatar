@@ -1,6 +1,7 @@
 // The small card next to the pet: write something down or see what is next, then it is gone.
 
 import { mountGlance } from '../../features/todo/glance.js';
+import { mountAgenda } from '../../features/calendar/glance.js';
 import { mountNotes } from '../../features/notes/view.js';
 
 const host = window.assistantHost, $ = id => document.getElementById(id);
@@ -12,6 +13,7 @@ const glance = mountGlance($('glance'), {
   openAll: () => host.openPanel(),
   dispatch: async op => { const error = await host.dispatch(op); reply(error ?? ({ done: '完成一件！', postpone: '移好了。' }[op.type] ?? '好，晚點再提醒你。'), !error); $('text').focus(); },
 });
+const agenda = mountAgenda($('agenda'));
 const notes = mountNotes($('notes'), {
   put: host.putNote, toast,
   remove: async id => { await host.removeNote(id); reply('刪掉了。', false); toast('已刪除（Ctrl+Z 可以復原）'); },
@@ -19,7 +21,7 @@ const notes = mountNotes($('notes'), {
   toTodo: text => { select('todo'); ask(text); },
 });
 function show(s) {
-  glance.update(s.items); notes.update(s.notes);
+  glance.update(s.items); agenda.update(s.meetings); notes.update(s.notes);
   $('hint').textContent = tab === 'todo' ? `Enter 記下，Esc 收起${s.hotkey ? `。隨時按 ${s.hotkey} 叫我` : ''}` : '自動存檔，Esc 收起';
 }
 let state = await host.state();

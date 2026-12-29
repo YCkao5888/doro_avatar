@@ -1,8 +1,9 @@
 // Checks how well a real model understands everyday sentences.
-//   node features/todo/test/model-eval.mjs http://host:port/v1 [model]
-import { createTodoFeature } from '../feature.js';
-import { createAssistant } from '../../../packages/assistant/assistant.js';
-import { createClient } from '../../../packages/assistant/openai-client.js';
+//   node packages/assistant/test/model-eval.mjs http://host:port/v1 [model]
+import { createTodoFeature } from '../../../features/todo/feature.js';
+import { createCalendarFeature } from '../../../features/calendar/feature.js';
+import { createAssistant } from '../assistant.js';
+import { createClient } from '../openai-client.js';
 
 const [baseUrl, model] = process.argv.slice(2);
 const now = () => new Date(2026, 11, 29, 14, 20); // Tuesday
@@ -12,7 +13,20 @@ const base = [
 ];
 const find = (s, re) => s.items.find(i => re.test(i.title));
 const same = s => s.items.length === 4 && s.items.every(i => !i.done);
+const day = (d, a, b, title) => ({ title, start: `2026-12-${d}T${a}`, end: `2026-12-${d}T${b}` });
+const calendar = createCalendarFeature({
+  read: async () => ({ events: [day(29, '16:00', '17:00', '產品週會'), day(30, '15:00', '16:00', '林小姐訪談'), day(31, '13:00', '15:00', '年終檢討')], at: now(), from: new Date(2026, 11, 22), to: new Date(2027, 1, 27) }),
+  hours: () => ({ workStart: '09:00', workEnd: '18:00', lunchStart: '12:00', lunchEnd: '13:00' }),
+});
 const cases = [
+  ['欸我今天還有什麼會要開啊', (s, r) => same(s) && /產品週會/.test(r.text)],
+  ['禮拜四下午有沒有空可以插一個一小時的會', (s, r) => same(s) && /15:00–18:00/.test(r.text) && /1 小時/.test(r.text)],
+  ['明天三點可以約人嗎', (s, r) => same(s) && /沒空/.test(r.text) && /林小姐/.test(r.text)],
+  ['幫我看這週哪天可以排兩個小時的討論', (s, r) => same(s) && /明天（三）/.test(r.text) && /2 小時/.test(r.text)],
+  ['跟林小姐的訪談是什麼時候', (s, r) => same(s) && /15:00–16:00/.test(r.text)],
+  ['後天早上十點要跟廠商開會，記一下', s => s.items.length === 5 && s.items[4].due === '2026-12-31T10:00'],
+  ['明天有哪些會議，還有哪些代辦', (s, r) => same(s) && /林小姐訪談/.test(r.text) && /報價/.test(r.text)],
+  ['幫我把明天三點的會取消', (s, r) => same(s) && r.text.length > 3],
   ['欸那個我明天下午三點要跟林小姐開會，然後官網的聯絡我們頁面電話要改，喔對還要記得買貓砂', s => s.items.length === 7 && find(s, /林小姐/)?.due === '2026-12-30T15:00' && find(s, /電話/)?.project === '官網' && !!find(s, /貓砂/) && !find(s, /貓砂/).due],
   ['下週三前要把勞健保資料交給會計，前一天提醒我', s => { const i = find(s, /勞健保/); return i?.due === '2027-01-06' && i.remindAt === '2027-01-05T09:00'; }],
   ['牛奶買好了', s => find(s, /牛奶/).done && s.items.length === 4],
@@ -52,7 +66,7 @@ async function worker() {
     let n = 0, raw;
     const f = createTodoFeature({ now, newId: () => `i${++n}` });
     f.store.dispatch(base.map(item => ({ type: 'add', item })));
-    const a = createAssistant({ features: [f], now, model: () => { const c = createClient({ baseUrl, model }); return { json: async q => (raw = await c.json(q)) }; } });
+    const a = createAssistant({ features: [f, calendar], now, model: () => { const c = createClient({ baseUrl, model }); return { json: async q => (raw = await c.json(q)) }; } });
     const r = await a.ask(said);
     times.push(Date.now() - t);
     if (r.offline || !ok(f.store, r)) wrong.set(said, [...(wrong.get(said) ?? []), `${JSON.stringify(raw)}\n${r.text}`]);

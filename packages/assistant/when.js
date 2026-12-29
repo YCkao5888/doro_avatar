@@ -196,3 +196,32 @@ export function whenLabel(s, now) {
     ?? `${d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
   return s.length > 10 ? `${name} ${s.slice(11)}` : name;
 }
+
+/**
+ * A question about time: "今天", "週四下午", "下週", "明天下午三點". from / to are midnights, to is not included.
+ * @returns {{from: Date, to: Date, label: string, time: string|null, part: [string, string]|null, single: boolean}|null}
+ */
+export function rangeFrom(raw, now) {
+  const s = arabic(String(raw ?? '').normalize('NFKC').replace(/\s+(?!\d)|(?<!\d)\s+/g, '')), today = midnight(now);
+  const span = (from, to, label) => ({ from, to, label, time: null, part: partOf(s), single: false });
+  const monday = midnight(now, -((now.getDay() + 6) % 7)), week = /(下下|下|這|本)?個?(?:週|周|星期|禮拜)(?![一二三四五六日天末1-6])/.exec(s);
+  let m;
+  if ((m = /(?:接下來|未來|之後|最近)(?:的)?(\d+)(天|個?(?:週|周|星期|禮拜))/.exec(s))) return span(today, midnight(now, +m[1] * (m[2] === '天' ? 1 : 7)), `接下來 ${m[1]} ${m[2] === '天' ? '天' : '週'}`);
+  if (/接下來|未來|最近|這幾天/.test(s) && !week) return span(today, midnight(now, 7), '接下來 7 天');
+  if (week && !/後/.test(s.slice(week.index + week[0].length, week.index + week[0].length + 2))) {
+    const add = { 下下: 14, 下: 7 }[week[1]] ?? 0;
+    return span(add ? midnight(monday, add) : today, midnight(monday, add + 7), { 下下: '下下週', 下: '下週' }[week[1]] ?? '這週');
+  }
+  if ((m = /(下|這|本)個?月(?!\d|底|中|初)/.exec(s))) {
+    const add = m[1] === '下' ? 1 : 0;
+    return span(add ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : today, new Date(now.getFullYear(), now.getMonth() + add + 1, 1), add ? '下個月' : '這個月');
+  }
+  const w = parseWhen(s, now);
+  if (!w) return null;
+  const from = w.date ? midnight(toDate(w.date)) : today;
+  return { from, to: midnight(from, 1), label: whenLabel(dateStr(from), now), time: w.time, part: w.time ? null : partOf(s), single: true };
+}
+function partOf(s) {
+  const p = [[/早上|上午|今早|明早/, ['06:00', '12:00']], [/中午/, ['11:30', '13:30']], [/下午/, ['12:00', '18:00']], [/傍晚|下班/, ['17:00', '20:00']], [/晚上|今晚|明晚/, ['18:00', '23:00']]].find(x => x[0].test(s));
+  return p ? p[1] : null;
+}

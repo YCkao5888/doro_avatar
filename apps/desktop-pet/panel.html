@@ -21,6 +21,12 @@
   <label>金鑰<input id="apiKey" type="password" placeholder="不需要就留空" autocomplete="off"></label>
   <p id="where"></p>
   <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button></div>
+  <h2>行事曆</h2>
+  <label class="check" id="outlookRow"><input id="outlook" type="checkbox"> 讀取這台電腦的 Outlook 行事曆</label>
+  <p>只讀取，不會更動行事曆，內容不會送給模型。需要傳統版 Outlook 並且開著。</p>
+  <label>上班時間<span class="pair"><input id="workStart" type="time" required>到<input id="workEnd" type="time" required></span></label>
+  <label>午休<span class="pair"><input id="lunchStart" type="time">到<input id="lunchEnd" type="time"></span></label>
+  <div class="end"><output id="calendarTested"></output><button id="testCalendar" type="button">測試讀取</button></div>
   <h2>日常</h2>
   <label>快捷鍵<select id="hotkey" title="在任何程式裡叫出小卡"></select></label>
   <label>下班回顧<span class="pair"><input id="reviewAt" type="time"><small>清空就不提醒，週末不會出現</small></span></label>

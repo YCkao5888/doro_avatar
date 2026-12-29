@@ -36,6 +36,16 @@
 
 **下班回顧**：工作日 17:30 嘟嚕會說今天的狀況，點牠可以把沒做完的移到下個工作日。時間在設定裡改，清空就關閉。
 
+## 行事曆
+
+在「設定」勾選「讀取這台電腦的 Outlook 行事曆」。需要 Windows、傳統版 Outlook，而且 Outlook 要開著；沒開時會用上次讀到的資料並註明時間。
+
+- 可以問：今天有哪些會議、跟某人的會議是什麼時候、某天或某個時間有沒有空、這週哪裡可以排兩小時。
+- 只讀取。看得到過去 7 天到未來 60 天，自己的行事曆；別人分享的不算。
+- 已取消與已婉拒的會議不列入。標示為「空閒」的不算忙碌；整天的行程會提醒但不擋空檔，標示為「外出」（請假、出差）的才擋。
+- **會議內容不會送給模型**：模型只聽懂你問哪一天、要多久。內容也只留在記憶體，不存檔。
+- 之後要接 Google 或其他行事曆：仿照 `apps/desktop-pet/calendar-outlook.js` 寫一個 `read()`，其餘不用改。
+
 ## 模型
 
 任何有 OpenAI 相容 API 的服務都可以，在大視窗的「設定」填位址：
@@ -51,10 +61,10 @@
 - 伺服器網址是 `http://` 時，內容在區域網路上沒有加密。
 - 模型連不上時，新的事會照原文記到「未分類」，修改類的話不會亂猜。清單與提醒不受影響。
 
-換模型後，用這個確認它聽得懂（23 句日常說法，各跑 3 次）：
+換模型後，用這個確認它聽得懂（三十多句日常說法，各跑 3 次）：
 
 ```powershell
-node features/todo/test/model-eval.mjs http://<主機>:<埠>/v1
+node packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1
 ```
 
 ## 資料位置
@@ -78,6 +88,8 @@ features/todo/                          一個功能一個資料夾
   feature.js                              給模型的工具說明與執行
   glance.js                               小卡裡的「現在該看的」；挑選規則是 model.js 的 focus()
   view.js、view.css                       大視窗的清單，只依賴傳進來的函式，可放進其他外殼
+features/calendar/                      行事曆：model.js 算會議與空檔，不管資料從哪來
+apps/desktop-pet/calendar-outlook.js    讀 Outlook
 features/notes/                         筆記（純文字，自動存檔）
 apps/desktop-pet/assistant-host.js      外殼：存檔、視窗、快捷鍵、通知、金鑰
 apps/desktop-pet/card.*、panel.*        小卡、大視窗
@@ -91,7 +103,7 @@ apps/desktop-pet/card.*、panel.*        小卡、大視窗
 
 ## 新增一個功能
 
-1. 建立 `features/<名稱>/feature.js`，回傳 `packages/assistant/assistant.js` 檔頭描述的物件（`id`、`name`、`guide`、`tools`、`context`、`run`，可選 `quick`、`offline`）。工具名稱用 `<id>.` 開頭。
+1. 建立 `features/<名稱>/feature.js`，回傳 `packages/assistant/assistant.js` 檔頭描述的物件（`id`、`name`、`guide`、`tools`、`context`、`run`，可選 `quick`、`offline`；不能給模型看的回答加上 `private: true`）。工具名稱用 `<id>.` 開頭。
 2. 在 `apps/desktop-pet/assistant-host.js` 建立它，加進 `createAssistant({ features: [...] })`。
 3. 需要畫面時，仿照 `view.js` 寫一個 `mount…()`，放進 `panel.js`。
 4. 測試放在 `features/<名稱>/test/`，並加進 `apps/desktop-pet/package.json` 的 `test`。

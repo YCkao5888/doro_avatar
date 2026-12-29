@@ -6,7 +6,8 @@
 //   guide     instructions for the model (string)
 //   tools     { 'todo.add': { description, params: {name: JSON schema}, required: [names] } }
 //   context(now)            -> { text, refs }  what the model may see now; refs is handed back to run()
-//   run(commands, refs, now)-> { text, mood?, changed? } checks and carries out this feature's commands, as one undo step
+//   run(commands, refs, now, said)-> { text, mood?, changed?, private? } checks and carries out this feature's commands, as one undo step.
+//                              private: the answer is shown but never sent to the model. May be async
 //   quick?(text, now)       -> { text, mood? } | null  answers without a model
 //   offline?(text, now)     -> { text, mood? } | null  fallback when the model cannot be reached
 
@@ -53,7 +54,7 @@ export function createAssistant({ features, model, now = () => new Date() }) {
   let history = [], queue = Promise.resolve();
 
   async function answer(text) {
-    for (const f of features) { const r = f.quick?.(text, now()); if (r) return r; }
+    for (const f of features) { const r = await f.quick?.(text, now()); if (r) return r; }
 
     const contexts = new Map(features.map(f => [f, f.context(now())])), t = now();
     const user = [
@@ -81,11 +82,11 @@ export function createAssistant({ features, model, now = () => new Date() }) {
     const out = [];
     for (const f of features) {
       const mine = commands.filter(c => Object.hasOwn(f.tools, c.tool));
-      if (mine.length) out.push(f.run(mine, contexts.get(f).refs, now()));
+      if (mine.length) out.push(await f.run(mine, contexts.get(f).refs, now(), text));
     }
     for (const c of commands) if (c.tool === 'say' && typeof c.text === 'string' && c.text.trim()) out.push({ text: c.text.trim().slice(0, 1000) });
     if (!out.length) return { text: '嗯……我沒聽懂，可以換個說法嗎？', mood: 'confused' };
-    return { text: out.map(r => r.text).join('\n'), mood: out.find(r => r.mood)?.mood, changed: out.some(r => r.changed) };
+    return { text: out.map(r => r.text).join('\n'), mood: out.find(r => r.mood)?.mood, changed: out.some(r => r.changed), private: out.some(r => r.private) };
   }
 
   /** One at a time, so "change that one" always sees the result of the sentence before. */
@@ -95,7 +96,7 @@ export function createAssistant({ features, model, now = () => new Date() }) {
     if (text.length > MAX_INPUT) return Promise.resolve({ text: `一次最多 ${MAX_INPUT} 個字，請分幾次說。`, mood: 'confused' });
     const job = queue.then(async () => {
       const r = await answer(text);
-      history = [...history, { text: text.slice(0, 300), reply: r.text.slice(0, 300) }].slice(-3);
+      history = [...history, { text: text.slice(0, 300), reply: r.private ? '（已回答，內容不提供）' : r.text.slice(0, 300) }].slice(-3);
       return r;
     });
     queue = job.catch(() => {});

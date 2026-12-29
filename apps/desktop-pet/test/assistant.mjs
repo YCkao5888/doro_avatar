@@ -105,6 +105,12 @@ try {
   await p.run(`${$('#gear')}.click()`);
   await until('版本說明', () => p.run(`!${$('#settings')}.hidden && ${$('#changes')}.textContent.includes('重複') && ${$('#about summary')}.textContent.includes('0.')`));
   await p.run(`${$('#about')}.open = true`); await p.shot('settings.png');
+  // with DORO_TEST_OUTLOOK=1 the real calendar is read; only the number of meetings is shown
+  if (process.env.DORO_TEST_OUTLOOK) {
+    await p.run(`${$('#testCalendar')}.click()`);
+    await until('讀取 Outlook', () => p.run(`${$('#calendarTested')}.textContent.includes('可以讀取')`), 40000);
+    console.log(await p.run(`${$('#calendarTested')}.textContent`));
+  }
   await p.run(`${$('#cancel')}.click()`);
   p.run(`${$('#shrink')}.click()`).catch(() => {});
   await until('收成小卡', async () => !(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).some(t => t.url.endsWith('panel.html')) && card.run(`document.visibilityState === 'visible'`));
