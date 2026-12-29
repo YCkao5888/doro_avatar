@@ -89,7 +89,7 @@ code --extensionDevelopmentPath="$PWD\apps\vscode-pet"
 - `assistant-host.js` 代辦與助理（視窗 `panel.*`），結構見 [ASSISTANT.md](ASSISTANT.md)。
 - `main.js` 視窗、選單、系統匣；`lib.js` 不依賴 Electron 的部分；`pet.js` 頁面；`preload.js` 兩者間的橋。
 - 頁面由只綁 `127.0.0.1` 的小伺服器提供，只開放 `packages/`、`features/`、`character/` 與桌寵頁面。頁面在 sandbox 內執行，不能使用 Node，CSP 禁止外部資源。
-- 視窗比角色大：四周留白給側傾、跳躍與高帽子用，尺寸是 `lib.js` 的 `MARGIN`（以全部動作與裝備量測）。新增很大的動作或道具時要重新確認。
+- 視窗比角色大：四周留白給側傾、跳躍與高帽子用，尺寸是 `lib.js` 的 `MARGIN`（以全部動作與裝備量測）。新增很大的動作或道具時要重新確認。泡泡的字不隨角色縮小，另外保留固定的空間（`BUBBLE`）。
 - 新增表情、動作、裝備、配色只要改 JSON（見 `EXTENDING.md`），選單會自動出現；已打包的版本要重新打包。
 
 ## 打包

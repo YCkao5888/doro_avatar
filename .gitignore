@@ -31,3 +31,6 @@ assistant/todo.json*
 assistant/notes.json*
 assistant/focus.json*
 assistant/state.json*
+
+# 暫存與自己的截圖，可能拍到真實的代辦
+/tmp/

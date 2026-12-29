@@ -1,7 +1,7 @@
 {
   "name": "avatar-desktop-pet",
   "productName": "Doro Pet",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
   "author": "YCKAO & Ellie",
   "private": true,
@@ -11,6 +11,7 @@
     "test": "node --test test/*.test.js ../../packages/assistant/test/*.test.js ../../features/*/test/*.test.js ../../tests/*.test.mjs",
     "smoke": "node test/smoke.mjs",
     "smoke:assistant": "node test/assistant.mjs",
+    "smoke:bubble": "electron test/bubble.js",
     "icons": "electron scripts/make-icons.js",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never"

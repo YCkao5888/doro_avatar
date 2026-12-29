@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.8.1
+- 版本：0.8.2
 - 更新日期：2026-12-29
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -62,6 +62,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `npm.cmd test` | 單元測試與文件檢查，數秒 | 每次修改 |
 | `npm.cmd run smoke:assistant` | 真的啟動桌寵操作一遍，約半分鐘 | 改到桌寵或功能 |
 | `npm.cmd run smoke` | 3D 真的有畫出來 | 改到繪製或外殼 |
+| `npm.cmd run smoke:bubble` | 泡泡在各種大小、位置都完整，約半分鐘 | 改到泡泡、視窗大小或說的話變長 |
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。目前不能帶金鑰 | 改到提示詞或工具說明 |
 
@@ -80,6 +81,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 ## 踩過的坑
 
 - **使用者的嘟嚕可能正開著**：它從 `node_modules` 執行，不要結束它，也不要在這時跑 `npm ci`（會刪到一半）；用 `npm install`。測試用獨立的設定資料夾，可以同時跑。
+- **開發版直接執行工作目錄的檔案**：改到一半時使用者若重開嘟嚕，會看到半成品的錯誤（0.4 開發途中發生過）。改主程序的檔案要一次改完，並馬上跑 `npm.cmd test`（會檢查語法）。
 - **打包會連 GitHub 下載 Electron**（約 159 MB），連不上時會一直等。離線做法見 DESKTOP-PET.md 的「打包」。
 - **`npm install <套件>` 會重新排版整個 `package.json`**，提交前看 diff。
 - **換行**：Windows 上檔案多為 CRLF，用腳本改檔要保留；`sed` 加 `-b`。`.sh` 與 hook 必須是 LF。

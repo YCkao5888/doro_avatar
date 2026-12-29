@@ -6,7 +6,7 @@ const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, dialog, se
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN } = require('./lib.js');
+const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN, BUBBLE } = require('./lib.js');
 const { createAssistantHost } = require('./assistant-host.js');
 
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
@@ -189,7 +189,7 @@ function stopDrag() { clearInterval(dragTimer); dragTimer = null; updateGaze(); 
 function setupIPC() {
   const trusted = e => !!win && e.senderFrame === win.webContents.mainFrame && e.senderFrame.origin === origin;
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (trusted(e)) fn(...a); });
-  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, snapshot: settings.snapshot, stage: STAGE, margin: MARGIN } : null));
+  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, snapshot: settings.snapshot, stage: STAGE, margin: MARGIN, below: BUBBLE.below } : null));
   on('pet:save-snapshot', snap => { const s = cleanSnapshot(snap); if (s) { settings.snapshot = s; save(); } });
   on('pet:body', raw => {
     const body = cleanBody(raw);

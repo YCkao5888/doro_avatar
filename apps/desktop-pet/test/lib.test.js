@@ -4,6 +4,8 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
+const Module = require('module');
 const { spawn } = require('child_process');
 const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, MARGIN } = require('../lib.js');
 
@@ -93,7 +95,20 @@ test('the body stays on a display', () => {
   assert.deepStrictEqual(at(500, -9999, [A]), [500, -100]); // the empty top may leave the screen
   assert.deepStrictEqual(at(-9999, 0, [A], 2), [-44, 0]);
   assert.deepStrictEqual(at(50, 50, [{ x: 0, y: 0, width: 100, height: 100 }]), [-22, -100]); // larger than the display
-  assert.deepStrictEqual(windowRect(100, 100, 1), { x: 100 - MARGIN.side, y: 100 - MARGIN.top, width: 220 + 2 * MARGIN.side, height: 250 + MARGIN.top });
+  assert.deepStrictEqual(windowRect(100, 100, 2), { x: 100 - 2 * MARGIN.side, y: 100 - 220, width: 440 + 4 * MARGIN.side, height: 500 + 440 });
+  for (const size of [0.5, 0.6, 1]) { // a small pet keeps the room for its speech bubble, and stands where it stood
+    const r = windowRect(100, 100, size), w = Math.round(220 * size);
+    assert.ok(r.width >= 420 && 100 - r.y >= 220);
+    assert.strictEqual(r.x + r.width / 2, 100 + w / 2); assert.strictEqual(r.y + r.height, 100 + Math.round(250 * size) + 220);
+  }
+});
+
+test('every file of the main process can be parsed', () => { // a mistake there stops the pet at the start
+  const dir = path.join(__dirname, '..');
+  for (const f of fs.readdirSync(dir)) {
+    const src = f.endsWith('.js') ? fs.readFileSync(path.join(dir, f), 'utf8') : '';
+    if (src && !/^import /m.test(src)) new vm.Script(Module.wrap(src), { filename: f });
+  }
 });
 
 test('settings and snapshots are sanitized', () => {

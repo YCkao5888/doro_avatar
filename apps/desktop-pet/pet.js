@@ -15,8 +15,14 @@ const host = window.petHost || {
 
 const settings = await host.settings();
 const box = document.getElementById('pet'), hit = document.getElementById('hit');
-const { stage = { width: 1, height: 1 }, margin = { side: 0, top: 0 } } = settings;
-box.style.inset = `${100 * margin.top / (stage.height + margin.top)}% ${100 * margin.side / (stage.width + 2 * margin.side)}% 0`;
+const { stage = { width: 1, height: 1 }, margin = { side: 0, top: 0 }, below = 0 } = settings;
+let size = settings.size || 1;
+/** The stage stands in the middle of the window, `below` above its bottom; the room around it is for speech bubbles. */
+function placeStage() {
+  const w = Math.round(stage.width * size);
+  box.style.cssText = stage.width > 1 ? `inset:auto auto ${below}px calc(50% - ${w / 2}px);width:${w}px;height:${Math.round(stage.height * size)}px` : '';
+}
+placeStage();
 const view = await AvatarView.create(box, {
   mode: settings.mode, snapshot: settings.snapshot, maxFps: 60, pixelRatioCap: 1.5,
   bleed: { top: margin.top / stage.height, side: margin.side / stage.width },
@@ -26,7 +32,6 @@ const av = view.avatar;
 const C = av.character;
 
 // ---------- walking ----------
-let size = settings.size || 1;
 let walkDir = 0, walkSpeed = 0, last = 0, carry = 0, raf = 0;
 const brain = new PetBrain(av, {
   canWalk: settings.walk !== false,
@@ -119,9 +124,12 @@ av.addEventListener('speech', () => {
   const el = view.speech, st = box.getBoundingClientRect(), pad = 6;
   // over the head, which a held item may push aside; higher above a hat
   const dx = ((body.left + body.right) / 2 - 0.5) * st.width, dy = (body.top - 0.07 - (av.equipment.head ? 0.12 : 0) - 0.22) * st.height;
-  const half = el.offsetWidth / 2 + pad, center = screenX + st.x + st.width / 2, top = screenY + st.y + st.height * 0.22 + dy - el.offsetHeight;
+  const half = el.offsetWidth / 2 + pad, center = screenX + st.x + st.width / 2, top = st.y + st.height * 0.22 + dy - el.offsetHeight;
   el.style.marginLeft = Math.max(screen.availLeft + half, Math.min(screen.availLeft + screen.availWidth - half, center + dx)) - center + 'px';
-  el.style.marginTop = Math.max(0, screen.availTop + pad - top) + dy + 'px';
+  // no room above on this screen: under the feet; if there is no room at all, over the face rather than cut off
+  const under = below > el.offsetHeight + 12 && screenY + top < screen.availTop + pad;
+  el.classList.toggle('below', under);
+  el.style.marginTop = (under ? (body.bottom - 0.22) * st.height + 14 : Math.max(0, screen.availTop + pad - screenY - top, 2 - top) + dy) + 'px';
 });
 
 // ---------- looking at the mouse: main.js polls it, except while asleep ----------
@@ -184,7 +192,7 @@ function showMood({ mood, say }) {
 host.onCommand(async cmd => {
   if (cmd.type === 'edge') { if (cmd.dir === walkDir) brain.bounce(); return; } // ignore edges reported before we already turned
   if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
-  if (cmd.type === 'size') { size = cmd.size; return; }
+  if (cmd.type === 'size') { size = cmd.size; placeStage(); placeBadge(); return; }
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
   if (cmd.type === 'badge') { badge.hidden = !cmd.text; badge.textContent = cmd.text; badge.classList.toggle('calm', !!cmd.calm); return; }
   if (cmd.type === 'quiet') {

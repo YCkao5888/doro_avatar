@@ -63,12 +63,17 @@ function startServer(root) {
 const STAGE = { width: 220, height: 250 }, MARGIN = { side: 60, top: 72 };
 const DEFAULT_BODY = { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 }; // share of the stage, until the page has measured it
 
-/** Window rectangle for a stage position. */
+// The speech bubble's text does not shrink with the pet, so a small pet needs relatively more room around it (test/bubble.js).
+// Below the feet there is room too, for when the pet stands at the top of the screen.
+const BUBBLE = { width: 420, top: 220, below: 220 };
+
+/** Window rectangle for a stage position. The stage stands in the middle, BUBBLE.below above the window's bottom. */
 function windowRect(x, y, size) {
-  const side = Math.round(MARGIN.side * size), top = Math.round(MARGIN.top * size);
+  const width = Math.round(STAGE.width * size);
+  const side = Math.max(Math.round(MARGIN.side * size), Math.ceil((BUBBLE.width - width) / 2)), top = Math.max(Math.round(MARGIN.top * size), BUBBLE.top);
   return {
     x: Math.round(x) - side, y: Math.round(y) - top,
-    width: Math.round(STAGE.width * size) + 2 * side, height: Math.round(STAGE.height * size) + top,
+    width: width + 2 * side, height: Math.round(STAGE.height * size) + top + BUBBLE.below,
   };
 }
 
@@ -169,4 +174,4 @@ async function cleanOldUnpacks({ tmp, exec, now = Date.now(), fs: f = fs.promise
   return gone;
 }
 
-module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN };
+module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, STAGE, MARGIN, BUBBLE };
