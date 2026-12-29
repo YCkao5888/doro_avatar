@@ -90,11 +90,11 @@ function setSize(size) {
 }
 
 // ---------- playing: follow the mouse, food ----------
-/** A small window with the food at the mouse. It takes the click that puts it down, and none after that. */
-function openFood(id, at) {
+/** A small window with food or a toy at the mouse. It takes the click that puts it down, and none after that until it is catchable. */
+function openThing(id, at) {
   const size = Math.round(64 * Math.max(0.8, settings.size)), box = p => ({ x: Math.round(p.x - size / 2), y: Math.round(p.y - size / 2), width: size, height: size });
   const w = foodWin = new BrowserWindow({
-    ...box(at), title: '嘟嚕的食物', show: false, transparent: true, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    ...box(at), title: '嘟嚕的東西', show: false, transparent: true, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
     hasShadow: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, acceptFirstMouse: true, ...(MAC ? { type: 'panel' } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
   });
@@ -105,11 +105,15 @@ function openFood(id, at) {
   w.on('closed', () => { if (foodWin === w) foodWin = null; });
   w.loadURL(`${origin}/apps/desktop-pet/food.html?id=${encodeURIComponent(id)}`);
   const live = fn => (...a) => { if (!w.isDestroyed()) fn(...a); };
-  return { move: live(p => w.setBounds(box(p))), drop: live(() => { w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, 'floating'); win?.moveTop(); }), close: live(() => w.destroy()) };
+  return {
+    radius: Math.round(size * 12 / 64), turn: live(deg => w.webContents.send('pet:command', { type: 'turn', deg })), show: live(on => (on ? w.showInactive() : w.hide())),
+    catchable: live(() => { w.setIgnoreMouseEvents(false); w.setAlwaysOnTop(true, 'pop-up-menu'); }),
+    move: live(p => w.setBounds(box(p))), drop: live(() => { w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, 'floating'); win?.moveTop(); }), close: live(() => w.destroy()),
+  };
 }
 function createPlaying() {
   return createPlay({
-    pet: () => settings, move: moveTo, areas: () => screen.getAllDisplays().map(d => d.workArea), cursor: () => screen.getCursorScreenPoint(), send, openFood,
+    pet: () => settings, move: moveTo, areas: () => screen.getAllDisplays().map(d => d.workArea), cursor: () => screen.getCursorScreenPoint(), send, openThing,
     held: () => !!dragTimer || !!assistant?.cardOpen(), onChange: () => refreshMenu(), onIdle: keepVisible,
   });
 }
@@ -157,6 +161,7 @@ function buildMenu() {
     { label: '今天的回顧', enabled: !!assistant, click: () => assistant.showReview() },
     { label: '整理代辦與設定…', enabled: !!assistant, click: () => assistant.open() },
     { label: '餵食', submenu: (m.foods || []).map(([id, name]) => ({ label: name, click: () => play.carry(id) })) },
+    { label: '丟球', enabled: !!m.toys?.length, click: () => play.throwable(m.toys[0][0]) },
     { label: '跟著滑鼠走', type: 'checkbox', checked: play.following, enabled: !focusing, click: i => play.follow(i.checked) },
     { label: '說句話', click: () => send({ type: 'talk' }) },
     { type: 'separator' },
@@ -234,7 +239,9 @@ function setupIPC() {
     if (to[0] !== Math.round(x)) send({ type: 'edge', dir: Math.sign(dx) });
   });
   on('pet:stop-play', () => play.stop());
-  ipcMain.on('pet:drop-food', (e, ok) => { if (foodWin && e.senderFrame === foodWin.webContents.mainFrame && e.senderFrame.origin === origin) play.drop(ok === true); });
+  const fromThing = (ch, fn) => ipcMain.on(ch, (e, a) => { if (foodWin && e.senderFrame === foodWin.webContents.mainFrame && e.senderFrame.origin === origin) fn(a); });
+  fromThing('pet:drop-food', ok => play.drop(ok === true));
+  fromThing('pet:ball', what => play.handle(what));
   on('pet:drag-start', () => {
     if (settings.passThrough) return;
     if (play.following) play.follow(false);

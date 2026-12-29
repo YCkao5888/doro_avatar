@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const Module = require('module');
 const { spawn } = require('child_process');
-const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, bodyRect, besideGap, goalBeside, MARGIN } = require('../lib.js');
+const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, bodyRect, besideGap, goalBeside, throwSpeed, rollBall, MARGIN } = require('../lib.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
@@ -112,6 +112,23 @@ test('goes next to a point, never on top of it', () => {
   g = at(1700, 500, { x: 5, y: 1035 }, 40, [A]); assert.ok(g.r.x >= 43 && g.r.y + g.r.height <= 1041);
   g = at(-10, 500, { x: 3, y: 500 }, 40, [A]); assert.ok(g.gap >= 38); // no room on its side: the other one
   g = at(1000, 500, { x: 1930, y: 500 }); assert.ok(g.r.x >= 1920 && g.gap >= 38); // on the other display with the point
+});
+
+test('a thrown ball bounces off the edges and comes to rest inside', () => {
+  const A = { x: -1920, y: 0, width: 1920, height: 1032 };
+  for (const [vx, vy] of [[2400, 0], [-1700, -1700], [0, 0], [30, 2400]]) {
+    const b = { x: -900, y: 500, vx, vy, r: 12, turn: 0 }; let t = 0, hits = 0, was = Math.sign(vx);
+    while (rollBall(b, 0.016, A)) {
+      assert.ok(b.x >= -1908 && b.x <= -12 && b.y >= 12 && b.y <= 1020); if (b.vx && Math.sign(b.vx) !== was) { hits++; was = Math.sign(b.vx); }
+      assert.ok((t += 0.016) < 12, '停不下來');
+    }
+    assert.strictEqual(b.y, 1020); if (Math.abs(vx) > 1000) assert.ok(hits >= 1);
+  }
+  const track = [0, 20, 40, 60, 80].map(t => ({ x: t, y: -t / 2, t }));
+  assert.deepStrictEqual(throwSpeed(track), { vx: 1000, vy: -500 });
+  assert.deepStrictEqual(throwSpeed([...track, { x: 80, y: -40, t: 500 }]), { vx: 0, vy: 0 }); // held still before letting go
+  const s = throwSpeed([{ x: 0, y: 0, t: 0 }, { x: 900, y: 0, t: 50 }]); assert.ok(Math.hypot(s.vx, s.vy) <= 2401);
+  assert.deepStrictEqual(throwSpeed([]), { vx: 0, vy: 0 });
 });
 
 test('every file of the main process can be parsed', () => { // a mistake there stops the pet at the start

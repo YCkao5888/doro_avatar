@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.9.0
+- 版本：0.9.1
 - 更新日期：2026-12-29
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -12,7 +12,7 @@
 |---|---|
 | 角色（2D／3D）、工作室、圖鑑、看板、嵌入 | 完成，穩定 |
 | Windows 桌寵：代辦、筆記、行事曆、專注計時 | 完成；免安裝版實際執行測過，安裝版只確認能產出 |
-| 互動：摸頭、餵食、跟著滑鼠走 | 完成；以模擬的滑鼠在三個螢幕測過 |
+| 互動：摸頭、餵食、跟著滑鼠走、丟球 | 完成；以模擬的滑鼠在三個螢幕測過 |
 | Outlook 行事曆 | 完成，以真實的 Outlook 測過（只限傳統版） |
 | Google 行事曆 | 完成；以公開行事曆與測試資料驗證，**還沒有用真正的私人網址測過** |
 | VS Code 桌寵 | 完成，能打包 |
@@ -20,9 +20,8 @@
 
 ## 下一步
 
-1. **丟球（預定 0.9.1）**：範圍見 [互動規劃](plans/2026-12-play.md)。
-2. **macOS（預定 0.10）**：到 Actions 手動執行「打包 macOS 桌寵」，依錯誤訊息修。項目見 [規劃](plans/2026-12-assistant.md)。修好後把工作流程改回隨標籤執行。
-3. 收集實際使用的回饋。還沒排進版本的想法：每兩週／每年的重複、多個 Google 日曆、由嘟嚕新增會議（要改用正式授權）、手機同步。
+1. **macOS（預定 0.10）**：到 Actions 手動執行「打包 macOS 桌寵」，依錯誤訊息修。項目見 [規劃](plans/2026-12-assistant.md)。修好後把工作流程改回隨標籤執行。
+2. 收集實際使用的回饋。還沒排進版本的想法：每兩週／每年的重複、多個 Google 日曆、由嘟嚕新增會議（要改用正式授權）、手機同步。
 
 等使用者決定：
 
@@ -40,8 +39,8 @@
 | 聽懂使用者的話 | `packages/assistant/`、各功能的 `feature.js`（`guide` 與 `tools`） | [ASSISTANT.md](ASSISTANT.md) |
 | 某個功能的行為 | `features/<名稱>/model.js` | ASSISTANT.md |
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
-| 跟隨、餵食的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`；反應在 `packages/core/behavior.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
-| 食物 | `character/packs/equipment.food.json` | EXTENDING.md |
+| 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
+| 食物、玩具 | `character/packs/equipment.food.json`、`equipment.toys.json` | EXTENDING.md |
 | 視窗、快捷鍵、通知、存檔 | `apps/desktop-pet/assistant-host.js`、`main.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 
 線上互動頁是根目錄的 `index.html`，由 GitHub Pages 直接從 `main` 提供，push 後自動更新。README 的動圖在 `docs/media/`，造型或小卡外觀改變後重做（需要 Python 與 Pillow）：
@@ -69,7 +68,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `npm.cmd run smoke:assistant` | 真的啟動桌寵操作一遍，約半分鐘 | 改到桌寵或功能 |
 | `npm.cmd run smoke` | 3D 真的有畫出來 | 改到繪製或外殼 |
 | `npm.cmd run smoke:bubble` | 泡泡在各種大小、位置都完整，約半分鐘 | 改到泡泡、視窗大小或說的話變長 |
-| `npm.cmd run smoke:play` | 跟隨、餵食、摸頭，用假的滑鼠座標，約一分鐘 | 改到互動、走動或外殼 |
+| `npm.cmd run smoke:play` | 跟隨、餵食、丟球、摸頭，用假的滑鼠座標，約一分鐘 | 改到互動、走動或外殼 |
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。目前不能帶金鑰 | 改到提示詞或工具說明 |
 

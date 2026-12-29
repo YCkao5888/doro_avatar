@@ -55,6 +55,7 @@ export class PetBrain {
     this.following = false; // true: stays with the mouse (see go) instead of wandering about
     this.travelling = false; // true while the app moves the character somewhere
     this.eating = null; // the food { id } while it eats
+    this.holding = null; // the toy { id, before } it brings back
     this.busy = false; // true while a scripted sequence (kiosk) or drag is in control
   }
 
@@ -67,7 +68,7 @@ export class PetBrain {
   }
 
   _tick() {
-    if (this.busy || this.eating || this.travelling) return;
+    if (this.busy || this.eating || this.holding || this.travelling) return;
     if (this.following) { this.lastInteraction = performance.now(); if (this.avatar.action === 'idle') this.avatar.play('sit'); return; }
     if (this.quiet) { this.lastInteraction = performance.now(); return; }
     const av = this.avatar;
@@ -122,7 +123,7 @@ export class PetBrain {
   /** Food from the equipment pack (items with "food"). Resolves to false when it cannot eat now. */
   async eat(id, { biteMs = 650, bites = 4 } = {}) {
     const av = this.avatar, item = av.character.equipment[id];
-    if (!item?.food || this.eating || this.busy) return false;
+    if (!item?.food || this.eating || this.holding || this.busy) return false;
     this.wake(); this._endWalk(); this.travelling = false;
     const before = av.equipment.mouth === id ? null : av.equipment.mouth;
     const meal = this.eating = { id };
@@ -147,9 +148,33 @@ export class PetBrain {
     return true;
   }
 
+  /** Something in the mouth for a while; not part of how it is dressed. */
+  get mouthful() { return !!(this.eating || this.holding); }
+  /** Takes a toy (items with "toy") in the mouth, to carry it. */
+  take(id) {
+    const av = this.avatar;
+    if (!av.character.equipment[id]?.toy || this.mouthful) return false;
+    this.wake(); this._endWalk();
+    const before = av.equipment.mouth;
+    this.holding = { id, before };
+    av.equip('mouth', id); av.setExpression('happy', { duration: 2000 });
+    return true;
+  }
+  /** Lets go of it: proudly when it has brought it back. */
+  letGo(proud = false) {
+    const h = this.holding, av = this.avatar;
+    if (!h) return;
+    if (av.equipment.mouth === h.id) av.equip('mouth', h.before);
+    this.holding = null; this.lastInteraction = performance.now();
+    if (!proud) return;
+    av.setExpression('happy', { duration: 2500 }); av.play('happyBounce', { then: this._rest });
+    const { say } = av.character.equipment[h.id].toy;
+    if (say?.length) av.say(pick(say));
+  }
+
   /** Being stroked; call it as long as it goes on. */
   stroke() {
-    if (this.busy || this.eating || this.travelling) return;
+    if (this.busy || this.mouthful || this.travelling) return;
     this.wake(); this._endWalk();
     const av = this.avatar, now = performance.now();
     this.lastInteraction = now;

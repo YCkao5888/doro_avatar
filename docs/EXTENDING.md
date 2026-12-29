@@ -105,6 +105,8 @@
 - `svg` 約 40×30 px，也會單獨顯示在桌面上；`mesh` 要另外畫，z 約 0.1–0.4 才會在臉的前面。
 - 吃的過程由 `PetBrain.eat(id)` 控制，食物會一口口變小（`itemParams.mouth.left`，1 到 0），不會存進使用者的造型。
 
+玩具寫法相同，欄位改用 `toy: { "say": ["…"] }`，放在 `character/packs/equipment.toys.json`。桌寵的「丟球」用第一個玩具；圖形要是圓的，圓心在 `0,13`、半徑 12 px，才會和滾動的計算一致。
+
 ## 新增角色
 
 1. 複製 `character/doro/` 成 `character/<新id>/`，修改 `character.json`（id、name、palette、body、behavior）。

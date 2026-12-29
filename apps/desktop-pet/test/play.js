@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
     pet: () => s, areas: () => areas, cursor: () => mouse, held: () => held, onChange() {}, onIdle() {},
     move: (x, y) => { s.x = Math.round(x); s.y = Math.round(y); win.setBounds(windowRect(s.x, s.y, s.size)); },
     send: c => { sent.push(c); win.webContents.send('cmd', c); },
-    openFood: (id, at) => (food = { id, at, open: true, move(p) { this.at = p; }, drop() { this.down = true; }, close() { this.open = false; } }),
+    openThing: (id, at) => (food = { id, at, open: true, radius: 10, shown: true, move(p) { this.at = { x: p.x, y: p.y }; }, drop() { this.takes = false; }, catchable() { this.takes = true; }, turn(d) { this.deg = d; }, show(v) { this.shown = v; }, close() { this.open = false; } }),
   });
   const gap = () => besideGap(bodyRect(s), mouse);
 
@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   assert.ok(!play.following && !play.moving); const stopped = s.x; await wait(300); assert.equal(s.x, stopped);
 
   // food: hangs on the mouse, is put down, fetched and eaten; the saved look does not change
-  play.carry('pudding'); mouse = { x: A.x + A.width - 200, y: A.y + 200 }; await until('食物跟著滑鼠', () => food.at === mouse); assert.ok(play.carrying && !play.moving);
+  play.carry('pudding'); mouse = { x: A.x + A.width - 200, y: A.y + 200 }; await until('食物跟著滑鼠', () => food.at.x === mouse.x); assert.ok(play.carrying && !play.moving);
   play.drop(); mouse = { x: A.x, y: A.y }; // the mouse may go elsewhere
   await until('吃到', () => sent.some(c => c.type === 'eat' && c.id === 'pudding'), 14000); assert.equal(food.open, false);
   await until('正在吃', () => run(`!!document.querySelector('[data-part=mouthItem] path')`));
@@ -66,6 +66,22 @@ app.whenReady().then(async () => {
   play.carry('watermelon'); play.drop(false); assert.equal(food.open, false); assert.ok(!play.carrying);
   const r = bodyRect(s); mouse = { x: r.x + r.width / 2, y: r.y + r.height / 2 }; play.carry('watermelon'); play.drop();
   await until('直接餵', () => sent.at(-1).type === 'eat', 1000);
+
+  // a ball: thrown against the edge it bounces, the pet fetches it and lays it down next to the mouse; then once more
+  await until('吃完西瓜', () => run(`!document.querySelector('[data-part=mouthItem] path')`)); await wait(2500);
+  mouse = { x: A.x + A.width / 2, y: A.y + A.height / 2 }; play.throwable('ball'); await wait(150); assert.equal(play.ball, 'hand');
+  const fling = async (dx, dy) => { for (let i = 0; i < 8; i++) { mouse = { x: mouse.x + dx, y: mouse.y + dy }; await wait(16); } play.handle('up'); assert.equal(play.ball, 'fly'); };
+  await fling(28, -14);
+  let most = 0, turned = false;
+  await until('叼住', () => { if (play.ball === 'fly') { assert.ok(food.at.x <= A.x + A.width - 9 && food.at.x >= A.x + 9 && food.at.y <= A.y + A.height - 9, '球跑出螢幕'); if (food.at.x < most - 5) turned = true; most = Math.max(most, food.at.x); } return play.ball === 'mouth'; }, 14000);
+  assert.ok(turned && most > A.x + A.width - 60, '沒有碰到邊緣彈回'); assert.equal(food.shown, false);
+  await until('嘴裡有球', () => run(`!!document.querySelector('[data-part=mouthItem] circle')`));
+  await until('撿回來', () => play.ball === 'rest', 14000); assert.ok(food.shown && food.takes && gap() < 60);
+  await until('放下球', () => run(`!document.querySelector('[data-part=mouthItem] circle')`));
+  assert.ok(!(await run(`JSON.stringify(window.__saved ?? {})`)).includes('ball'), '球被存進造型');
+  play.handle('down'); assert.equal(play.ball, 'hand'); await fling(-20, -8); assert.equal(food.takes, false);
+  await until('再叼住', () => play.ball === 'mouth', 14000); play.stop(); // put away while it carries the ball
+  assert.equal(play.ball, null); await until('放開', () => run(`!document.querySelector('[data-part=mouthItem] circle')`));
 
   // stroking the head, against resting on it
   await wait(4500);

@@ -37,12 +37,23 @@ app.whenReady().then(async () => {
   assert.ok(food.isDestroyed(), '食物視窗還在');
   if (out) fs.writeFileSync(out, (await pet.webContents.capturePage()).toPNG());
   await until('吃完', () => run(`!document.querySelector('[data-part=mouthItem] path')`));
+  // the ball: thrown from its window, brought back in the pet's mouth
+  await wait(2500); item('丟球').click();
+  const ball = await until('球的視窗', () => window_('food.html')?.isVisible() && window_('food.html')), at = js => ball.webContents.executeJavaScript(js);
+  await until('球的圖', () => at(`!!document.querySelector('svg circle')`));
+  mouse = { x: A.x + A.width - 700, y: A.y + 300 }; for (let i = 0; i < 6; i++) { mouse = { x: mouse.x - 25, y: mouse.y - 8 }; await wait(16); }
+  await at(`dispatchEvent(new PointerEvent('pointerup', { button: 0 }))`);
+  await until('叼球', () => run(`!!document.querySelector('[data-part=mouthItem] circle')`)); assert.ok(!ball.isVisible());
+  if (out) fs.writeFileSync(out.replace('.png', '-ball.png'), (await pet.webContents.capturePage()).toPNG());
+  await until('球放回來', () => ball.isVisible()); assert.match(await at(`document.querySelector('svg').style.transform`), /rotate\(/);
+  if (out) fs.writeFileSync(out.replace('.png', '-ball2.png'), (await ball.webContents.capturePage()).toPNG());
+  await at(`dispatchEvent(new PointerEvent('pointerdown', { button: 2 }))`); await until('收起球', () => ball.isDestroyed());
   // follow, seen in the menu; the page stops it the way a click on the pet does
   item('跟著滑鼠走').click({ checked: true });
   await until('打勾', () => item('跟著滑鼠走').checked);
-  const y = pet.getBounds().y; await until('跟著走', () => pet.getBounds().y < y - 60);
+  const x = pet.getBounds().x; mouse = { x: A.x + 60, y: A.y + A.height / 2 }; await until('跟著走', () => pet.getBounds().x < x - 60);
   await run('petHost.stopPlay()'); await until('取消打勾', () => !item('跟著滑鼠走').checked);
   await wait(800); assert.ok(!fs.readFileSync(path.join(profile, 'pet-settings.json'), 'utf8').includes('pudding'), '食物被存進造型');
   console.log('OK'); app.exit(0);
 }).catch(e => { console.error('失敗：', e.message); app.exit(1); });
-setTimeout(() => { console.error('失敗：逾時'); app.exit(1); }, 55000);
+setTimeout(() => { console.error('失敗：逾時'); app.exit(1); }, 75000);

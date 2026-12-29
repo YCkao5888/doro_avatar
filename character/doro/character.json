@@ -74,7 +74,7 @@
   "packs": {
     "expressions": ["../packs/expressions.basic.json"],
     "actions": ["../packs/actions.basic.json"],
-    "equipment": ["../packs/equipment.basic.json", "../packs/equipment.kiosk.json", "../packs/equipment.food.json"]
+    "equipment": ["../packs/equipment.basic.json", "../packs/equipment.kiosk.json", "../packs/equipment.food.json", "../packs/equipment.toys.json"]
   },
   "behavior": {
     "sleepAfterMs": 60000,

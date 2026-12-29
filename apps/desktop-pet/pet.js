@@ -66,7 +66,7 @@ function touch(x, y) {
   clearTimeout(restTimer);
   const st = box.getBoundingClientRect(), v = (y - st.y) / st.height;
   if (v < body.top + (body.bottom - body.top) * 0.55 && strokes.feed(x)) { rested = true; stroked = performance.now(); brain.stroke(); }
-  if (!rested) restTimer = setTimeout(() => { if (over && !down && !brain.eating && !brain.travelling) { rested = true; host.hover(); } }, 700);
+  if (!rested) restTimer = setTimeout(() => { if (over && !down && !brain.mouthful && !brain.travelling) { rested = true; host.hover(); } }, 700);
 }
 const setOver = v => { if (v !== over && !down) { over = v; clearTimeout(restTimer); rested = performance.now() - stroked < 1500; hit.style.cursor = v ? 'grab' : ''; host.setIgnoreMouse(!v); } };
 addEventListener('mousemove', e => { if (!down) { setOver(onCharacter(e.clientX, e.clientY)); if (over) touch(e.clientX, e.clientY); } }); // the browser sends at most one per frame
@@ -158,21 +158,23 @@ const currentTheme = () => Object.keys(C.themes).find(id => Object.entries(theme
 
 let sent = '';
 function sendMenuModel() {
-  if (brain.eating) return; // food in the mouth is not something it wears
+  if (brain.mouthful) return; // food in the mouth is not something it wears
   const model = {
     expressions: Object.entries(C.expressions).map(([id, e]) => [id, e.name || id]),
     actions: Object.entries(C.actions).map(([id, a]) => [id, a.name || id]),
     themes: Object.entries(C.themes).map(([id, t]) => [id, t.name || id]),
     slots: SLOTS.map(slot => ({
       slot, label: SLOT_LABELS[slot] || slot,
-      items: Object.entries(C.equipment).filter(([, it]) => it.slots.includes(slot) && !it.food).map(([id, it]) => [id, it.name || id]),
+      items: Object.entries(C.equipment).filter(([, it]) => it.slots.includes(slot) && !it.food && !it.toy).map(([id, it]) => [id, it.name || id]),
     })).filter(s => s.items.length),
     foods: Object.entries(C.equipment).filter(([, it]) => it.food).map(([id, it]) => [id, it.name || id]),
+    toys: Object.entries(C.equipment).filter(([, it]) => it.toy).map(([id, it]) => [id, it.name || id]),
     state: { equipment: av.equipment, expression: av.expression, theme: currentTheme(), mode: view.mode },
   };
   const key = JSON.stringify(model);
   if (key !== sent) { sent = key; host.setMenuModel(model); }
 }
+const settle = () => { sendMenuModel(); if (!brain.mouthful) keep(); };
 let saved = JSON.stringify(av.snapshot());
 function keep() {
   const snap = av.snapshot(), key = JSON.stringify(snap);
@@ -181,7 +183,7 @@ function keep() {
 av.addEventListener('change', e => {
   if (!['equipment', 'body', 'expression'].includes(e.detail.type)) return;
   sendMenuModel();
-  if (brain.eating) return;
+  if (brain.mouthful) return;
   if (e.detail.type !== 'expression') measureSoon();
   keep();
 });
@@ -229,7 +231,10 @@ host.onCommand(async cmd => {
   switch (cmd.type) {
     case 'mood': showMood(cmd); break;
     case 'spot': av.setExpression('starry', { duration: 2500 }); av.say(`是${C.equipment[cmd.id].name}！`); break;
-    case 'eat': brain.eat(cmd.id).then(() => { sendMenuModel(); if (!brain.eating) keep(); }); break; // whatever else was changed meanwhile
+    case 'thrown': av.setExpression('starry', { duration: 2000 }); break;
+    case 'take': brain.take(cmd.id); break;
+    case 'give': case 'let-go': brain.letGo(cmd.type === 'give'); settle(); break;
+    case 'eat': brain.eat(cmd.id).then(settle); break; // whatever else was changed meanwhile
     case 'expression': av.setExpression(cmd.id); break;
     case 'action': av.play(cmd.id); break;
     case 'equip': av.equip(cmd.slot, cmd.id); break;

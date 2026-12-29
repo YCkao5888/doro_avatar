@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('petHost', {
   hover: () => ipcRenderer.send('pet:hover'),
   stopPlay: () => ipcRenderer.send('pet:stop-play'),
   dropFood: ok => ipcRenderer.send('pet:drop-food', ok),
+  ball: what => ipcRenderer.send('pet:ball', what),
   showMenu: () => ipcRenderer.send('pet:show-menu'),
   onCommand: cb => { ipcRenderer.on('pet:command', (_e, cmd) => cb(cmd)); },
 });

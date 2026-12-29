@@ -63,6 +63,16 @@ test('stroking wakes it gently', () => {
   assert.equal(av.action, 'nuzzle'); assert.equal(av.currentExpressionId, 'bliss'); assert.equal(said.length, 1);
 });
 
+test('bringing back a toy: what it had in its mouth stays, and no meal in between', async () => {
+  const { av, brain, said } = pet(), before = JSON.stringify(av.snapshot());
+  assert.equal(brain.take('pudding'), false); assert.equal(brain.take('ball'), true); assert.equal(brain.take('ball'), false);
+  assert.equal(av.equipment.mouth, 'ball'); assert.equal(await brain.eat('pudding', quick), false);
+  brain.go(1); brain.arrive(); brain.letGo(true);
+  assert.equal(JSON.stringify(av.snapshot()), before); assert.equal(av.action, 'happyBounce'); assert.equal(said.length, 1);
+  brain.letGo(true); assert.equal(said.length, 1);
+  const { toy, svg, mesh, slots } = av.character.equipment.ball; assert.ok(toy.say.length && svg && mesh.length && slots.includes('mouth'));
+});
+
 test('every food can be eaten: drawn in 2D and 3D', () => {
   const food = Object.entries(pet().av.character.equipment).filter(([, i]) => i.food);
   assert.ok(food.length >= 3);
