@@ -15,11 +15,16 @@
 <body>
 <div class="wrap">
   <h1>網站小幫手示範</h1>
-  <p>右下角的角色是網站自己的小幫手入口：不會走動、不能拖曳，點一下（或用 Tab 選到後按 Enter、空白鍵）會通知網站。選單、問答與教學都由網站負責。</p>
+  <p>右下角的角色是網站自己的小幫手入口：平常固定在原位，只有網站請牠指路時才會走動；點一下（或用 Tab 選到後按 Enter、空白鍵）會通知網站。選單、問答與教學都由網站負責。</p>
   <h3>狀態 <code>setState()</code></h3>
   <div id="states"></div>
   <h3>提示 <code>say()</code></h3>
   <input id="text" value="想問問題，還是看示範？" size="28" aria-label="提示文字"> <button id="say">說</button>
+  <h3>指引 <code>goTo()</code></h3>
+  <p><label><input type="checkbox" id="walk" checked> 可以走動（取消就固定在原位）</label></p>
+  <p><button id="tour">示範一段教學</button> <button class="go" data-to="date">走到日期</button> <button class="go" data-to="send">走到送出</button> <button id="home">回原位</button></p>
+  <p><label>日期 <input type="date" id="date"></label></p>
+  <p><button id="send">送出（示範用）</button></p>
   <h3>掛載</h3>
   <button id="destroy">卸載</button> <button id="mount">重新掛載</button>
   <p>啟動次數：<b id="count">0</b>　狀態：<b id="status">載入中</b></p>
@@ -33,7 +38,7 @@
     if (pet || busy) return;
     busy = true;
     try {
-      pet = await mountAssistant({ container: $('helper'), onActivate: () => { $('count').textContent = ++count; } });
+      pet = await mountAssistant({ container: $('helper'), walk: $('walk').checked, onActivate: () => { $('count').textContent = ++count; } });
       status(`已掛載（apiVersion ${apiVersion}）`);
     } catch (e) { status(`掛載失敗：${e.message}`); }
     busy = false;
@@ -43,6 +48,22 @@
     b.textContent = s; b.onclick = () => pet?.setState(s); $('states').append(b);
   }
   $('say').onclick = () => pet?.say($('text').value);
+  $('walk').onchange = () => pet?.setWalk($('walk').checked);
+  async function guide(id, text) {
+    $(id).scrollIntoView({ block: 'nearest' });
+    if (!await pet?.goTo($(id))) return false;
+    pet?.say(text);
+    return true;
+  }
+  for (const b of document.querySelectorAll('.go')) b.onclick = () => guide(b.dataset.to, '在這裡');
+  $('home').onclick = () => pet?.goTo(null);
+  $('tour').onclick = async () => { // the page owns the steps; each stops when the character could not get there
+    for (const [id, text] of [['date', '先在這裡選日期'], ['send', '再按這裡送出']]) {
+      if (!await guide(id, text)) return;
+      await new Promise(r => setTimeout(r, 2500));
+    }
+    pet?.goTo(null);
+  };
   $('destroy').onclick = () => { pet?.destroy(); pet = null; status('已卸載'); };
   $('mount').onclick = mount;
   mount();

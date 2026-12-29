@@ -11,7 +11,7 @@ import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'lifecycle', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'lifecycle', 'walk', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
   const runs = await Promise.all(GROUPS.map(g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
@@ -88,7 +88,7 @@ try {
     for (let i = 0; i <= repeats; i++) await cdp('Input.dispatchKeyEvent', { type: 'keyDown', autoRepeat: i > 0, ...k });
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...k, text: undefined });
   };
-  const mount = (id = 'box') => ev(`(async () => { window.hits ??= 0; window.mod = await import('${BASE}assistant-widget.js'); window.pets ??= {}; pets.${id} = await mod.mountAssistant({ container: ${id}, onActivate: () => hits++ }); })()`);
+  const mount = (id = 'box', more = '') => ev(`(async () => { window.hits ??= 0; window.mod = await import('${BASE}assistant-widget.js'); window.pets ??= {}; pets.${id} = await mod.mountAssistant({ container: ${id}, onActivate: () => hits++, ${more} }); })()`);
   const hits = async () => { const n = await ev('hits'); await ev('hits = 0'); return n; };
   const CLEAN = { listeners: '', timers: 0, frames: 0, observers: 0 };
 
@@ -181,6 +181,57 @@ try {
   await ev(`(async () => { const p = mod.mountAssistant({ container: box, onActivate() { pets.self.destroy(); window.gone = true; } }); pets.self = await p; })()`);
   await mouse(426, 372); same('在 onActivate 裡卸載', [await ev('gone'), await ev('box.childNodes.length')], [true, 0]);
 
+  } else if (only === 'walk') {
+  console.log('— 走動指引');
+  // elements to point at, placed by hand in the window (about 980×600)
+  await ev(`window.put = (id, x, y, w, h) => { let e = document.getElementById(id); if (!e) { e = document.createElement('i'); e.id = id; document.body.append(e); } Object.assign(e.style, { position: 'fixed', display: 'block', background: '#bcd', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); return e; };
+    window.at = e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; };
+    window.apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+    window.inside = a => a.l >= 0 && a.t >= 0 && a.r <= document.documentElement.clientWidth && a.b <= document.documentElement.clientHeight; under.style.display = 'none'; 1`);
+  const H = 'box.firstChild', at = () => ev(`at(${H})`), home = { l: 360, t: 300, r: 492, b: 444 };
+  const good = id => ev(`(() => { const pet = at(${H}), say = at(${R}.querySelector('.say')), goal = at(${id}); return { beside: apart(pet, goal), inside: inside(pet), bubble: apart(say, goal) && inside(say) }; })()`), fine = { beside: true, inside: true, bubble: true };
+  const action = () => ev(`${R}.querySelector('[data-part=root]').getAttribute('transform')`);
+  await mount(); await ev(`put('a', 700, 100, 120, 40)`);
+  same('沒有開啟時固定在原位', [await ev('pets.box.goTo(a)'), await at()], [false, home]);
+  await ev('pets.box.destroy()'); await mount('box', 'walk: true');
+  await sleep(1200); same('平常不會自己走動', [await at(), await ev(`${H}.style.length`)], [home, 0]);
+  await ev(`window.path = []; window.trip = pets.box.goTo(a); 1`);
+  for (let i = 0; i < 4; i++) { await sleep(120); await ev(`path.push(at(${H}).l)`); }
+  const way = await ev('path'); check('一步步走過去', way.every((x, i) => x > (way[i - 1] ?? 360)), way);
+  const p = await at(); await mouse((p.l + p.r) / 2, (p.t + p.b) / 2); same('走動中也能點', await hits(), 1);
+  same('走到了', await ev('trip'), true);
+  await ev(`pets.box.say('在這裡選日期，選好之後再按下面的按鈕')`); await sleep(500); await shot('walk-right');
+  same('站在旁邊，不蓋住目標', await good('a'), fine);
+  check('面向目標', (await action()).includes('scale(') === true && ((await at()).l > 700) === /scale\(-/.test(await action()), [await at(), await action()]);
+  for (const [name, ...r] of [['右邊緣', 850, 300, 120, 40], ['左邊緣', 5, 300, 120, 40], ['左上角', 0, 0, 90, 30], ['右下角', 880, 560, 90, 30], ['整排寬的欄位', 10, 200, 940, 40], ['底部整排', 10, 540, 940, 40], ['高的區塊', 300, 20, 200, 540]]) {
+    await ev(`put('a', ${r})`); const ok = await ev('pets.box.goTo(a)'); await ev(`pets.box.say('在這裡選日期，選好之後再按下面的按鈕')`); await sleep(250); await shot('walk-' + r.join('-'));
+    same(`目標在${name}`, [ok, await good('a')], [true, fine]);
+  }
+  await ev(`put('a', 500, 200, 120, 40)`); await ev('pets.box.goTo(a)');
+  const p1 = await at(); await ev(`put('a', 480, 260, 120, 40)`); await sleep(120); const p2 = await at();
+  same('目標移動時跟著', [p2.l - p1.l, p2.t - p1.t], [-20, 60]);
+  await ev(`a.style.position = 'absolute'; a.style.top = '260px'; scrollTo(0, 90)`); await sleep(150); same('捲動時跟著', (await at()).t, p2.t - 90); await ev('scrollTo(0, 0)');
+  await ev(`put('a', 100, 100, 80, 30); put('b', 800, 400, 80, 30); window.first = pets.box.goTo(a); 1`); await sleep(200);
+  same('改走新目標', [await ev('pets.box.goTo(b)'), await ev('first'), await good('b').then(g => g.beside)], [true, false, true]);
+  await ev('b.remove()'); await until('回家', async () => (await at()).l === 360, 6000); same('目標消失時走回原位', await at(), home);
+  await ev(`put('a', 700, 100, 120, 40)`); same('走回原位', [await ev('pets.box.goTo(a)'), await ev('pets.box.goTo(null)'), await at()], [true, true, home]);
+  await sleep(300); same('回來後恢復待機，不再計算位置', [await ev(`${R}.querySelector('[data-part=effect]').innerHTML`), await ev(`${H}.style.length`), /scale\(-/.test(await action())], ['', 0, false]);
+  same('不合用的目標', [await ev('pets.box.goTo(undefined)'), await ev(`pets.box.goTo('#a')`), await at()], [false, false, home]);
+  await ev(`put('a', 700, 3000, 120, 40)`); same('目標在畫面外', [await ev('pets.box.goTo(a)'), await at()], [false, home]);
+  await ev(`put('a', 0, 0, 980, 620)`); same('目標占滿畫面時不去蓋住', [await ev('pets.box.goTo(a)'), await at()], [false, home]);
+  await ev(`put('a', 700, 3000, 120, 40); setTimeout(() => put('a', 700, 100, 120, 40), 400); 1`); same('等頁面捲動好', await ev('pets.box.goTo(a)'), true);
+  await ev(`pets.box.setState('thinking'); 1`); await sleep(400); check('到了之後仍可換狀態', await ev(`${R}.querySelector('[data-part=effect]').innerHTML.length > 0`));
+  await ev('pets.box.setWalk(false)'); await until('回家', async () => (await at()).l === 360, 6000);
+  same('執行中關閉走動', [await at(), await ev('pets.box.goTo(a)')], [home, false]);
+  await ev('pets.box.setWalk(true)'); await ev('pets.box.goTo(a)'); await ev(`box.style.display = 'none'`); await sleep(300);
+  same('容器隱藏時停下來', await ev('__left().frames + __left().timers'), 0);
+  await ev(`box.style.display = ''`); await sleep(200); same('再顯示時在原位', await at(), home);
+  await ev(`window.trip = pets.box.goTo(a); pets.box.say('x'); 1`); await sleep(200); await ev('pets.box.destroy()');
+  same('走到一半卸載', [await ev('trip'), await ev('pets.box.goTo(a)'), await ev('box.childNodes.length'), await ev('__left()')], [false, false, 0, before]);
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await mount('box', 'walk: true'); const t0 = Date.now(), there = await ev('pets.box.goTo(a)');
+  same('減少動態效果時直接出現', [there, Date.now() - t0 < 400, (await good('a')).beside], [true, true, true]); await shot('walk-reduced');
+  await ev('pets.box.goTo(null)'); same('直接回來', await at(), home); await ev('pets.box.destroy()');
   } else if (only === 'calm') {
   console.log('— 減少動態效果');
   const motion = value => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
@@ -208,6 +259,8 @@ try {
   await ev(`document.getElementById('say').click()`); await sleep(300); await shot('demo');
   const at = await ev(`(() => { const r = helper.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await mouse(...at); same('啟動次數', await ev(`document.getElementById('count').textContent`), '1');
+  await ev(`document.getElementById('tour').click()`); await until('教學走到日期', () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent === '先在這裡選日期'`), 8000); await sleep(200); await shot('demo-tour');
+  await until('教學走到送出', () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent === '再按這裡送出'`), 8000); await until('教學結束', () => ev(`!helper.firstChild.style.length`), 9000); check('示範教學走完並回原位', true);
   await ev(`document.getElementById('destroy').click()`); const empty = await ev('helper.childNodes.length');
   await ev(`document.getElementById('mount').click()`); await until('重新掛載', () => ev(`!!helper.firstChild?.shadowRoot.querySelector('button')`));
   await mouse(...at); same('卸載與重新掛載', [empty, await ev(`document.getElementById('count').textContent`)], [0, '2']);

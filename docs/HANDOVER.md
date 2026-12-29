@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.11.0
+- 版本：0.12.0
 - 更新日期：2026-12-30
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -11,7 +11,7 @@
 | 部分 | 狀態 |
 |---|---|
 | 角色（2D／3D）、工作室、圖鑑、看板、嵌入 | 完成，穩定 |
-| 網站小幫手（`apps/embed/assistant-widget.js`，介面 v1） | 完成，能打包成獨立資料夾；在 Edge 實測過，**Firefox、Safari、實體手機、報讀軟體還沒測**，也還沒接到真的網站 |
+| 網站小幫手（`apps/embed/assistant-widget.js`，介面 v1） | 完成，能打包成獨立資料夾，可固定或走動指引；在 Edge 實測過，**Firefox、Safari、實體手機、報讀軟體還沒測**，也還沒接到真的網站 |
 | Windows 桌寵：代辦、筆記、行事曆、專注計時 | 完成；免安裝版實際執行測過，安裝版只確認能產出 |
 | 互動：摸頭、餵食、跟著滑鼠走、丟球 | 完成；以模擬的滑鼠在三個螢幕測過 |
 | Outlook 行事曆 | 完成，以真實的 Outlook 測過（只限傳統版） |
@@ -42,7 +42,7 @@
 | 身形、臉、動畫 | `packages/core/`，2D 與 3D 兩個 renderer 要一起改 | EXTENDING.md |
 | 聽懂使用者的話 | `packages/assistant/`、各功能的 `feature.js`（`guide` 與 `tools`） | [ASSISTANT.md](ASSISTANT.md) |
 | 某個功能的行為 | `features/<名稱>/model.js` | ASSISTANT.md |
-| 給網站用的小幫手 | `apps/embed/assistant-widget.js`；打包在 `tools/package-assistant.mjs`。介面 v1 不能改，也不要加入任何網站專屬的內容 | [ASSISTANT-WIDGET.md](ASSISTANT-WIDGET.md) |
+| 給網站用的小幫手 | `apps/embed/assistant-widget.js`；打包在 `tools/package-assistant.mjs`。介面 v1 的名稱與意義不能改，只能加選用的功能；不要加入任何網站專屬的內容 | [ASSISTANT-WIDGET.md](ASSISTANT-WIDGET.md) |
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
 | 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 | 食物、玩具 | `character/packs/equipment.food.json`、`equipment.toys.json` | EXTENDING.md |

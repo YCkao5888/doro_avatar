@@ -2,7 +2,7 @@
 
 讓任何網站選用嘟嚕當作自己的小幫手入口：角色站在網站指定的位置，被點到時通知網站，並依網站的指示換表情、說短句。選單、問答、教學、權限與文字都由網站負責，角色不知道自己在哪個網站。
 
-和 `apps/embed/pet-widget.js` 的差別：那是會自己走動、可以拖曳的寵物；小幫手固定在容器裡，不走動、不拖曳、不跟著滑鼠、不說隨機台詞，也不讀取桌寵的造型。只有 2D。
+和 `apps/embed/pet-widget.js` 的差別：那是會自己走動、可以拖曳的寵物；小幫手平常固定在容器裡，只有網站請牠指路時才走動，不拖曳、不跟著滑鼠、不說隨機台詞，也不讀取桌寵的造型。只有 2D。
 
 > **先確認授權**：[LICENSE](../LICENSE) 不允許未經書面同意的商業使用、對外架設與提供第三人使用。技術上能放進去，不代表可以上線。
 
@@ -14,6 +14,7 @@ if (mod.apiVersion !== 1) throw new Error('Unsupported avatar API');
 const pet = await mod.mountAssistant({
   container,                                   // 專用的空白 div，要有寬和高
   onActivate: () => openHostMenu(),
+  walk: true,                                  // 可以走動指引；不寫就固定在原位
 });
 pet.setState('thinking');
 pet.say('想問問題，還是看示範？');
@@ -23,15 +24,35 @@ pet.destroy();
 | 介面（v1） | 說明 |
 |---|---|
 | `apiVersion` | 數字 `1` |
-| `mountAssistant({ container, onActivate })` | 角色畫好才 resolve。參數不對、缺檔或畫不出來會 reject，並清掉已經建立的東西 |
+| `mountAssistant({ container, onActivate, walk })` | 角色畫好才 resolve。參數不對、缺檔或畫不出來會 reject，並清掉已經建立的東西 |
 | `onActivate()` | 點擊、觸控、Enter、空白鍵各觸發一次；連點兩下、按住 Enter 都只算一次。沒有參數 |
 | `setState(狀態)` | `idle`、`thinking`、`success`、`error`、`guiding`；其他值當作 `idle`。會維持到下一次呼叫，做完請設回 `idle` |
 | `say(文字)` | 純文字短句，不解讀 HTML。約 2.5 秒加每字 0.12 秒後消失；新的取代舊的，空字串只收起 |
+| `goTo(元素)` | 走到頁面上的元素旁邊，見下方「走動指引」。0.12.0 起 |
+| `setWalk(true 或 false)` | 執行中切換能不能走動；關閉時走回原位。0.12.0 起 |
 | `destroy()` | 移除全部節點、計時器、監聽與觀察器，可重複呼叫；之後呼叫其他方法沒有作用 |
 
 v1 的名稱與意義不改。要改到不相容時，另出 `apiVersion` 2，並保留 v1。
 
 各狀態用的是現有的表情與動作，對照表在 `apps/embed/assistant-widget.js` 的 `STATES`；角色沒有那個動作時退回待機。
+
+## 走動指引
+
+```js
+field.scrollIntoView({ block: 'center' });     // 捲動由網站負責
+if (await pet.goTo(field)) pet.say('在這裡選日期');
+await pet.goTo(null);                          // 走回原位
+```
+
+- 牠只在 `goTo()` 時離開容器，平常不會散步。到了之後面向目標，狀態變成 `guiding`；離開時恢復 `idle`。
+- 走到了回傳 `true`。沒有開啟走動、目標在畫面外超過 1 秒、旁邊沒有空位、參數不是元素，或中途被另一次 `goTo()`、`setWalk(false)`、`destroy()` 取代，都回傳 `false`，不會 reject。**回傳 `false` 時網站仍要用自己的方式標示目標**，教學不能只靠角色。
+- `goTo(null)` 是「回原位」，所以找不到元素時（`querySelector` 會得到 `null`）要先自己檢查。
+- 位置依序找左右兩側、上方、下方，不蓋住目標、不走出視窗，但**可能蓋到旁邊的其他元素**，那裡的點擊會變成啟動小幫手。做完請讓牠回去。
+- 目標移動或頁面捲動時會跟著。目標消失超過 1 秒就自己走回原位。
+- 元件只讀取元素的位置，不讀內容，也不會替使用者點擊或填寫。目標要在同一份文件裡，不支援 iframe 內的元素。
+- 固定或走動是網站的設定；要給使用者選擇時，開關與記住偏好都由網站負責。
+- 容器的 `z-index` 要高於頁面內容。原生 `<dialog>` 用 `showModal()` 開啟時會蓋住牠。
+- 開啟「減少動態效果」時不走路，直接出現在目標旁。
 
 ## 放進網站
 
@@ -61,6 +82,6 @@ node tools/package-assistant.mjs
 
 - 示範頁：`apps/embed/assistant-demo.html`，用 `serve.ps1` 開 http://localhost:5173/apps/embed/assistant-demo.html。
 - `node --test tests/assistant-widget.test.mjs`：套件內容、雜湊、匯入沒有副作用（包含在 `npm test`）。
-- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約半分鐘。預設用 Edge，`BROWSER` 可換成其他 Chromium。
+- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示、走動指引、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約半分鐘。預設用 Edge，`BROWSER` 可換成其他 Chromium。
 
 還沒驗證：Firefox、Safari、實體手機、螢幕報讀軟體。
