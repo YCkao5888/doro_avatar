@@ -50,7 +50,7 @@ $('text').focus();
 
 // ---------- model settings ----------
 const TIMES = ['reviewAt', 'workStart', 'workEnd', 'lunchStart', 'lunchEnd'];
-const values = () => ({ hotkey: $('hotkey').value, outlook: $('outlook').checked, ...Object.fromEntries(TIMES.map(k => [k, $(k).value])), baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
+const values = () => ({ hotkey: $('hotkey').value, outlook: $('outlook').checked, google: $('google').checked, googleUrl: $('googleUrl').value, ...Object.fromEntries(TIMES.map(k => [k, $(k).value])), baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
 function explain() {
   let name = ''; try { name = new URL($('baseUrl').value).hostname; } catch { /* still typing */ }
   $('where').textContent = !name ? '沒有設定時仍可手動使用清單，新的事會照原文記下。'
@@ -61,7 +61,8 @@ async function openSettings() {
   $('baseUrl').value = s.baseUrl; $('model').value = s.model; $('apiKey').value = ''; $('apiKey').placeholder = s.hasKey ? '已儲存（輸入新的可取代）' : '不需要就留空';
   $('hotkey').replaceChildren(...s.hotkeys.map(([k, label]) => new Option(label, k, false, k === s.hotkey)));
   for (const k of TIMES) $(k).value = s[k];
-  $('outlook').checked = s.outlook; $('outlook').disabled = $('testCalendar').disabled = !s.canOutlook; $('calendarTested').textContent = s.canOutlook ? '' : '目前只支援 Windows';
+  $('outlook').checked = s.outlook; $('outlook').disabled = !s.canOutlook; $('outlookRow').title = s.canOutlook ? '' : '只能在 Windows 上使用'; $('calendarTested').textContent = '';
+  $('google').checked = s.google; $('googleMore').hidden = !s.google; $('googleUrl').value = ''; $('googleUrl').placeholder = s.google ? '已儲存（貼上新的可取代）' : 'https://calendar.google.com/…/basic.ics';
   await showAbout();
   $('settings').hidden = false; document.body.classList.add('setting'); $('gear').setAttribute('aria-expanded', 'true'); $('tested').textContent = $('saved').textContent = ''; if (s.hotkeyBlocked) $('saved').textContent = '目前的快捷鍵被其他程式占用，可以換一組。'; explain();
 }
@@ -78,7 +79,8 @@ async function showAbout() {
 }
 const closeSettings = () => { $('settings').hidden = true; document.body.classList.remove('setting'); $('gear').setAttribute('aria-expanded', 'false'); };
 $('gear').onclick = () => ($('settings').hidden ? openSettings() : closeSettings());
-$('testCalendar').onclick = async () => { $('calendarTested').textContent = '讀取中…'; $('calendarTested').textContent = await host.testCalendar(); };
+$('testCalendar').onclick = async () => { $('calendarTested').textContent = '讀取中…'; $('calendarTested').textContent = await host.testCalendar(values()); };
+$('google').onchange = () => { $('googleMore').hidden = !$('google').checked; };
 $('cancel').onclick = closeSettings;
 $('shrink').onclick = () => host.shrink();
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { if ($('settings').hidden) host.shrink(); else closeSettings(); } });

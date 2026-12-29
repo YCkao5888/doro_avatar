@@ -1,10 +1,9 @@
 // Reads the calendar of the classic Outlook that is running on this computer (Windows only).
 // Nothing is changed, nothing is written to disk, and Outlook is not started for it.
-// A calendar source: { read() -> { events, at, from, to, error } }. Other calendars get their own file with the same shape.
 
 const { spawn } = require('child_process');
+const { createSource, DAYS_BACK, DAYS_AHEAD } = require('./calendar-source.js');
 
-const DAYS_BACK = 7, DAYS_AHEAD = 60, FRESH = 2 * 60000;
 // No double quotes in here: it is passed as one command line argument.
 const SCRIPT = `
 $ErrorActionPreference = 'Stop'
@@ -35,6 +34,7 @@ ConvertTo-Json -Compress -InputObject @{ events = @($list) }
 const REASONS = {
   closed: 'Outlook 沒有開啟，我讀不到行事曆。',
   missing: '這台電腦沒有可以讀取的傳統版 Outlook。',
+  platform: 'Outlook 行事曆只能在 Windows 上讀取，請改用 iCal 網址。',
   failed: '讀取 Outlook 行事曆失敗，請稍後再試。',
 };
 
@@ -53,26 +53,9 @@ function runScript(timeout = 25000) {
 }
 
 /** @param {{enabled: () => boolean, onChange?: () => void, run?: () => Promise<object>, platform?: string}} o */
-function createOutlookSource({ enabled, onChange = () => {}, run = runScript, platform = process.platform }) {
-  let last = null, error = null, job = null; // kept in memory only
-  async function refresh() {
-    const at = new Date(), day = add => new Date(at.getFullYear(), at.getMonth(), at.getDate() + add), r = await run();
-    error = r.error ? REASONS[r.error] ?? REASONS.failed : null;
-    if (!error) last = { events: r.events, at, from: day(-DAYS_BACK), to: day(DAYS_AHEAD) };
-    onChange();
-  }
-  return {
-    available: platform === 'win32',
-    /** What was read last, without waiting. */
-    get events() { return enabled() && last ? last.events : []; },
-    async read({ maxAge = FRESH } = {}) {
-      if (platform !== 'win32') return { error: '這台電腦還不能連接行事曆，目前只支援 Windows 的 Outlook。' };
-      if (!enabled()) return { error: '還沒連接行事曆。請到「全部與設定 → 設定」勾選 Outlook 行事曆。' };
-      if (!last || Date.now() - last.at > maxAge) await (job ??= refresh().finally(() => { job = null; }));
-      return last ? { ...last, error } : { error };
-    },
-    forget() { last = null; error = null; },
-  };
+function createOutlookSource({ enabled, onChange, run = runScript, platform = process.platform }) {
+  const available = platform === 'win32';
+  return Object.assign(createSource({ enabled, onChange, run: available ? () => run() : async () => ({ error: 'platform' }), reasons: REASONS, fresh: 2 * 60000 }), { available });
 }
 
 module.exports = { createOutlookSource };

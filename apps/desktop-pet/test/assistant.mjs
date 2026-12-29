@@ -12,7 +12,10 @@ import { createRequire } from 'node:module';
 const args = process.argv.slice(2), real = args.find(a => a.startsWith('http')), exe = args.find(a => /\.exe$|MacOS/.test(a)), shots = args.find(a => a !== real && a !== exe);
 const profile = mkdtempSync(path.join(tmpdir(), 'doro-assistant-')), port = 9800 + Math.floor(Math.random() * 190);
 const answer = { commands: [{ tool: 'todo.add', title: '給王經理報價', project: '業務', due: '明天下午三點', priority: 'high' }, { tool: 'todo.add', title: '換首頁的圖', project: '官網' }, { tool: 'todo.add', title: '買貓砂', project: '個人' }] };
-const fake = createServer((q, r) => { q.resume(); r.end(JSON.stringify(q.url.endsWith('/models') ? { data: [{ id: 'stand-in' }] } : { choices: [{ message: { content: JSON.stringify(answer) } }] })); });
+// a private iCal address with one meeting, from now until just before midnight
+const utc = d => d.toISOString().replace(/[-:]|\.\d+/g, ''), night = new Date(); night.setHours(23, 59, 0, 0);
+const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:1', `DTSTART:${utc(new Date(Date.now() - 60000))}`, `DTEND:${utc(night)}`, 'SUMMARY:測試會議', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+const fake = createServer((q, r) => { q.resume(); if (q.url.endsWith('.ics')) return r.end(ics); r.end(JSON.stringify(q.url.endsWith('/models') ? { data: [{ id: 'stand-in' }] } : { choices: [{ message: { content: JSON.stringify(answer) } }] })); });
 await new Promise(r => fake.listen(0, '127.0.0.1', r));
 const baseUrl = real ?? `http://127.0.0.1:${fake.address().port}/v1`;
 
@@ -107,11 +110,23 @@ try {
   await p.run(`${$('#about')}.open = true`); await p.shot('settings.png');
   // with DORO_TEST_OUTLOOK=1 the real calendar is read; only the number of meetings is shown
   if (process.env.DORO_TEST_OUTLOOK) {
-    await p.run(`${$('#testCalendar')}.click()`);
+    await p.run(`${$('#outlook')}.checked = true; ${$('#testCalendar')}.click()`);
     await until('讀取 Outlook', () => p.run(`${$('#calendarTested')}.textContent.includes('可以讀取')`), 40000);
     console.log(await p.run(`${$('#calendarTested')}.textContent`));
   }
-  await p.run(`${$('#cancel')}.click()`);
+  // Google: test, save, the address is encrypted and never comes back to the page
+  await p.run(`${$('#outlook')}.checked = false; if (!${$('#google')}.checked) ${$('#google')}.click(); ${$('#googleUrl')}.value = 'https://calendar.google.com/calendar/u/0/r'; ${$('#testCalendar')}.click()`);
+  await until('錯的網址', () => p.run(`${$('#calendarTested')}.textContent.includes('iCal')`));
+  await p.run(`${$('#googleUrl')}.value = 'http://127.0.0.1:${fake.address().port}/private-abc/basic.ics'; ${$('#testCalendar')}.click()`);
+  await until('讀取 Google', () => p.run(`${$('#calendarTested')}.textContent.includes('Google 可以讀取：今天還有 1 場')`));
+  await p.run(`${$('#about')}.open = false; ${$('#google')}.scrollIntoView()`); await p.shot('google.png');
+  await p.run(`${$('#settings')}.requestSubmit()`); await until('儲存 Google', () => p.run(`${$('#settings')}.hidden`));
+  assert.ok(!readFileSync(path.join(profile, 'assistant', 'settings.json'), 'utf8').includes('private-abc'), '網址沒有加密');
+  assert.ok(!(await p.run('assistantHost.settings().then(JSON.stringify)')).includes('private-abc'));
+  assert.match(await p.run(`assistantHost.ask('今天有哪些會議').then(r => r.text)`), /測試會議/);
+  await p.run(`${$('#gear')}.click()`); await until('再開設定', () => p.run(`!${$('#settings')}.hidden && ${$('#google')}.checked && ${$('#googleUrl')}.value === ''`));
+  await p.run(`${$('#settings')}.requestSubmit()`); await until('保留網址', () => p.run(`${$('#settings')}.hidden`));
+  assert.match(await p.run(`assistantHost.ask('今天有哪些會議').then(r => r.text)`), /測試會議/);
   p.run(`${$('#shrink')}.click()`).catch(() => {});
   await until('收成小卡', async () => !(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).some(t => t.url.endsWith('panel.html')) && card.run(`document.visibilityState === 'visible'`));
   assert.equal(await card.run(`document.querySelectorAll('.glance-row').length`), 3, '小卡要列出全部');

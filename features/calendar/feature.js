@@ -1,7 +1,7 @@
 // Connects calendars to the assistant. The model only says which days and how long;
 // it never sees a meeting. Reading happens in a source given by the shell.
 
-import { rangeFrom, timeStr } from '../../packages/assistant/when.js';
+import { rangeFrom } from '../../packages/assistant/when.js';
 import { cleanEvents, listText, freeText } from './model.js';
 
 const text = { type: 'string' };
@@ -20,8 +20,8 @@ const guide = [
 ].join('\n');
 
 /**
- * @param {{read: () => Promise<{events?: object[], at?: Date, from?: Date, to?: Date, error?: string}>, hours: () => object}} o
- *   read: recent events, already cached by the source; error: a sentence for the user, may come together with older events
+ * @param {{read: () => Promise<{events?: object[], from?: Date, to?: Date, error?: string}>, hours: () => object}} o
+ *   read: recent events, already cached by the source; error: a sentence for the user, together with events it says what is old or missing
  */
 export function createCalendarFeature({ read, hours }) {
   async function answer(c, now) {
@@ -32,7 +32,7 @@ export function createCalendarFeature({ read, hours }) {
     const events = cleanEvents(r.events), limits = [];
     if (range.to <= r.from || range.from >= r.to) return `我只看得到 ${r.from.getMonth() + 1}/${r.from.getDate()} 到 ${r.to.getMonth() + 1}/${r.to.getDate()} 的行事曆。`;
     if (range.to > r.to) limits.push(`（只看得到 ${r.to.getMonth() + 1}/${r.to.getDate()} 以前）`);
-    if (r.error) limits.push(`（${r.error}這是 ${timeStr(r.at)} 讀到的資料）`);
+    if (r.error) limits.push(`（${r.error}）`);
     const minutes = Number.isInteger(c.minutes) && c.minutes >= 5 && c.minutes <= 600 ? c.minutes : 60;
     const said = c.tool === 'calendar.free' ? freeText(events, range, minutes, hours(), now) : listText(events, range, typeof c.keyword === 'string' ? c.keyword.trim() : '', now);
     return [said, ...limits].join('\n');

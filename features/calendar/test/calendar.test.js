@@ -58,7 +58,7 @@ test('a clock time that was said is not lost', async () => {
   const { a } = setup([{ tool: 'calendar.free', when: '後天下午', minutes: 60 }]);
   assert.match((await a.ask('後天兩點可以約人碰面嗎')).text, /後天（四） 14:00 沒空|後天 14:00 沒空/);
 });
-test('without a connection it says why; older data says how old it is', async () => {
+test('without a connection it says why; also when only a part could be read', async () => {
   assert.equal((await setup([], async () => ({ error: '還沒連接。' })).a.ask('今天有哪些會議')).text, '還沒連接。');
-  assert.match((await setup([], async () => ({ ...await read(), error: 'Outlook 沒有開啟。' })).a.ask('今天有哪些會議')).text, /週會[^]*沒有開啟。這是 14:20 讀到的/);
+  assert.match((await setup([], async () => ({ ...await read(), error: 'Outlook 沒有開啟。這是 14:20 讀到的資料。' })).a.ask('今天有哪些會議')).text, /週會[^]*沒有開啟。這是 14:20 讀到的/);
 });

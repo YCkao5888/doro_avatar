@@ -1,11 +1,13 @@
 // Runs the assistant and its features in the main process: files, model settings, the
 // windows (a small card for every day, a large one to organise), the shortcut and reminders. The pet only hears about moods (see onMood), never about to-dos.
 
-const { app, BrowserWindow, Notification, globalShortcut, clipboard, ipcMain, powerMonitor, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, Notification, globalShortcut, clipboard, ipcMain, net, powerMonitor, safeStorage, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createOutlookSource } = require('./calendar-outlook.js');
+const { createIcalSource, cleanIcalUrl } = require('./calendar-ical.js');
+const { combineSources } = require('./calendar-source.js');
 
 // Not Alt+Shift+...: Windows uses that to switch the input language.
 const HOTKEYS = ['Control+Alt+D', 'Control+Alt+Space', 'Control+Shift+Space', 'F8', 'off'];
@@ -53,9 +55,11 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   // ---------- model settings ----------
   const settingsFile = jsonFile(path.join(dir, 'settings.json')), saved = settingsFile.load();
   const text = v => (typeof v === 'string' ? v.trim().slice(0, 500) : '');
-  let config = { baseUrl: cleanBaseUrl(saved?.baseUrl) ?? '', model: text(saved?.model), key: text(saved?.key), hotkey: HOTKEYS.includes(saved?.hotkey) ? saved.hotkey : HOTKEYS[0], ...cleanTimes(saved) };
-  /** The key is stored encrypted for this user account. */
-  const apiKey = () => { try { return config.key ? safeStorage.decryptString(Buffer.from(config.key, 'base64')) : ''; } catch { return ''; } };
+  let config = { baseUrl: cleanBaseUrl(saved?.baseUrl) ?? '', model: text(saved?.model), key: text(saved?.key), google: typeof saved?.google === 'string' ? saved.google : '', hotkey: HOTKEYS.includes(saved?.hotkey) ? saved.hotkey : HOTKEYS[0], ...cleanTimes(saved) };
+  /** Keys are stored encrypted for this user account. null: cannot be read any more. */
+  const lock = s => (s ? safeStorage.encryptString(s).toString('base64') : '');
+  const unlock = s => { try { return s ? safeStorage.decryptString(Buffer.from(s, 'base64')) : ''; } catch { return null; } };
+  const apiKey = () => unlock(config.key) ?? '';
   let client = createClient({ ...config, apiKey: apiKey() });
 
   // ---------- features: to add one, create it here ----------
@@ -63,10 +67,11 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   const todo = createTodoFeature({ data: todoFile.load(), save: d => todoFile.save(d) });
   const focusFile = jsonFile(path.join(dir, 'focus.json'));
   const focusTimer = createFocusFeature({ data: focusFile.load(), save: d => focusFile.save(d) }), timer = focusTimer.store;
-  const outlook = createOutlookSource({ enabled: () => config.outlook, onChange: () => tell('state', state()) });
-  const calendar = createCalendarFeature({ read: () => outlook.read(), hours: () => config });
-  const meetings = () => cleanEvents(outlook.events);
-  const refreshCalendar = () => { if (config.outlook && outlook.available) outlook.read({ maxAge: 9 * 60000 }).catch(e => console.error('行事曆讀取失敗', e)); };
+  const calendarSources = (outlookOn, googleUrl, onChange) => [createOutlookSource({ enabled: outlookOn, onChange }), createIcalSource({ url: googleUrl, fetch: (...a) => net.fetch(...a), onChange })];
+  const [outlook, google] = calendarSources(() => config.outlook, () => unlock(config.google), () => tell('state', state())), calendars = combineSources([outlook, google]);
+  const calendar = createCalendarFeature({ read: () => calendars.read(), hours: () => config });
+  const meetings = () => cleanEvents(calendars.events);
+  const refreshCalendar = () => { if (calendars.on) calendars.read({ maxAge: 9 * 60000 }).catch(e => console.error('行事曆讀取失敗', e)); };
   const assistant = createAssistant({ features: [todo, calendar, focusTimer], model: () => client });
   const noteFile = jsonFile(path.join(dir, 'notes.json'));
   const notes = createNotes({ data: noteFile.load(), save: d => noteFile.save(d) });
@@ -254,9 +259,18 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   handle('open-panel', () => open());
   handle('close-card', hideCard);
   handle('shrink', shrink);
-  handle('test-calendar', async () => {
-    const probe = createOutlookSource({ enabled: () => true }), r = await probe.read();
-    return r.events ? `可以讀取：今天還有 ${upcoming(cleanEvents(r.events), new Date()).length} 場會議` : r.error;
+  /** The address from the form, or the saved one when nothing new was entered. The page never gets the saved one. */
+  const googleUrl = s => (!s?.google ? '' : typeof s.googleUrl === 'string' && s.googleUrl.trim() ? cleanIcalUrl(s.googleUrl.slice(0, 2000)) : unlock(config.google));
+  const BAD_URL = '請貼上 Google 行事曆「iCal 格式的私人網址」，結尾是 .ics';
+  handle('test-calendar', async s => {
+    const url = googleUrl(s);
+    if (s?.google && !url) return BAD_URL;
+    const names = ['Outlook', 'Google'], lines = await Promise.all(calendarSources(() => s?.outlook === true, () => url).map(async (c, i) => {
+      if (!c.on) return '';
+      const r = await c.read();
+      return r.events ? `${names[i]} 可以讀取：今天還有 ${upcoming(cleanEvents(r.events), new Date()).length} 場會議${r.error ? `（${r.error}）` : ''}` : r.error;
+    }));
+    return lines.filter(Boolean).join('\n') || '請先勾選要讀取的行事曆';
   });
   handle('focus', (minutes, what) => attempt(() => (minutes ? timer.start(minutes, what) : timer.stop())));
   handle('about', () => {
@@ -269,7 +283,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     cardHeight = lim(h, 80, 620);
     if (card?.isVisible()) placeCard();
   });
-  handle('settings', () => ({ hotkeyBlocked: !hotkeyOn && config.hotkey !== 'off', ...cleanTimes(config), canOutlook: outlook.available, hotkey: config.hotkey, hotkeys: HOTKEYS.map(k => [k, hotkeyLabel(k)]), baseUrl: config.baseUrl, model: config.model, hasKey: !!config.key }));
+  handle('settings', () => ({ hotkeyBlocked: !hotkeyOn && config.hotkey !== 'off', ...cleanTimes(config), canOutlook: outlook.available, google: !!config.google, hotkey: config.hotkey, hotkeys: HOTKEYS.map(k => [k, hotkeyLabel(k)]), baseUrl: config.baseUrl, model: config.model, hasKey: !!config.key }));
   /** The saved key is used only for the saved server, so a new address cannot receive it. */
   const keyFor = s => text(s?.apiKey) || (cleanBaseUrl(s?.baseUrl) === config.baseUrl ? apiKey() : '');
   handle('test-model', async s => {
@@ -279,10 +293,12 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   handle('save-settings', s => {
     const baseUrl = text(s?.baseUrl) ? cleanBaseUrl(s.baseUrl) : '';
     if (baseUrl === null) return '位址要以 http:// 或 https:// 開頭';
-    const key = keyFor(s);
-    if (key && !safeStorage.isEncryptionAvailable()) return '這台電腦無法安全儲存金鑰';
+    const key = keyFor(s), url = googleUrl(s);
+    if (s.google && !url) return BAD_URL;
+    if ((key || url) && !safeStorage.isEncryptionAvailable()) return '這台電腦無法安全儲存金鑰';
     const oldHotkey = config.hotkey;
-    config = { baseUrl, model: text(s.model), key: key ? safeStorage.encryptString(key).toString('base64') : '', hotkey: HOTKEYS.includes(s.hotkey) ? s.hotkey : config.hotkey, ...cleanTimes(s) };
+    if (url !== unlock(config.google)) google.forget();
+    config = { baseUrl, model: text(s.model), key: lock(key), google: lock(url), hotkey: HOTKEYS.includes(s.hotkey) ? s.hotkey : config.hotkey, ...cleanTimes(s) };
     settingsFile.save(config);
     if (!config.outlook) outlook.forget();
     refreshCalendar(); tell('state', state());

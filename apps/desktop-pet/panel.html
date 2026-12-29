@@ -23,7 +23,18 @@
   <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button></div>
   <h2>行事曆</h2>
   <label class="check" id="outlookRow"><input id="outlook" type="checkbox"> 讀取這台電腦的 Outlook 行事曆</label>
-  <p>只讀取，不會更動行事曆，內容不會送給模型。需要傳統版 Outlook 並且開著。</p>
+  <p>需要傳統版 Outlook 並且開著。</p>
+  <label class="check"><input id="google" type="checkbox"> 讀取 Google 行事曆</label>
+  <div id="googleMore" hidden>
+    <label>私人網址<input id="googleUrl" type="password" autocomplete="off" spellcheck="false"></label>
+    <details><summary>網址在哪裡？</summary><ol>
+      <li>用電腦瀏覽器開 Google 行事曆，右上角齒輪 → 設定</li>
+      <li>左側「我的日曆的設定」點你的日曆</li>
+      <li>往下到「整合日曆」，複製「iCal 格式的私人網址」</li>
+    </ol></details>
+    <p>這個網址等於鑰匙，不要傳給別人；它會加密存在這台電腦，取消勾選並儲存就會刪除。剛改的會議可能要過一陣子才看得到。</p>
+  </div>
+  <p>只讀取，不會更動行事曆，會議內容不會送給模型。</p>
   <label>上班時間<span class="pair"><input id="workStart" type="time" required>到<input id="workEnd" type="time" required></span></label>
   <label>午休<span class="pair"><input id="lunchStart" type="time">到<input id="lunchEnd" type="time"></span></label>
   <div class="end"><output id="calendarTested"></output><button id="testCalendar" type="button">測試讀取</button></div>

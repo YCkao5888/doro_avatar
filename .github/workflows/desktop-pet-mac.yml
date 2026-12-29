@@ -1,11 +1,9 @@
-# 每個版本標籤自動在 Mac 上打包並測試；也可以手動執行：GitHub → Actions → 「打包 macOS 桌寵」→ Run workflow。
+# 目前只手動執行（0.7.0 第一次執行失敗，修好前不隨版本標籤自動跑）：GitHub → Actions → 「打包 macOS 桌寵」→ Run workflow。
 # 產物沒有 Apple 開發者簽章與公證，見 docs/DESKTOP-PET.md。
 name: 打包 macOS 桌寵
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read

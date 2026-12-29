@@ -11,5 +11,5 @@ test('reads once for several questions, keeps old data when Outlook closes, forg
   await new Promise(r => setTimeout(r, 5));
   const old = await s.read({ maxAge: 0 }); assert.equal(old.events.length, 1); assert.match(old.error, /沒有開啟/);
   on = false; assert.match((await s.read()).error, /還沒連接/); assert.deepEqual(s.events, []);
-  assert.match((await createOutlookSource({ enabled: () => true, platform: 'darwin' }).read()).error, /只支援 Windows/);
+  assert.match((await createOutlookSource({ enabled: () => true, platform: 'darwin' }).read()).error, /只能在 Windows/);
 });

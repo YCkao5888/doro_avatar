@@ -38,13 +38,20 @@
 
 ## 行事曆
 
-在「設定」勾選「讀取這台電腦的 Outlook 行事曆」。需要 Windows、傳統版 Outlook，而且 Outlook 要開著；沒開時會用上次讀到的資料並註明時間。
+在「設定」連接，可以同時使用：
+
+| 行事曆 | 做法 | 需要 |
+|---|---|---|
+| Outlook | 勾選「讀取這台電腦的 Outlook 行事曆」 | Windows、傳統版 Outlook，而且要開著 |
+| Google | 勾選「讀取 Google 行事曆」，貼上「iCal 格式的私人網址」（電腦版 Google 行事曆 → 設定 → 點你的日曆 → 整合日曆） | 網路；公司帳號可能被管理員關閉。更新可能延遲 |
+
+讀不到時會用上次的資料並註明時間；沒有資料的行事曆會說明沒有包含它。私人網址等於鑰匙：加密存在這台電腦，不會再顯示，取消勾選並儲存就會刪除。若外流，在 Google 行事曆同一頁按「重設」。
 
 - 可以問：今天有哪些會議、跟某人的會議是什麼時候、某天或某個時間有沒有空、這週哪裡可以排兩小時。
 - 只讀取。看得到過去 7 天到未來 60 天，自己的行事曆；別人分享的不算。
 - 已取消與已婉拒的會議不列入。標示為「空閒」的不算忙碌；整天的行程會提醒但不擋空檔，標示為「外出」（請假、出差）的才擋。
 - **會議內容不會送給模型**：模型只聽懂你問哪一天、要多久。內容也只留在記憶體，不存檔。
-- 之後要接 Google 或其他行事曆：仿照 `apps/desktop-pet/calendar-outlook.js` 寫一個 `read()`，其餘不用改。
+- 要接其他行事曆：用 `apps/desktop-pet/calendar-source.js` 的 `createSource()` 寫一個來源，加進 `assistant-host.js` 的 `calendarSources`，其餘不用改。
 
 ## 專注計時
 
@@ -77,7 +84,7 @@ Windows 在 `%APPDATA%\Doro Pet\assistant\`，macOS 在 `~/Library/Application S
 
 - `todo.json`：代辦。檔案損壞時會改名成 `todo.json.broken-…` 保留，不會被覆蓋。
 - `notes.json`：筆記。
-- `settings.json`：模型與快捷鍵設定，金鑰以系統帳號加密。
+- `settings.json`：模型、行事曆與快捷鍵設定，金鑰與私人網址以系統帳號加密。
 
 ## 程式怎麼切分
 
@@ -93,7 +100,8 @@ features/todo/                          一個功能一個資料夾
   glance.js                               小卡裡的「現在該看的」；挑選規則是 model.js 的 focus()
   view.js、view.css                       大視窗的清單，只依賴傳進來的函式，可放進其他外殼
 features/calendar/                      行事曆：model.js 算會議與空檔，不管資料從哪來
-apps/desktop-pet/calendar-outlook.js    讀 Outlook
+apps/desktop-pet/calendar-source.js     行事曆來源的共同部分：快取、合併、說明讀不到的原因
+  calendar-outlook.js、calendar-ical.js   讀 Outlook、讀 iCal 網址（Google）
 features/focus/                         專注計時
 features/notes/                         筆記（純文字，自動存檔）
 apps/desktop-pet/assistant-host.js      外殼：存檔、視窗、快捷鍵、通知、金鑰
