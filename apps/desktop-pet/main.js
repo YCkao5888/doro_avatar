@@ -267,7 +267,8 @@ else {
   app.on('before-quit', () => { if (saveTimer) saveNow(); });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    // macOS takes copy, paste and undo in text fields from the Edit menu, which is only seen while a window of ours is active
+    Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     if (WIN) app.setAppUserModelId('local.avatar.doropet'); // same as build.appId; notifications need it
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);

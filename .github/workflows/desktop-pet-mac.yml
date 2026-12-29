@@ -1,20 +1,28 @@
-# 目前只手動執行（0.7.0 第一次執行失敗，修好前不隨版本標籤自動跑）：GitHub → Actions → 「打包 macOS 桌寵」→ Run workflow。
-# 產物沒有 Apple 開發者簽章與公證，見 docs/DESKTOP-PET.md。
+# 在 GitHub 的 Mac 主機上打包並實際操作桌寵。推送到 feature/mac 或手動執行（Actions → 「打包 macOS 桌寵」→ Run workflow）。
+# 產物沒有 Apple 開發者簽章與公證，見 docs/DESKTOP-PET.md。每一步的結果會寫成註記，不登入也看得到。
 name: 打包 macOS 桌寵
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/mac]
 
 permissions:
   contents: read
 
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/desktop-pet
+
 jobs:
-  mac:
+  source:
+    name: 開發版
     runs-on: macos-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: apps/desktop-pet
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,26 +30,49 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - run: npm ci
-      - run: npm test
-      - run: npm run dist:mac
+      - run: sh ../../tools/ci-step.sh install npm ci
+      - run: sh ../../tools/ci-step.sh unit npm test
+      - if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh assistant node test/assistant.mjs
+      - if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh play npx electron test/play.js
+      - if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh play-app npx electron test/play-app.js
+      - if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh bubble npx electron test/bubble.js
+
+  package:
+    name: 打包版
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: sh ../../tools/ci-step.sh install npm ci
+      - run: sh ../../tools/ci-step.sh dist npm run dist:mac
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: 檢查簽章與 Info.plist
+        run: |
+          for app in "dist/mac/Doro Pet.app" "dist/mac-arm64/Doro Pet.app"; do
+            sh ../../tools/ci-step.sh codesign codesign --verify --deep --strict --verbose=2 "$app"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist")" = true
+          done
+      - name: 實際啟動 arm64 版並確認 3D 有畫出來
+        if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh smoke node test/smoke.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/smoke.png"
+      - name: 操作小卡、代辦、筆記與專注計時
+        if: ${{ !cancelled() }}
+        run: sh ../../tools/ci-step.sh packaged node test/assistant.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots"
       - uses: actions/upload-artifact@v7
         with:
           name: DoroPet-mac
           path: apps/desktop-pet/dist/*.dmg
           if-no-files-found: error
-      - name: 檢查簽章與 Info.plist
-        run: |
-          for app in "dist/mac/Doro Pet.app" "dist/mac-arm64/Doro Pet.app"; do
-            codesign --verify --deep --strict --verbose=2 "$app"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist")" = true
-          done
-      - name: 實際啟動 arm64 版並確認 3D 有畫出來
-        run: node test/smoke.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/smoke.png"
-      - name: 操作小卡、代辦、筆記與專注計時
-        run: node test/assistant.mjs "$PWD/dist/mac-arm64/Doro Pet.app/Contents/MacOS/Doro Pet" "$PWD/dist/shots"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

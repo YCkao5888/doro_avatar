@@ -10,6 +10,7 @@ const { createIcalSource, cleanIcalUrl } = require('./calendar-ical.js');
 const { combineSources } = require('./calendar-source.js');
 
 // Not Alt+Shift+...: Windows uses that to switch the input language.
+const MAC = process.platform === 'darwin';
 const HOTKEYS = ['Control+Alt+D', 'Control+Alt+Space', 'Control+Shift+Space', 'F8', 'off'];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** reviewAt: when to look back on the day; '' = never. */
@@ -20,7 +21,7 @@ function cleanTimes(s) {
     ...pair('workStart', 'workEnd', '09:00', '18:00'), ...(s?.lunchStart === '' ? { lunchStart: '', lunchEnd: '' } : pair('lunchStart', 'lunchEnd', '12:00', '13:00')),
   };
 }
-const hotkeyLabel = k => (k === 'off' ? '不使用' : k.replace('Control', 'Ctrl'));
+const hotkeyLabel = k => (k === 'off' ? '不使用' : MAC ? k.replace('Control+', '⌃').replace('Alt+', '⌥').replace('Shift+', '⇧') : k.replace('Control', 'Ctrl'));
 
 /** JSON file that is never half written. A damaged one is kept aside instead of being overwritten. */
 function jsonFile(file) {
@@ -124,7 +125,9 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     const c = card = new BrowserWindow({
       width: CARD, height: cardHeight, title: '嘟嚕小卡', show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       skipTaskbar: true, alwaysOnTop: true, webPreferences: secure,
+      ...(MAC ? { type: 'panel' } : {}), // gets the keyboard without making this the active app, so the program used before keeps its place
     });
+    if (MAC) c.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     guard(c);
     c.on('blur', () => { if (Date.now() - cardShown > 250) hideCard(); }); // the focus may flicker while it opens
     c.on('closed', () => { card = null; });

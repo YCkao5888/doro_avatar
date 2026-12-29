@@ -21,7 +21,7 @@ const baseUrl = real ?? `http://127.0.0.1:${fake.address().port}/v1`;
 
 writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '2d', walk: false }));
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(exe ?? createRequire(import.meta.url)('electron'), [...(exe ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'inherit' });
+const child = spawn(exe ?? createRequire(import.meta.url)('electron'), [...(exe ? [] : [path.resolve(import.meta.dirname, '..')]), ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'inherit' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(what, fn, ms = 20000) {
   let last;

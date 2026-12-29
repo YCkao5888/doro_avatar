@@ -19,7 +19,7 @@ const focus = mountFocus($('focus'), { stop: () => host.focus(0) });
 const agenda = mountAgenda($('agenda'));
 const notes = mountNotes($('notes'), {
   put: host.putNote, toast,
-  remove: async id => { await host.removeNote(id); reply('刪掉了。', false); toast('已刪除（Ctrl+Z 可以復原）'); },
+  remove: async id => { await host.removeNote(id); reply('刪掉了。', false); toast(`已刪除（${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z 可以復原）`); },
   copy: async (text, what) => { await host.copy(text); toast(`已複製${what}`); },
   toTodo: text => { select('todo'); ask(text); },
 });

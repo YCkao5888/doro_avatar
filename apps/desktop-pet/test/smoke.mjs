@@ -14,7 +14,7 @@ const port = 9400 + Math.floor(Math.random() * 400);
 writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '3d', walk: false }));
 
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(cmd, [...(exe ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'inherit' });
+const child = spawn(cmd, [...(exe ? [] : [path.resolve(import.meta.dirname, '..')]), ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'inherit' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(what, fn, ms = 60000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(300)) { const v = await fn().catch(() => null); if (v) return v; }
