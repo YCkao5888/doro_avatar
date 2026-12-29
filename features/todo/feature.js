@@ -35,6 +35,7 @@ const guide = [
   '- 使用者說某件事不用做了、取消了，是 todo.remove；說做好了、買好了、寄出去了，是 todo.done。',
   '- 「先放著」「先不用排」「晚點再說」只是延後，不是刪除：不要動它，或把 priority 設為 low。「時間拿掉」「不用排時間」是把 due 設為「無」；只有提到提醒時才動 remind。',
   '- 只有使用者明顯在講清單上的那一件時才修改它；內容不同的事就用 todo.add 新增，即使主題或專案相近：清單上有「修登入頁當機」，使用者說「登入頁的字要改大」是另一件新的事。',
+  '- 標「（已完成）」的代辦只能用 todo.done 改回未完成，不要修改或延期它。使用者再說一次同樣的事、要再做或再提醒一次，是新的一件，用 todo.add。',
   '- 一件事只新增一次，提醒寫在同一件的 remind，不要另外新增一件「提醒…」。剛新增的事沒有編號，它的提醒一定寫在同一個 todo.add 裡，不能再用 todo.update。',
   '- repeat：重複的事才填，照抄說法，例如「每天」「每個工作日」「每週一三五」「每月 5 號」。repeat 只表示哪些天；時刻仍要寫在 due，使用者說了提醒就仍要填 remind。',
   '- note：只放使用者額外交代的細節。時間、重複與提醒絕對不要寫進 note。每兩週、每年這種還做不到，先記最近的一次並用 say 說明。',
@@ -119,13 +120,16 @@ export function createTodoFeature(o = {}) {
       return i;
     };
     const all = nos => [...new Set(Array.isArray(nos) ? nos : [])].map(find).filter(Boolean);
+    // A finished item that gets a new time is the same thing done again: add it anew, so the finished one keeps its record
+    // and the new reminder rings (finished items never ring).
+    const anew = (i, c) => read({ ...c, title: i.title, project: c.project || i.project, note: c.note || i.note, priority: c.priority || i.priority }, now, null, problems);
+    const add = item => { if (item.title) { ops.push({ type: 'add', item }); say.add++; } };
     for (const c of commands) {
-      if (c.tool === 'todo.add') {
-        const item = read(c, now, null, problems);
-        if (item.title) { ops.push({ type: 'add', item }); say.add++; }
-      } else if (c.tool === 'todo.update') {
-        const i = find(c.no), patch = i && read({ ...c, title: undefined }, now, i, problems);
-        if (i && Object.keys(patch).length) { ops.push({ type: 'update', id: i.id, patch }); say.update.push(i.id); }
+      if (c.tool === 'todo.add') add(read(c, now, null, problems));
+      else if (c.tool === 'todo.update') {
+        const i = find(c.no), patch = i && !i.done && read({ ...c, title: undefined }, now, i, problems);
+        if (i?.done) add(anew(i, c));
+        else if (i && Object.keys(patch).length) { ops.push({ type: 'update', id: i.id, patch }); say.update.push(i.id); }
       } else if (c.tool === 'todo.rename') {
         const i = find(c.no);
         if (i && typeof c.title === 'string' && c.title.trim()) { ops.push({ type: 'update', id: i.id, patch: { title: c.title } }); say.update.push(i.id); renamed.push(`（原本是「${i.title}」）`); }
@@ -137,9 +141,15 @@ export function createTodoFeature(o = {}) {
         const ids = all(c.nos).map(i => i.id);
         if (ids.length) { ops.push({ type: 'order', ids }); ordered = true; }
       } else if (c.tool === 'todo.postpone') {
-        const ids = all(c.nos).map(i => i.id), day = dueFrom(c.when, now)?.slice(0, 10);
+        const items = all(c.nos), ids = items.filter(i => !i.done).map(i => i.id), day = dueFrom(c.when, now)?.slice(0, 10);
         if (!day) problems.push(`「${c.when}」是哪一天我看不懂。`);
-        else if (ids.length) { ops.push({ type: 'postpone', ids, day }); say.update.push(...ids); }
+        else {
+          if (ids.length) { ops.push({ type: 'postpone', ids, day }); say.update.push(...ids); }
+          for (const i of items.filter(x => x.done)) {
+            add({ ...anew(i, {}), due: day + (i.due?.slice(10) ?? '') });
+            if (i.remindAt) problems.push(`「${i.title}」已經完成，我另外記了一件新的，但沒有設定提醒。`);
+          }
+        }
       } else if (c.tool === 'todo.review') lists.push(c);
       else if (c.tool === 'todo.list') lists.push(c);
     }

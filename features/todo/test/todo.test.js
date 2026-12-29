@@ -80,6 +80,22 @@ test('numbers refer to what the model saw; wrong ones are reported', async () =>
   assert.match(r.text, /找不到編號 99/);
 });
 
+test('a new time for a finished item adds it anew, so the reminder rings and the record stays', async () => {
+  const done = [add('看測試效果', { project: '測試', due: '2026-12-29T14:00' }), { type: 'done', id: 'i1', done: true }];
+  const { f, a, asked } = setup([{ tool: 'todo.update', no: 1, remind: '下午三點' }], done);
+  const r = await a.ask('下午三點提醒我看測試效果');
+  assert.match(asked[0].user, /1\. \[測試\] 看測試效果.*（已完成）/);
+  const [old, again] = f.store.items;
+  assert.deepEqual([old.done, old.remindAt], [true, null]);
+  assert.deepEqual([again.title, again.project, again.done, again.remindAt], ['看測試效果', '測試', false, '2026-12-29T15:00']);
+  assert.match(r.text, /記下 1 件/); assert.doesNotMatch(r.text, /改好了/);
+  f.store.undo(); assert.equal(f.store.items.length, 1);
+
+  const later = setup([{ tool: 'todo.postpone', nos: [1], when: '明天' }], done);
+  await later.a.ask('看測試效果改到明天');
+  assert.deepEqual(later.f.store.items.map(i => [i.done, i.due]), [[true, '2026-12-29T14:00'], [false, '2026-12-30T14:00']]);
+});
+
 test('nonsense from the model changes nothing', async () => {
   for (const c of [null, [], [null, 3], [{ tool: 'rm' }], [{ tool: 'todo.done', nos: 'all', done: true }], [{ tool: 'todo.add', project: 'x' }], [{ tool: 'constructor' }]]) {
     const { a, titles } = setup(c, [add('A')]);

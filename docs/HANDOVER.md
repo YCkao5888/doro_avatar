@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.10.1
+- 版本：0.10.2
 - 更新日期：2026-12-29
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -17,7 +17,7 @@
 | Google 行事曆 | 完成；以公開行事曆與測試資料驗證，**還沒有用真正的私人網址測過** |
 | VS Code 桌寵 | 完成，能打包 |
 | macOS 桌寵 | 完成；只在 GitHub 的 Mac 主機上自動測過（Intel 沒測 3D 與互動），**還沒在真的 Mac 上用過** |
-| 模型 | 使用者的電腦用 Gemini 免費額度（`gemini-3.5-flash-lite`，38 句對 37 句、約 4 秒）。本機的 `qwen2.5:14b`（Ollama，12 GB 顯示卡）對 95%，但放不進顯示卡，每句約 30 秒；縮小對話空間或改用 `gemma-4-12B` 還沒測。設定方式見 [ASSISTANT.md](ASSISTANT.md) 的「模型」 |
+| 模型 | 使用者的電腦用 Gemini 免費額度（`gemini-3.5-flash-lite`，0.10.2 的理解測試 39 句全對、約 3 秒）。本機的 `qwen2.5:14b`（Ollama，12 GB 顯示卡）對 95%，但放不進顯示卡，每句約 30 秒；縮小對話空間或改用 `gemma-4-12B` 還沒測。設定方式見 [ASSISTANT.md](ASSISTANT.md) 的「模型」 |
 | 打包工具 | electron-builder 26.18.0 底下有弱點的 minimatch、semver、tar 用 `package.json` 的 `overrides` 換成修好的版本；Windows 打包測過，**Mac 打包還沒測**。electron-builder 出了修好的版本後可以拿掉 `overrides` |
 
 ## 下一步
@@ -97,6 +97,7 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 - **`npm install <套件>` 會重新排版整個 `package.json`**，提交前看 diff。
 - **換行**：Windows 上檔案多為 CRLF，用腳本改檔要保留；`sed` 加 `-b`。`.sh` 與 hook 必須是 LF。
 - **模型輸出的欄位順序就是 schema 宣告的順序**：`plan` 要在 `commands` 前面，`repeat` 要在 `due` 前面，否則準確度下降。
+- **模型會去改已完成的代辦**：最近 8 件已完成的也會送給模型（讓使用者能改回未完成），模型看到同名的就會修改它，但已完成的不會提醒。所以 `features/todo/feature.js` 的 `run()` 把對已完成代辦的修改、延期一律改成新增一件，提示詞也有交代。
 - **模型會算錯日期、漏掉幾點**：日期一律由 `when.js` 換算；行事曆另外用原句補回時刻（`exact()`）。
 - **小卡的焦點**：收起前要先降層再 `blur()`，否則鍵盤留在看不見的視窗。視窗要預先建立，否則按快捷鍵後打的字會掉。
 - **Mac 沒有「編輯」選單時，⌘C、⌘V 在輸入框沒有作用**，所以 `main.js` 在 Mac 保留選單。小卡用 `type: 'panel'`，才不會搶走前面的程式。
