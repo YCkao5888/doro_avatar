@@ -1,37 +1,99 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avatar 專案</title>
+<title>嘟嚕 Doro｜跟牠玩</title>
+<meta name="description" content="住在桌面上的原創泥沼蠑螈。在瀏覽器裡戳牠、換裝、換配色，切換 2D 與 3D。">
+<link rel="icon" href="apps/vscode-pet/media/icon.png">
+<script type="importmap">
+{ "imports": { "three": "./packages/vendor/three/three.module.min.js", "three/addons/": "./packages/vendor/three/addons/" } }
+</script>
 <style>
-  body{margin:0;font:15px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b3a4a;background:#f3f7f9}
-  .wrap{max-width:860px;margin:0 auto;padding:40px 20px}
-  #hero{height:230px}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
-  a.card{display:block;background:#fff;border:1px solid #dde5ea;border-radius:14px;padding:16px 18px;color:inherit;text-decoration:none}
-  a.card:hover{border-color:#3d9bc4}
-  a.card b{font-size:17px}
-  a.card p{margin:.3em 0 0;color:#6b7c8c}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#3b2a24;background:#fdf1dc}
+  a{color:#a33d1f}
+  main{max-width:960px;margin:0 auto;padding:20px 20px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+  h1{margin:0;font-size:30px}
+  header p{margin:0;flex:1 1 260px}
+  .play{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;margin-top:12px;align-items:center}
+  #stage{height:min(56vh,460px);min-height:300px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  fieldset{border:0;margin:0 0 14px;padding:0}
+  legend{padding:0 0 4px;font-weight:700}
+  .row{display:flex;flex-wrap:wrap;gap:6px}
+  button{font:inherit;font-size:15px;min-height:36px;padding:3px 12px;border:1.5px solid #d9bf9c;border-radius:9px;background:#fffaf0;color:inherit;cursor:pointer}
+  button:hover{border-color:#a33d1f}
+  button[aria-pressed=true]{background:#a33d1f;border-color:#a33d1f;color:#fff}
+  :focus-visible{outline:3px solid #2f7f8c;outline-offset:2px}
+  .dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid #3b2a24;margin-right:6px;vertical-align:-2px}
+  h2{font-size:20px;margin:36px 0 8px}
+  ul{margin:0;padding-left:1.2em}
+  @media (max-width:760px){.play{grid-template-columns:1fr;gap:8px}#stage{height:42vh}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div id="hero"></div>
-  <h1 style="text-align:center;margin:0">Avatar 專案</h1>
-  <div class="cards">
-    <a class="card" href="apps/gallery/"><b>📖 角色圖鑑</b><p>一次看全部表情、動作、裝備（2D＋3D）。</p></a>
-    <a class="card" href="apps/studio/"><b>🎨 角色工作室</b><p>調整大小／身高／配色、表情、動作、裝備，匯出設定。</p></a>
-    <a class="card" href="apps/kiosk/"><b>📺 互動看板</b><p>全螢幕介紹看板，內容由 script.json 控制。</p></a>
-    <a class="card" href="apps/embed/demo.html"><b>🌐 平台寵物</b><p>一行 &lt;script&gt; 嵌入任何網站的浮動寵物。</p></a>
-    <a class="card" href="apps/desktop-pet/pet.html"><b>🖥️ 桌寵預覽</b><p>實際桌寵請用 Electron 啟動（見 README）。</p></a>
+<main>
+  <header><h1>嘟嚕 Doro</h1><p>點牠一下，或把滑鼠停在旁邊，等牠慢慢看過來。</p></header>
+  <div class="play">
+    <div id="stage" role="img" aria-label="嘟嚕，圓滾滾的泥沼蠑螈"></div>
+    <div>
+      <fieldset><legend>做動作</legend><div class="row" id="actions"></div></fieldset>
+      <fieldset><legend>穿戴</legend><div class="row" id="items"></div></fieldset>
+      <fieldset><legend>配色</legend><div class="row" id="themes"></div></fieldset>
+      <fieldset><legend>畫法</legend><div class="row" id="modes"></div></fieldset>
+    </div>
   </div>
-</div>
+  <h2>更多</h2>
+  <ul>
+    <li><a href="https://github.com/YCkao5888/doro_avatar">把牠養在桌面上</a>：會幫你記代辦、看行事曆</li>
+    <li><a href="apps/studio/">工作室</a>：調整身形、五官與配色</li>
+    <li><a href="apps/gallery/">圖鑑</a>：全部表情、動作與裝備</li>
+    <li><a href="apps/kiosk/">互動看板</a>、<a href="apps/embed/demo.html">嵌入網站的寵物</a></li>
+  </ul>
+</main>
 <script type="module">
-  import { AvatarView } from './packages/ui/view.js';
-  const v = await AvatarView.create(document.getElementById('hero'));
-  v.avatar.setExpression('happy'); v.avatar.play('wave');
-  document.getElementById('hero').onclick = () => v.avatar.play('happyBounce');
+import { AvatarView } from './packages/ui/view.js';
+import { PetBrain } from './packages/core/behavior.js';
+
+const $ = id => document.getElementById(id);
+const view = await AvatarView.create($('stage'), { mode: '2d', followPointer: true, maxFps: 60, pixelRatioCap: 2, bleed: { top: 0.2, side: 0.1 }, speechOptions: { top: '16%' } });
+const pet = view.avatar, { actions, equipment, themes } = pet.character;
+const brain = new PetBrain(pet, { canWalk: false });
+brain.start();
+$('stage').onclick = () => brain.poke();
+
+function buttons(box, list, click) {
+  for (const [id, label, color] of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id;
+    if (color) { const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = color; b.append(dot); }
+    b.append(label); b.onclick = () => { brain.wake(); click(id, b); };
+    $(box).append(b);
+  }
+}
+const press = (box, on) => { for (const b of $(box).children) b.setAttribute('aria-pressed', String(on(b.dataset.id))); };
+
+const MOVES = { wave: 'happy', dance: 'happy', headache: 'confused', jump: 'surprised', spin: 'dizzy', sleep: 'sleepy' };
+let rest;
+buttons('actions', Object.keys(MOVES).filter(a => actions[a]).map(a => [a, actions[a].name]), id => {
+  clearTimeout(rest);
+  pet.setExpression(MOVES[id], { duration: 3500 }); pet.play(id);
+  if (actions[id].loop) rest = setTimeout(() => pet.play('idle'), 5000);
+});
+
+const WEAR = { partyHat: 'head', fossilHelm: 'head', crown: 'head', sunglasses: 'face', scarf: 'neck', umbrella: 'handL', club: 'handR' };
+const worn = id => pet.equipment[WEAR[id]] === id;
+const showWorn = () => press('items', worn);
+buttons('items', Object.keys(WEAR).filter(i => equipment[i]).map(i => [i, equipment[i].name]), id => { pet.equip(WEAR[id], worn(id) ? null : id); showWorn(); });
+showWorn();
+
+let theme = Object.keys(themes).find(t => themes[t].palette.primary === pet.palette.primary);
+buttons('themes', Object.entries(themes).map(([id, t]) => [id, t.name, t.palette.primary]), id => { theme = id; pet.setPalette({ ...pet.character.palette, ...themes[id].palette }); press('themes', t => t === theme); });
+press('themes', t => t === theme);
+
+buttons('modes', [['2d', '2D'], ['3d', '3D']], async id => { const mode = await view.setMode(id); press('modes', m => m === mode); });
+press('modes', m => m === view.mode);
+setTimeout(() => pet.say('嗨，戳我看看？'), 700);
 </script>
 </body>
 </html>

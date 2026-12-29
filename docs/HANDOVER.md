@@ -38,6 +38,14 @@
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
 | 視窗、快捷鍵、通知、存檔 | `apps/desktop-pet/assistant-host.js`、`main.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 
+線上互動頁是根目錄的 `index.html`，由 GitHub Pages 直接從 `main` 提供，push 後自動更新。README 的動圖在 `docs/media/`，造型或小卡外觀改變後重做（需要 Python 與 Pillow）：
+
+```powershell
+cd apps/desktop-pet
+npx.cmd electron scripts/make-readme-media.js <暫存資料夾>
+python ../../tools/frames-to-gif.py <暫存資料夾>
+```
+
 架構上不能違反的規則在 [CLAUDE.md](../CLAUDE.md) 的 Architecture rules。
 
 ## 和使用者合作的方式
