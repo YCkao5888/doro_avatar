@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.9.1
+- 版本：0.10.0
 - 更新日期：2026-12-29
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -16,11 +16,11 @@
 | Outlook 行事曆 | 完成，以真實的 Outlook 測過（只限傳統版） |
 | Google 行事曆 | 完成；以公開行事曆與測試資料驗證，**還沒有用真正的私人網址測過** |
 | VS Code 桌寵 | 完成，能打包 |
-| macOS 桌寵 | **未完成**：GitHub Actions 第一次執行失敗，原因還沒查 |
+| macOS 桌寵 | 完成；只在 GitHub 的 Mac 主機上自動測過（Intel 沒測 3D 與互動），**還沒在真的 Mac 上用過** |
 
 ## 下一步
 
-1. **macOS（預定 0.10）**：到 Actions 手動執行「打包 macOS 桌寵」，依錯誤訊息修。項目見 [規劃](plans/2026-12-assistant.md)。修好後把工作流程改回隨標籤執行。
+1. **在真的 Mac 上確認**：清單在 [DESKTOP-PET.md](DESKTOP-PET.md) 的「macOS」。
 2. 收集實際使用的回饋。還沒排進版本的想法：每兩週／每年的重複、多個 Google 日曆、由嘟嚕新增會議（要改用正式授權）、手機同步。
 
 等使用者決定：
@@ -72,6 +72,8 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。目前不能帶金鑰 | 改到提示詞或工具說明 |
 
+Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行，推送標籤時自動跑，也可以手動跑。每一步的結果由 `tools/ci-step.sh` 寫成註記，小張截圖由 `tools/ci-image.sh` 分段寫入，不登入也能從公開 API 讀到。只在 Mac 上跑的 `test/mac.js` 檢查小卡的焦點與貼上。
+
 外觀的回歸測試是 `tests/visual/run-visual.ps1`，用法在檔頭。`DORO_TEST_OUTLOOK=1` 會讓 `smoke:assistant` 讀取真實的 Outlook，只顯示件數。
 
 ## 發布一個版本
@@ -80,7 +82,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 2. `CHANGELOG.md` 最上面加一段，寫使用者看得懂的話（會顯示在桌寵的設定裡）。
 3. 更新這份文件的版本、日期、現況與下一步；行為有變的功能更新對應文件。README 只在重點改變時才動。套件有增減或升級時，更新 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 4. 跑上表的測試。打包用 `npx.cmd electron-builder --win dir --publish never`，測 `dist/win-unpacked/Doro Pet.exe`。目前只發布原始碼，執行檔不上傳。
-5. Commit，加上 `vX.Y.Z` 標籤，push。
+5. Commit，加上 `vX.Y.Z` 標籤，push。標籤會觸發 Mac 測試，結束後看結果；Apple 晶片的主機常要排隊，可能超過半小時。
 
 文件檢查會擋下：版本號不一致、連結或路徑失效、新功能或新應用沒寫進文件。內容寫得對不對，仍要自己讀一遍。
 
@@ -95,6 +97,9 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 - **模型輸出的欄位順序就是 schema 宣告的順序**：`plan` 要在 `commands` 前面，`repeat` 要在 `due` 前面，否則準確度下降。
 - **模型會算錯日期、漏掉幾點**：日期一律由 `when.js` 換算；行事曆另外用原句補回時刻（`exact()`）。
 - **小卡的焦點**：收起前要先降層再 `blur()`，否則鍵盤留在看不見的視窗。視窗要預先建立，否則按快捷鍵後打的字會掉。
+- **Mac 沒有「編輯」選單時，⌘C、⌘V 在輸入框沒有作用**，所以 `main.js` 在 Mac 保留選單。小卡用 `type: 'panel'`，才不會搶走前面的程式。
+- **Electron 45 的 `clipboard.readText()` 回傳 Promise**，要 `await`。
+- **GitHub 的註記一則最多 4096 字元**，超過會被切掉。Intel 的 Mac 主機沒有顯示卡，不能測 3D 與互動。
 - **Outlook 只能在它開著時讀**，不會替使用者啟動。測試時不要印出會議內容。
 - **大型 iCal** 在主程序解析，計算途中要定期讓出（`breathe()`），不然嘟嚕會卡住。
 

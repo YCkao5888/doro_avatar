@@ -12,6 +12,7 @@
 
 [![檢查](https://github.com/YCkao5888/doro_avatar/actions/workflows/check-private.yml/badge.svg)](https://github.com/YCkao5888/doro_avatar/actions/workflows/check-private.yml)
 ![Windows 11](https://img.shields.io/badge/Windows%2011-supported-2f7f8c)
+![macOS](https://img.shields.io/badge/macOS%2013%2B-beta-2f7f8c)
 ![2D + 3D](https://img.shields.io/badge/2D%20%2B%203D-SVG%20%2F%20Three.js-a33d1f)
 
 </div>
@@ -20,7 +21,7 @@
 
 <img src="docs/media/card.gif" width="720" alt="在小卡輸入一句話，嘟嚕記成兩件代辦並設好提醒，接著回答後天下午的空檔">
 
-點嘟嚕，或在任何程式按 `Ctrl+Alt+D`，打完就能收起來。
+點嘟嚕，或在任何程式按 `Ctrl+Alt+D`（Mac 是 `⌃⌥D`），打完就能收起來。
 
 - 📝 **記代辦**：一句話講好幾件事，自動拆開並排好期限、提醒與重複
 - 📅 **看行事曆**：問「今天有哪些會議」「週四下午有空嗎」（Outlook、Google，只讀取）
@@ -34,7 +35,7 @@
 
 ## 養一隻
 
-需要 Node.js 22.12 以上。目前在 Windows 11 測試過，macOS 尚未完成。
+需要 Node.js 22.12 以上。在 Windows 11 實際使用過；macOS 13 以上只在 GitHub 的 Mac 主機上自動測試過，安裝方式見 [桌寵說明](docs/DESKTOP-PET.md)。Mac 請把下面的 `npm.cmd` 換成 `npm`。
 
 ```powershell
 git clone https://github.com/YCkao5888/doro_avatar.git

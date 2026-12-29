@@ -15,7 +15,8 @@
 |---|---|
 | Windows 11 x64，免安裝版 | 已實際執行測試 |
 | Windows 11 x64，安裝版 | 能產出，**尚未實際安裝測試** |
-| macOS（Intel／Apple 晶片） | **還不能用**：GitHub Actions 的第一次測試失敗，尚未修正 |
+| macOS，Apple 晶片 | 在 GitHub 的 Mac 主機上自動測過開發版與打包版：代辦、互動、泡泡、3D、小卡焦點與貼上。**還沒有人在自己的 Mac 上用過** |
+| macOS，Intel | 同上，但主機沒有顯示卡，**3D、互動與泡泡沒有測** |
 | VS Code 1.151（Windows） | 已實際載入並安裝測試；其他系統與較舊版本未測 |
 
 ## Windows
@@ -32,11 +33,21 @@
 
 需要 macOS 13 以上。Apple 晶片用 `arm64`，Intel 用 `x64`。
 
+目前不提供執行檔下載。可以照 README 從原始碼執行（指令用 `npm`），或自己打包，見下方「打包」。
+
 1. 打開 dmg，把 Doro Pet 拖到「應用程式」。
 2. 程式只有臨時簽章（ad-hoc），沒有 Apple 開發者簽章與公證，Gatekeeper 第一次會擋下來。確認來源可信後，到「系統設定 → 隱私權與安全性」，在這個程式的訊息旁按「強制打開」。這只允許這一個程式；不需要、也不建議關閉 Gatekeeper。
 3. 嘟嚕不會出現在 Dock，請從選單列的小圖示操作與結束。
 
-設計上會顯示在所有 Spaces 與全螢幕程式上方。
+設計上會顯示在所有 Spaces 與全螢幕程式上方。快捷鍵是 `⌃⌥D`；叫出小卡時，原本的程式仍在最前面，收起後可以接著打字。讀取電腦上的 Outlook 只限 Windows。
+
+自動測試測不到，要在真的 Mac 上確認：
+
+- 第一次開啟時的安全性提示，照上面的步驟能不能打開
+- 系統通知會不會跳（不會跳時，嘟嚕和小卡仍會提醒）
+- 更新版本後，鑰匙圈會不會要求重新允許
+- 全螢幕程式上方能不能叫出小卡；多個螢幕時走動與貼邊是否正常
+- 登入時自動啟動；摸頭、丟球、跟隨的手感
 
 ## 操作
 
@@ -114,7 +125,7 @@ npm run package    # dist/doro-pet-<版本>.vsix
 npx.cmd electron-builder --win dir --publish never -c.electronDist=node_modules/electron/dist
 ```
 
-沒有 Mac 時：到 GitHub 的 Actions →「打包 macOS 桌寵」→ Run workflow。流程會檢查簽章，並實際啟動 arm64 版操作一遍；**目前會失敗，尚未修正**。有打包出來時可下載 `DoroPet-mac`，但後面的檢查沒過就不要使用。
+沒有 Mac 時：到 GitHub 的 Actions →「打包 macOS 桌寵」→ Run workflow。推送版本標籤時也會自動執行。流程在 Apple 晶片與 Intel 主機上各打包一次、檢查簽章並實際操作。登入 GitHub 後可在該次執行的頁面下載 `DoroPet-mac-arm64` 或 `DoroPet-mac-x64`；有步驟失敗就不要使用。
 
 ## 已知限制
 
