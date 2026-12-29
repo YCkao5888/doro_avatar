@@ -32,7 +32,7 @@ const WEEK = { 一: 0, 二: 1, 三: 2, 四: 3, 五: 4, 六: 5, 日: 6, 天: 6, �
  *   time: a clock time was said. approx: only a part of the day was said ("下午").
  */
 export function parseWhen(raw, now) {
-  const s = arabic(String(raw ?? '').normalize('NFKC').replace(/\s+/g, ' ')
+  const s = arabic(String(raw ?? '').normalize('NFKC').replace(/\s+(?!\d)|(?<!\d)\s+/g, '')
     .replace(/今晚/g, '今天晚上').replace(/明晚/g, '明天晚上').replace(/今早/g, '今天早上').replace(/明早/g, '明天早上').replace(/後晚/g, '後天晚上'));
   const day = (add, base = now) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + add);
   let m;
@@ -138,6 +138,55 @@ export function remindFrom(text, now, due) {
   d.setDate(d.getDate() + 1);
   return at(d, time);
 }
+
+// ---------- repeats: { type: 'daily'|'workday' } | { type: 'weekly', days: [0-6] } | { type: 'monthly', day: 1-31 } ----------
+export function cleanRepeat(r) {
+  if (r?.type === 'daily' || r?.type === 'workday') return { type: r.type };
+  if (r?.type === 'weekly') {
+    const days = [...new Set(Array.isArray(r.days) ? r.days : [])].filter(d => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => (a + 6) % 7 - (b + 6) % 7);
+    return days.length ? { type: 'weekly', days } : null;
+  }
+  return r?.type === 'monthly' && Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 ? { type: 'monthly', day: r.day } : null;
+}
+
+/** "每週一三五", "每個工作日", "每月5號". Null when it is not a repeat we can do ("每兩週"). base: the day meant by a bare "每週". */
+export function parseRepeat(raw, base) {
+  const s = arabic(String(raw ?? '').normalize('NFKC').replace(/\s+/g, ''));
+  if (/每(?:隔|兩|[2-9]|1\d)|隔(?:天|日|週|周)|每年/.test(s)) return null;
+  if (/(?:每個?|週間)(?:工作日|上班日|平日)|週間每天/.test(s)) return { type: 'workday' };
+  if (/每天|每日|天天|每(?:個)?(?:早上|上午|中午|下午|晚上|晚)/.test(s)) return { type: 'daily' };
+  let m;
+  if ((m = /每個?(?:週|周|星期|禮拜)((?:(?:週|周|星期|禮拜)?[一二三四五六日天末1-6][、,，和跟及到至~-]?)*)/.exec(s))) {
+    const said = m[1].replace(/週|周|星期|禮拜/g, ''), days = [];
+    if (/末/.test(said)) days.push(6, 0);
+    const num = c => (WEEK[c] + 1) % 7, range = /([一二三四五六日天1-6])[到至~-]([一二三四五六日天1-6])/.exec(said);
+    if (range) for (let d = WEEK[range[1]]; d <= WEEK[range[2]]; d++) days.push((d + 1) % 7);
+    for (const c of said) if (c in WEEK && c !== '末') days.push(num(c));
+    return cleanRepeat({ type: 'weekly', days: days.length ? days : [base.getDay()] });
+  }
+  if (/每個?月底/.test(s)) return { type: 'monthly', day: 31 };
+  if ((m = /每個?月(?:的)?(\d{1,2})?/.exec(s))) return cleanRepeat({ type: 'monthly', day: m[1] ? +m[1] : base.getDate() });
+  return null;
+}
+
+/** First matching day on or after the given one (a Date at midnight). Short months use their last day. */
+export function occurrence(repeat, from) {
+  for (let n = 0; n < 62; n++) {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + n), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    if (repeat.type === 'daily' || (repeat.type === 'workday' && d.getDay() % 6) || (repeat.type === 'weekly' && repeat.days.includes(d.getDay()))
+      || (repeat.type === 'monthly' && d.getDate() === Math.min(repeat.day, last))) return d;
+  }
+  return null;
+}
+export function repeatLabel(r) {
+  if (!r) return '';
+  if (r.type === 'weekly') return `每週${r.days.map(d => '日一二三四五六'[d]).join('、')}`;
+  return { daily: '每天', workday: '每個工作日' }[r.type] ?? (r.day === 31 ? '每月底' : `每月 ${r.day} 日`);
+}
+/** Moves a stored date to another day and keeps its clock time. */
+export const onDay = (s, day) => dateStr(day) + s.slice(10);
+export const midnight = (d, add = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
+export const nextWorkday = now => occurrence({ type: 'workday' }, midnight(now, 1));
 
 /** Short label: 今天、明天 14:00、12/5（五） */
 export function whenLabel(s, now) {

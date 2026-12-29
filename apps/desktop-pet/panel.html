@@ -8,18 +8,24 @@
 </head>
 <body>
 <header>
+  <button id="shrink" type="button" title="回到嘟嚕旁邊的小卡（Esc）">‹ 收成小卡</button>
   <h1>嘟嚕的代辦</h1>
   <button id="undo" type="button" disabled>復原</button>
   <button id="gear" type="button" aria-expanded="false">設定</button>
 </header>
 <form id="settings" hidden>
+  <h2>模型</h2>
   <label>模型位址<input id="baseUrl" placeholder="http://127.0.0.1:11434/v1" spellcheck="false"></label>
   <label>模型名稱<input id="model" list="models" placeholder="留空：用伺服器上的第一個" spellcheck="false"></label>
   <datalist id="models"></datalist>
   <label>金鑰<input id="apiKey" type="password" placeholder="不需要就留空" autocomplete="off"></label>
-  <label>快捷鍵<select id="hotkey" title="在任何程式裡叫出小卡"></select></label>
   <p id="where"></p>
-  <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button><button class="primary">儲存</button></div>
+  <div class="end"><output id="tested"></output><button id="test" type="button">測試連線</button></div>
+  <h2>日常</h2>
+  <label>快捷鍵<select id="hotkey" title="在任何程式裡叫出小卡"></select></label>
+  <label>下班回顧<span class="pair"><input id="reviewAt" type="time"><small>清空就不提醒，週末不會出現</small></span></label>
+  <details id="about"><summary></summary><div id="changes"></div></details>
+  <div class="end sticky"><output id="saved"></output><button id="cancel" type="button">取消</button><button class="primary">儲存</button></div>
 </form>
 <main id="view"></main>
 <section id="log" aria-live="polite" hidden></section>

@@ -127,6 +127,7 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     { label: win?.isVisible() ? '隱藏嘟嚕' : '顯示嘟嚕', click: toggleVisible },
     { label: `快速記下／看代辦${assistant?.hotkey() ? `（${assistant.hotkey()}）` : ''}`, enabled: !!assistant, click: () => assistant.toggleCard() },
+    { label: '今天的回顧', enabled: !!assistant, click: () => assistant.showReview() },
     { label: '整理代辦與設定…', enabled: !!assistant, click: () => assistant.open() },
     { label: '說句話', click: () => send({ type: 'talk' }) },
     { type: 'separator' },

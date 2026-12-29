@@ -7,3 +7,9 @@
 .glance-later{display:flex;gap:6px;margin:0 0 6px 27px}
 .glance-later button{font-size:12px;padding:1px 8px}
 .glance-none{color:var(--dim);margin:6px 2px}
+.glance-list{max-height:290px;overflow-y:auto}
+.glance-count{margin:4px 2px 2px;font-size:12px;color:var(--dim)}
+.glance-row.done{color:var(--dim)}
+.glance-row .small{font-size:12px;padding:1px 8px;white-space:nowrap}
+.glance-row span.title:hover{text-decoration:none}
+.glance-end{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}

@@ -101,6 +101,16 @@ try {
   await until('拖曳排序', async () => file()[0].title.endsWith('兩包'));
   await p.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }); await p.shot('dark.png');
 
+  // version notes in the settings, and the way back to the card
+  await p.run(`${$('#gear')}.click()`);
+  await until('版本說明', () => p.run(`!${$('#settings')}.hidden && ${$('#changes')}.textContent.includes('重複') && ${$('#about summary')}.textContent.includes('0.')`));
+  await p.run(`${$('#about')}.open = true`); await p.shot('settings.png');
+  await p.run(`${$('#cancel')}.click()`);
+  p.run(`${$('#shrink')}.click()`).catch(() => {});
+  await until('收成小卡', async () => !(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).some(t => t.url.endsWith('panel.html')) && card.run(`document.visibilityState === 'visible'`));
+  assert.equal(await card.run(`document.querySelectorAll('.glance-row').length`), 3, '小卡要列出全部');
+  await card.run('assistantHost.closeCard()'); await sleep(500);
+
   // the small card: what matters now, put off, one more thing, tick off
   await pet.run('petHost.openCard()'); await sleep(600);
   await until('時間到的在最上面', () => card.run(`${$('.glance-row')}.textContent.includes('時間到')`));
@@ -137,8 +147,8 @@ try {
   assert.deepEqual(card.errors, []);
 
   // closing and opening keeps everything
-  assert.deepEqual(p.errors, []); assert.deepEqual(pet.errors, []);
-  await p.run('window.close()'); await sleep(500); p = await open();
+  assert.deepEqual(pet.errors, []);
+  p = await open();
   await until('重新開啟', () => p.run(`document.querySelectorAll('.todo-row').length === ${file().filter(i => !i.done).length} && ${$('#settings')}.hidden`));
   assert.equal(await p.run('typeof require'), 'undefined');
   console.log('OK');

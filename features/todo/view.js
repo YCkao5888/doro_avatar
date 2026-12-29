@@ -2,7 +2,7 @@
 // given, so any shell (desktop window, VS Code webview, web page) can show it.
 
 import { byProject, isLate, toText, INBOX, PRIORITIES } from './model.js';
-import { whenLabel } from './when.js';
+import { whenLabel, repeatLabel, toDate } from '../../packages/assistant/when.js';
 
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -37,15 +37,22 @@ export function mountTodo(root, host) {
     const day = field('input', { type: 'date', value: i.due?.slice(0, 10) ?? '' }), time = field('input', { type: 'time', value: i.due?.slice(11) ?? '' });
     const remind = field('input', { type: 'datetime-local', value: i.remindAt ?? '' });
     const priority = field('select', {}); for (const [k, v] of Object.entries(PRIORITIES)) priority.append(new Option(v, k, false, k === i.priority));
+    const repeat = field('select', {}); for (const [k, v] of [['', '不重複'], ['daily', '每天'], ['workday', '每個工作日'], ['weekly', '每週…'], ['monthly', '每月同一天']]) repeat.append(new Option(v, k, false, k === (i.repeat?.type ?? '')));
+    const week = el('div', { className: 'todo-week' }, ...[1, 2, 3, 4, 5, 6, 0].map(d => el('label', {}, el('input', { type: 'checkbox', value: d, checked: i.repeat?.type === 'weekly' && i.repeat.days.includes(d) }), '日一二三四五六'[d])));
+    const showWeek = () => { week.hidden = repeat.value !== 'weekly'; }; repeat.onchange = showWeek; showWeek();
+    const chosen = () => {
+      const base = day.value ? toDate(day.value) : new Date(), days = [...week.querySelectorAll(':checked')].map(c => +c.value);
+      return repeat.value ? { type: repeat.value, days: days.length ? days : [base.getDay()], day: i.repeat?.type === 'monthly' && day.value === (i.due?.slice(0, 10) ?? '') ? i.repeat.day : base.getDate() } : null;
+    };
     const note = field('textarea', { value: i.note, rows: 2, maxLength: 2000 });
     const close = () => { open = null; render(true); };
     const save = () => {
-      const patch = { project: project.value, due: day.value ? day.value + (time.value ? `T${time.value}` : '') : null, remindAt: remind.value || null, priority: priority.value, note: note.value };
+      const patch = { project: project.value, due: day.value ? day.value + (time.value ? `T${time.value}` : '') : null, remindAt: remind.value || null, priority: priority.value, note: note.value, repeat: chosen() };
       open = null; host.dispatch({ type: 'update', id: i.id, patch }); render(true);
     };
     const row = (label, ...f) => { f[0].setAttribute('aria-label', label); return [el('span', { textContent: label }), f.length > 1 ? el('div', { className: 'pair' }, ...f) : f[0]]; };
     time.setAttribute('aria-label', '時間');
-    const f = el('form', { className: 'todo-form' }, ...row('專案', project), ...row('期限', day, time), ...row('提醒', remind), ...row('優先', priority), ...row('備註', note),
+    const f = el('form', { className: 'todo-form' }, ...row('專案', project), ...row('期限', day, time), ...row('提醒', remind), ...row('重複', repeat), week, ...row('優先', priority), ...row('備註', note),
       el('div', { className: 'wide' }, button('取消', '不儲存', close), el('button', { textContent: '儲存', className: 'primary' })));
     f.onsubmit = e => { e.preventDefault(); save(); };
     f.onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); close(); } };
@@ -59,6 +66,7 @@ export function mountTodo(root, host) {
     const chip = (text, late) => el('button', { type: 'button', className: `todo-chip${late ? ' late' : ''}`, textContent: text, title: '修改', onclick: edit });
     const late = isLate(i, now);
     const chips = [showProject && chip(i.project), i.due && chip(`📅 ${whenLabel(i.due, now)}${late ? ' 已逾期' : ''}`, late),
+      i.repeat && chip(`↻ ${repeatLabel(i.repeat)}`),
       i.remindAt && !i.done && chip(`${i.reminded ? '已提醒' : '⏰'} ${whenLabel(i.remindAt, now)}`)].filter(Boolean);
     const tick = el('input', { type: 'checkbox', checked: i.done, 'aria-label': `完成：${i.title}`, onchange: e => host.dispatch({ type: 'done', id: i.id, done: e.target.checked }) });
     const star = button(i.priority === 'high' ? '★' : i.priority === 'low' ? '↓' : '☆', `優先：${PRIORITIES[i.priority]}（點一下切換）`, () => host.dispatch({ type: 'update', id: i.id, patch: { priority: NEXT[i.priority] } }), `star${i.priority === 'high' ? ' on' : ''}`);

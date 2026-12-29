@@ -15,10 +15,14 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 - Faces are drawn once in `core/face.js` (SVG); 3D paints that SVG onto the body texture. Do not create separate 3D face logic.
 - Content (expressions, actions, equipment, behavior, kiosk scripts) is data in JSON. Prefer adding a pack file over editing code.
 - The assistant is separate from the character: `packages/assistant` (understands a sentence), `features/<name>` (one folder per ability: `todo`, `notes`), `apps/desktop-pet/assistant-host.js` (files, window, notifications). `packages/core`, renderers and `character/` must never mention features; features report only moods, mapped to expressions in `pet.js`. Features do not import each other. See `docs/ASSISTANT.md`.
-- Models only propose commands; feature code validates and runs them, undoable. Dates are computed in code (`features/todo/when.js`), not by the model. After changing prompts run `features/todo/test/model-eval.mjs`.
+- Models only propose commands; feature code validates and runs them, undoable. Dates are computed in code (`packages/assistant/when.js`), not by the model. After changing prompts run `features/todo/test/model-eval.mjs`.
 - Units: 1 = body radius; 2D 50px = 1 unit. 2D y down, 3D y up.
 - Three.js is imported as bare `three` via an import map in each HTML page (CDN, pinned 0.170.0).
 - Keep the character original. Do not add names, art or designs copied from existing franchises.
+
+## Process
+
+Evaluation and planning (`docs/plans/`) are agreed with the user first; development and testing then run through without asking. Every version updates `CHANGELOG.md` (user-facing, Traditional Chinese, shown in the pet's settings), bumps `apps/desktop-pet/package.json`, and gets a commit and a `vX.Y.Z` tag.
 
 ## Adding content
 

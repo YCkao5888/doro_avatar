@@ -23,7 +23,11 @@ const cases = [
   ['這禮拜要做什麼', (s, r) => same(s) && /報價/.test(r.text)],
   ['半小時後提醒我打電話給客戶', s => find(s, /電話/)?.remindAt === '2026-12-29T14:50'],
   ['你好可愛喔', (s, r) => same(s) && r.text.length > 1],
-  ['每週一早上要交週報，記得提醒我', s => find(s, /週報/)?.remindAt === '2027-01-04T09:00'],
+  ['每週一早上要交週報，記得提醒我', s => find(s, /週報/)?.remindAt === '2027-01-04T09:00' && find(s, /週報/).repeat?.type === 'weekly'],
+  ['每天下午四點提醒我喝水', s => find(s, /喝水/)?.repeat?.type === 'daily' && find(s, /喝水/).remindAt === '2026-12-29T16:00'],
+  ['每個月五號要付房租，前一天跟我說', s => find(s, /房租/)?.repeat?.day === 5 && find(s, /房租/).due === '2027-01-05' && find(s, /房租/).remindAt?.startsWith('2027-01-04')],
+  ['報價跟買牛奶都延到後天', s => s.items.length === 4 && find(s, /報價/).due === '2026-12-31T15:00' && find(s, /牛奶/).due === '2026-12-31'],
+  ['幫我回顧一下今天的狀況', (s, r) => same(s) && /今天/.test(r.text)],
   ['報價前一個小時提醒我一下', s => s.items.length === 4 && find(s, /報價/).remindAt === '2026-12-30T14:00'],
   ['下個月第一個星期一要繳房租', s => find(s, /房租/)?.due === '2027-01-04'],
   // written after the instructions were tuned on the ones above

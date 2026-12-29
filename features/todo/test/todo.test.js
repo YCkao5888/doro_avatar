@@ -54,7 +54,7 @@ test('what matters now comes first', () => {
   assert.equal(glanceText(s.items, now()), '');
   s.dispatch([add('有空再做'), add('重要', { priority: 'high' }), add('下週', { due: '2027-01-05' }), add('今天', { due: '2026-12-29' }), add('遲了', { due: '2026-12-28' }), add('響過', { remindAt: '2026-12-29T14:00' }), add('做完', { due: '2026-12-29' })]);
   s.takeDue(); s.dispatch({ type: 'done', id: 'i7', done: true });
-  const f = focus(s.items, now());
+  const f = focus(s.items, now(), 5);
   assert.deepEqual(f.shown.map(i => i.title), ['響過', '遲了', '今天', '重要', '下週']); assert.equal(f.total, 6); assert.equal(f.urgent, 3);
   assert.match(glanceText(s.items, now()), /^今天要顧 3 件：\n・響過（時間到）\n・遲了（逾期）\n・今天（今天）\n…還有 3 件$/);
 });
@@ -108,4 +108,34 @@ test('without a model: keep the words, never guess at changes', async () => {
   let s = setup(down); let r = await s.a.ask('明天下午三點開會，還有買牛奶\n寄信');
   assert.ok(r.offline); assert.deepEqual(s.titles(), ['明天下午三點開會', '買牛奶', '寄信']); assert.equal(s.f.store.items[0].due, '2026-12-30T15:00');
   s = setup(down, [add('A')]); r = await s.a.ask('把 A 刪掉'); assert.deepEqual(s.titles(), ['A']); assert.match(r.text, /連不上/);
+});
+
+test('repeating items: the next one comes with the tick and goes with taking it back', () => {
+  const s = createStore({ now, newId: ids() });
+  s.dispatch(add('週報', { repeat: { type: 'weekly', days: [1] }, due: '2026-12-28T09:00', remindAt: '2026-12-28T08:30' }));
+  s.dispatch({ type: 'done', id: 'i1', done: true });
+  const next = s.items[1]; assert.deepEqual([next.due, next.remindAt, next.done, next.reminded], ['2027-01-04T09:00', '2027-01-04T08:30', false, false]);
+  s.dispatch({ type: 'done', id: 'i1', done: false }); assert.equal(s.items.length, 1);
+  s.dispatch({ type: 'done', id: 'i1', done: true }); s.undo(); assert.equal(s.items.length, 1);
+  s.dispatch(add('沒有日期', { repeat: { type: 'daily' } })); assert.equal(s.items[1].due, '2026-12-29');
+});
+
+test('an unticked repeat reminds again on its next day, once for all missed days', () => {
+  const s = createStore({ now, newId: ids() }), at = clock;
+  s.dispatch(add('吃藥', { repeat: { type: 'daily' }, remindAt: '2026-12-29T14:00' }));
+  assert.equal(s.takeDue().length, 1); assert.equal(s.takeDue().length, 0);
+  clock = new Date(2026, 11, 30, 13); assert.equal(s.takeDue().length, 0);
+  clock = new Date(2027, 0, 2, 15); assert.deepEqual(s.takeDue().map(i => i.remindAt), ['2027-01-02T14:00']); assert.equal(s.takeDue().length, 0);
+  clock = at;
+});
+
+test('review and putting off', async () => {
+  const f = createTodoFeature({ now, newId: ids() }), s = f.store;
+  s.dispatch([add('A', { due: '2026-12-29T16:00', remindAt: '2026-12-29T15:30' }), add('B', { due: '2026-12-31' }), add('C')]);
+  s.dispatch({ type: 'done', id: 'i3', done: true });
+  assert.match(f.quick('今天做了什麼', now()).text, /完成 1 件：\n・C\n還沒做完 1 件：\n・A/);
+  s.dispatch({ type: 'postpone', ids: ['i1'] }); assert.deepEqual([s.items[0].due, s.items[0].remindAt], ['2026-12-30T16:00', '2026-12-30T15:30']);
+  const r = f.run([{ tool: 'todo.add', title: '週報', project: '工作', repeat: '每週一', due: '早上九點', remind: '到時' }, { tool: 'todo.add', title: '站立會議', project: '工作', repeat: '每天早上九點' }, { tool: 'todo.add', title: '盤點', project: '工作', repeat: '每兩週' }], new Map(), now());
+  assert.deepEqual(s.items.slice(3).map(i => [i.due, i.remindAt]), [['2027-01-04T09:00', '2027-01-04T09:00'], ['2026-12-30T09:00', null], [null, null]]);
+  assert.match(r.text, /每兩週.*還不會/);
 });

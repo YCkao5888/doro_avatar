@@ -10,7 +10,7 @@ function reply(text, undo) { $('reply').hidden = !text; $('reply').querySelector
 
 const glance = mountGlance($('glance'), {
   openAll: () => host.openPanel(),
-  dispatch: async op => { const error = await host.dispatch(op); reply(error ?? (op.type === 'done' ? '完成一件！' : '好，晚點再提醒你。'), !error); $('text').focus(); },
+  dispatch: async op => { const error = await host.dispatch(op); reply(error ?? ({ done: '完成一件！', postpone: '移好了。' }[op.type] ?? '好，晚點再提醒你。'), !error); $('text').focus(); },
 });
 const notes = mountNotes($('notes'), {
   put: host.putNote, toast,
@@ -62,7 +62,7 @@ addEventListener('keydown', async e => {
   }
 });
 addEventListener('blur', () => notes.flush());
-host.onCardShown(() => { if (!$('text').value) reply(null); select(tab); });
+host.onCardShown(({ review }) => { if (!$('text').value) reply(null); if (review) glance.review(); select(review ? 'todo' : tab); });
 
 new ResizeObserver(() => host.cardHeight(Math.ceil($('card').getBoundingClientRect().height))).observe($('card'));
 select(tab);

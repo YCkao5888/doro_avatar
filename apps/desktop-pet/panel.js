@@ -49,7 +49,7 @@ addEventListener('focus', () => { if (document.activeElement === document.body) 
 $('text').focus();
 
 // ---------- model settings ----------
-const values = () => ({ hotkey: $('hotkey').value, baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
+const values = () => ({ hotkey: $('hotkey').value, reviewAt: $('reviewAt').value, baseUrl: $('baseUrl').value, model: $('model').value, ...($('apiKey').value && { apiKey: $('apiKey').value }) });
 function explain() {
   let name = ''; try { name = new URL($('baseUrl').value).hostname; } catch { /* still typing */ }
   $('where').textContent = !name ? '沒有設定時仍可手動使用清單，新的事會照原文記下。'
@@ -59,10 +59,26 @@ async function openSettings() {
   const s = await host.settings();
   $('baseUrl').value = s.baseUrl; $('model').value = s.model; $('apiKey').value = ''; $('apiKey').placeholder = s.hasKey ? '已儲存（輸入新的可取代）' : '不需要就留空';
   $('hotkey').replaceChildren(...s.hotkeys.map(([k, label]) => new Option(label, k, false, k === s.hotkey)));
-  $('settings').hidden = false; $('gear').setAttribute('aria-expanded', 'true'); $('tested').textContent = ''; explain();
+  $('reviewAt').value = s.reviewAt;
+  await showAbout();
+  $('settings').hidden = false; document.body.classList.add('setting'); $('gear').setAttribute('aria-expanded', 'true'); $('tested').textContent = $('saved').textContent = ''; if (s.hotkeyBlocked) $('saved').textContent = '目前的快捷鍵被其他程式占用，可以換一組。'; explain();
 }
-const closeSettings = () => { $('settings').hidden = true; $('gear').setAttribute('aria-expanded', 'false'); };
+/** Version notes: CHANGELOG.md, which has only headings and lists. */
+async function showAbout() {
+  const { version, changes } = await host.about(), make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  $('about').querySelector('summary').textContent = `版本說明（目前 ${version}）`;
+  const out = [];
+  for (const line of changes.split(/\r?\n/)) {
+    if (line.startsWith('## ')) out.push(make('h3', line.slice(3)));
+    else if (line.startsWith('- ')) { if (out.at(-1)?.tagName !== 'UL') out.push(document.createElement('ul')); out.at(-1).append(make('li', line.slice(2))); }
+  }
+  $('changes').replaceChildren(...(out.length ? out : [make('p', '找不到版本說明。')]));
+}
+const closeSettings = () => { $('settings').hidden = true; document.body.classList.remove('setting'); $('gear').setAttribute('aria-expanded', 'false'); };
 $('gear').onclick = () => ($('settings').hidden ? openSettings() : closeSettings());
+$('cancel').onclick = closeSettings;
+$('shrink').onclick = () => host.shrink();
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { if ($('settings').hidden) host.shrink(); else closeSettings(); } });
 $('baseUrl').oninput = explain;
 $('test').onclick = async () => {
   $('tested').textContent = '連線中…';
@@ -73,6 +89,6 @@ $('test').onclick = async () => {
 $('settings').onsubmit = async e => {
   e.preventDefault();
   const error = await host.saveSettings(values());
-  if (error) $('tested').textContent = error; else { closeSettings(); toast('已儲存'); }
+  if (error) $('saved').textContent = error; else { closeSettings(); toast('已儲存'); }
 };
 if (!(await host.settings()).baseUrl) openSettings();

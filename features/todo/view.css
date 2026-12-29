@@ -32,3 +32,7 @@ input.todo-title{background:var(--field);outline:2px solid var(--accent)}
 .todo-form .pair{display:flex;gap:6px}
 .todo-form input,.todo-form select,.todo-form textarea{width:100%;box-sizing:border-box;min-width:0}
 .todo-empty{color:var(--dim);text-align:center;padding:36px 16px;line-height:1.8;white-space:pre-line}
+.todo-week{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 10px}
+.todo-week[hidden]{display:none}
+.todo-week label{display:flex;align-items:center;gap:3px}
+.todo-form .todo-week input{width:auto}
