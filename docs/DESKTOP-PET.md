@@ -125,7 +125,7 @@ npm run package    # dist/doro-pet-<版本>.vsix
 npx.cmd electron-builder --win dir --publish never -c.electronDist=node_modules/electron/dist
 ```
 
-沒有 Mac 時：到 GitHub 的 Actions →「打包 macOS 桌寵」→ Run workflow。推送版本標籤時也會自動執行。流程在 Apple 晶片與 Intel 主機上各打包一次、檢查簽章並實際操作。登入 GitHub 後可在該次執行的頁面下載 `DoroPet-mac-arm64` 或 `DoroPet-mac-x64`；有步驟失敗就不要使用。
+沒有 Mac 時：到 GitHub 的 Actions →「打包 macOS 桌寵」→ Run workflow。只會手動執行，不會自動跑。流程在 Apple 晶片與 Intel 主機上各打包一次、檢查簽章並實際操作。登入 GitHub 後可在該次執行的頁面下載 `DoroPet-mac-arm64` 或 `DoroPet-mac-x64`；有步驟失敗就不要使用。
 
 ## 已知限制
 
