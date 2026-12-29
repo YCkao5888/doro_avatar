@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.10.0
+- 版本：0.10.1
 - 更新日期：2026-12-29
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -17,6 +17,8 @@
 | Google 行事曆 | 完成；以公開行事曆與測試資料驗證，**還沒有用真正的私人網址測過** |
 | VS Code 桌寵 | 完成，能打包 |
 | macOS 桌寵 | 完成；只在 GitHub 的 Mac 主機上自動測過（Intel 沒測 3D 與互動），**還沒在真的 Mac 上用過** |
+| 模型 | 使用者的電腦用 Gemini 免費額度（`gemini-3.5-flash-lite`，38 句對 37 句、約 4 秒）。本機的 `qwen2.5:14b`（Ollama，12 GB 顯示卡）對 95%，但放不進顯示卡，每句約 30 秒；縮小對話空間或改用 `gemma-4-12B` 還沒測。設定方式見 [ASSISTANT.md](ASSISTANT.md) 的「模型」 |
+| 打包工具 | electron-builder 26.18.0 底下有弱點的 minimatch、semver、tar 用 `package.json` 的 `overrides` 換成修好的版本；Windows 打包測過，**Mac 打包還沒測**。electron-builder 出了修好的版本後可以拿掉 `overrides` |
 
 ## 下一步
 
@@ -70,7 +72,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `npm.cmd run smoke:bubble` | 泡泡在各種大小、位置都完整，約半分鐘 | 改到泡泡、視窗大小或說的話變長 |
 | `npm.cmd run smoke:play` | 跟隨、餵食、丟球、摸頭，用假的滑鼠座標，約一分鐘 | 改到互動、走動或外殼 |
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
-| `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。目前不能帶金鑰 | 改到提示詞或工具說明 |
+| `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。金鑰放 `MODEL_API_KEY`，免費服務加 `EVAL_ROUNDS=1`、`EVAL_PARALLEL=1`（見 ASSISTANT.md） | 改到提示詞或工具說明 |
 
 Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者要求暫停自動執行，只留手動**：Apple 晶片的主機常排不到，整次會顯示失敗。不要自行恢復或觸發，等使用者說要做 Mac 時再跑。每一步的結果由 `tools/ci-step.sh` 寫成註記，小張截圖由 `tools/ci-image.sh` 分段寫入，不登入也能從公開 API 讀到。只在 Mac 上跑的 `test/mac.js` 檢查小卡的焦點與貼上。
 

@@ -24,10 +24,22 @@ export function extractJSON(text) {
   throw new ModelError('output', '模型的回覆不是約定的格式');
 }
 
-export function createClient({ baseUrl, model, apiKey, fetch: f = globalThis.fetch, timeout = 60000 }) {
+/** Busy for a moment (cloud services at peak times): asking once more usually works. */
+const BUSY = [502, 503, 504];
+
+export function createClient({ baseUrl, model, apiKey, fetch: f = globalThis.fetch, timeout = 60000, retryDelay = 2000 }) {
   const base = cleanBaseUrl(baseUrl);
 
   async function call(path, body, ms = timeout) {
+    try { return await send(path, body, ms); }
+    catch (e) {
+      if (!body || !BUSY.includes(e.status)) throw e;
+      await new Promise(r => setTimeout(r, retryDelay));
+      return send(path, body, ms);
+    }
+  }
+
+  async function send(path, body, ms) {
     if (!base) throw new ModelError('config', '還沒設定模型位址');
     let res, text;
     try {

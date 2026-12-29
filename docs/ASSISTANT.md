@@ -66,7 +66,14 @@
 | vLLM、公司或家裡的伺服器 | `http://<主機>:<埠>/v1` |
 | Ollama（本機） | `http://127.0.0.1:11434/v1` |
 | LM Studio（本機） | `http://127.0.0.1:1234/v1` |
+| Google Gemini（雲端，免費額度） | `https://generativelanguage.googleapis.com/v1beta/openai`，模型 `models/gemini-3.5-flash-lite`，金鑰在 Google AI Studio 申請 |
 | Hermes Agent | 開啟 API server 後填 `http://127.0.0.1:8642/v1` 與它的金鑰（尚未實測；它自己也需要接一個模型，而且能執行終端機指令，單純整理代辦不需要用到它） |
+
+沒有顯示卡的電腦可以用 Gemini 的免費額度。2026-12-29 實測 `gemini-3.5-flash-lite`：38 句對 37 句（沒過的那句是伺服器太忙），每句約 4 秒。取捨：
+
+- **免費額度送出的內容會被 Google 用來改進產品**（歐盟、英國、瑞士除外），代辦有公司或客戶的事就不適合。
+- 額度依專案而定，以 AI Studio 的「Rate limit」頁面為準。網路上的回報是 Flash-Lite 每天約 500 次、Flash 只有約 20 次，所以選 Flash-Lite。
+- 雲端偶爾回「太忙」（HTTP 502、503、504），桌寵會等兩秒再問一次，仍然失敗才照原文記下。
 
 - 送給模型的內容：你說的話、最近三次對話、未完成的代辦（最多 80 件）、最近 8 件已完成的、專案名稱與專注計時的狀態；按「整理成代辦」時還有那則筆記。程式只送到你設定的位址；之後如何保存、轉送或使用，取決於該服務的設定與條款。
 - 伺服器網址是 `http://` 時，內容在區域網路上沒有加密。
@@ -76,6 +83,13 @@
 
 ```powershell
 node packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1
+```
+
+需要金鑰的服務，先把金鑰放進環境變數 `MODEL_API_KEY`（不會出現在指令或檔案裡）。免費服務每分鐘、每天的用量有限，可以用 `EVAL_ROUNDS=1`、`EVAL_PARALLEL=1` 只跑一輪、一次一句；被限速（HTTP 429）時腳本會自己等待再試：
+
+```powershell
+$s = Read-Host "金鑰" -AsSecureString; $env:MODEL_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+$env:EVAL_ROUNDS=1; $env:EVAL_PARALLEL=1; node packages/assistant/test/model-eval.mjs https://generativelanguage.googleapis.com/v1beta/openai models/gemini-3.5-flash-lite
 ```
 
 ## 資料位置

@@ -33,3 +33,14 @@ test('a server that is not there and one that is slow are told apart', async () 
   await assert.rejects(askWith(async () => { throw new TypeError('fetch failed'); }), e => e.kind === 'network');
   await assert.rejects(askWith(u => (u.endsWith('/models') ? Promise.resolve(new Response('{"data":[]}')) : late())), e => e.kind === 'slow' && /有連到模型/.test(e.message));
 });
+
+test('a busy server (503) is asked once more, but not forever', async () => {
+  let n = 0;
+  const busyOnce = createClient({ baseUrl: 'http://h', model: 'm', retryDelay: 0, fetch: async () => (++n === 1 ? reply('busy', 503) : reply({ choices: [{ message: { content: '{"commands":[]}' } }] })) });
+  assert.deepEqual(await busyOnce.json({ system: '', user: '', schema: {} }), { commands: [] });
+  assert.equal(n, 2);
+  let m = 0;
+  const busy = createClient({ baseUrl: 'http://h', model: 'm', retryDelay: 0, fetch: async () => { m++; return reply('busy', 503); } });
+  await assert.rejects(busy.json({ system: '', user: '', schema: {} }), e => e.kind === 'http' && e.status === 503);
+  assert.equal(m, 2);
+});
