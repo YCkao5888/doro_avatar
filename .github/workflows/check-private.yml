@@ -1,5 +1,5 @@
-# 每次 push 與 PR 檢查有沒有個資或機密。只印位置，不印內容。
-name: 檢查個資與機密
+# 每次 push 與 PR 檢查有沒有個資或機密（只印位置，不印內容），以及文件是否跟得上程式。
+name: 檢查個資與文件
 on: [push, pull_request]
 permissions:
   contents: read
@@ -12,3 +12,4 @@ jobs:
         with:
           persist-credentials: false
       - run: sh tools/check-private.sh
+      - run: node --test tests/docs.test.mjs

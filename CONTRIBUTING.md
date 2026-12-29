@@ -32,7 +32,7 @@ git config user.email "<GitHub 提供的 noreply 信箱>"
 
 - 只有一個長期分支 `main`，保持隨時可以執行。小修改直接在 `main` 做。
 - 較大或還不確定的改動開短期分支（`feature/<名稱>`、`fix/<名稱>`），測試通過後併回 `main` 並刪除分支。
-- 每個版本更新 `CHANGELOG.md`、`apps/desktop-pet/package.json`，並加上 `vX.Y.Z` 標籤。
+- 發布步驟與要更新哪些文件，見 [docs/HANDOVER.md](docs/HANDOVER.md) 的「發布一個版本」。
 
 ## 自己檢查
 

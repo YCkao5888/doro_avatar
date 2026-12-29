@@ -51,7 +51,7 @@
 - 只讀取。看得到過去 7 天到未來 60 天，自己的行事曆；別人分享的不算。
 - 已取消與已婉拒的會議不列入。標示為「空閒」的不算忙碌；整天的行程會提醒但不擋空檔，標示為「外出」（請假、出差）的才擋。
 - **會議內容不會送給模型**：模型只聽懂你問哪一天、要多久。內容也只留在記憶體，不存檔。
-- 要接其他行事曆：用 `apps/desktop-pet/calendar-source.js` 的 `createSource()` 寫一個來源，加進 `assistant-host.js` 的 `calendarSources`，其餘不用改。
+- 要接其他行事曆：用 `apps/desktop-pet/calendar-source.js` 的 `createSource()` 寫一個來源，仿照現有兩個接進 `assistant-host.js`（`calendarSources`、名稱、設定的儲存）與設定畫面 `panel.*`，新檔案加進 `package.json` 的 `build.files`。`features/calendar/` 不用改。
 
 ## 專注計時
 
@@ -68,9 +68,9 @@
 | LM Studio（本機） | `http://127.0.0.1:1234/v1` |
 | Hermes Agent | 開啟 API server 後填 `http://127.0.0.1:8642/v1` 與它的金鑰（尚未實測；它自己也需要接一個模型，而且能執行終端機指令，單純整理代辦不需要用到它） |
 
-- 送給模型的內容：你說的話、最近三次對話、未完成的代辦（最多 80 件）與最近 8 件已完成的。不會送到其他地方。
+- 送給模型的內容：你說的話、最近三次對話、未完成的代辦（最多 80 件）、最近 8 件已完成的、專案名稱與專注計時的狀態；按「整理成代辦」時還有那則筆記。不會送到其他地方。
 - 伺服器網址是 `http://` 時，內容在區域網路上沒有加密。
-- 模型連不上時，新的事會照原文記到「未分類」，修改類的話不會亂猜，並說明沒有連到哪個位址。清單、提醒與說得出日期的行事曆問題不受影響。
+- 模型連不上時，新的事會照原文記到「未分類」，並說明沒有連到哪個位址。要刪除、改期、排序等看得出是修改的話不會處理；但「牛奶買好了」這類說法目前認不出來，會被記成新的代辦（可以復原）。清單、提醒與說得出日期的行事曆問題不受影響。
 
 換模型後，用這個確認它聽得懂（三十多句日常說法，各跑 3 次）：
 
@@ -84,6 +84,7 @@ Windows 在 `%APPDATA%\Doro Pet\assistant\`，macOS 在 `~/Library/Application S
 
 - `todo.json`：代辦。檔案損壞時會改名成 `todo.json.broken-…` 保留，不會被覆蓋。
 - `notes.json`：筆記。
+- `focus.json`：專注計時紀錄。`state.json`：今天是否已報告與回顧過。
 - `settings.json`：模型、行事曆與快捷鍵設定，金鑰與私人網址以系統帳號加密。
 
 ## 程式怎麼切分
@@ -117,9 +118,10 @@ apps/desktop-pet/card.*、panel.*        小卡、大視窗
 ## 新增一個功能
 
 1. 建立 `features/<名稱>/feature.js`，回傳 `packages/assistant/assistant.js` 檔頭描述的物件（`id`、`name`、`guide`、`tools`、`context`、`run`，可選 `quick`、`offline`；不能給模型看的回答加上 `private: true`）。工具名稱用 `<id>.` 開頭。
-2. 在 `apps/desktop-pet/assistant-host.js` 建立它，加進 `createAssistant({ features: [...] })`。
-3. 需要畫面時，仿照 `view.js` 寫一個 `mount…()`，放進 `panel.js`。
-4. 測試放在 `features/<名稱>/test/`，並加進 `apps/desktop-pet/package.json` 的 `test`。
+2. 在 `apps/desktop-pet/assistant-host.js` 建立它，加進 `createAssistant({ features: [...] })`；畫面要用的資料加進同檔案的 `state()`。`apps/desktop-pet/` 新增的主程序檔案要列入 `package.json` 的 `build.files`，否則打包後會缺檔。
+3. 需要畫面時，寫一個 `mount…()`：日常用的放小卡（`glance.js` → `card.js`），整理用的放大視窗（`view.js` → `panel.js`）。
+4. 測試放在 `features/<名稱>/test/*.test.js`，`npm test` 會自動執行。把功能與幾句日常說法加進 `packages/assistant/test/model-eval.mjs`，否則真實模型評估不會測到它。
+5. 寫進這份文件與 README（沒寫的話文件檢查會失敗）。
 
 需要對外動作（寄信、改檔案）的功能，執行前應先讓使用者確認，因為那些無法復原。
 
@@ -127,6 +129,6 @@ apps/desktop-pet/card.*、panel.*        小卡、大視窗
 
 ```powershell
 cd apps/desktop-pet
-npm test                    # 時間解析、代辦操作、助理流程
+npm test                    # 單元測試與文件檢查
 npm run smoke:assistant     # 真的啟動桌寵操作一遍（用臨時資料，會跳一次提醒通知）
 ```

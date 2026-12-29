@@ -7,7 +7,7 @@
 | 電腦桌寵（Windows／macOS） | `apps/desktop-pet/` | Electron 透明視窗，住在桌面上 |
 | VS Code 擴充 | `apps/vscode-pet/` | 住在檔案總管側邊欄，也能在編輯區開啟 |
 
-3D 用的 three.js 已放在 `packages/vendor/three/`，兩者都不需要網路。唯一的例外是電腦桌寵的代辦功能：只會連到你自己設定的模型位址。網頁版（工作室、看板、嵌入）不受影響，仍然不需要 Node 或 npm。
+3D 用的 three.js 已放在 `packages/vendor/three/`，兩者都不需要網路。例外只有電腦桌寵的助理功能：連到你自己設定的模型位址，以及你有連接時的 Google 行事曆。網頁版（工作室、看板、嵌入）不受影響，仍然不需要 Node 或 npm。
 
 ## 測試狀態
 
@@ -15,7 +15,7 @@
 |---|---|
 | Windows 11 x64，免安裝版 | 已實際執行測試 |
 | Windows 11 x64，安裝版 | 能產出，**尚未實際安裝測試** |
-| macOS（Intel／Apple 晶片） | **尚未在任何 Mac 上執行過** |
+| macOS（Intel／Apple 晶片） | **還不能用**：GitHub Actions 的第一次測試失敗，尚未修正 |
 | VS Code 1.151（Windows） | 已實際載入並安裝測試；其他系統與較舊版本未測 |
 
 ## Windows
@@ -27,8 +27,6 @@
 免安裝版每次啟動要先解壓縮到暫存資料夾，會比安裝版慢幾秒。
 
 免安裝版執行時約佔 750 MB 暫存空間，從選單「結束」會自動清掉。被強制結束時會留下 `%TEMP%\ns*.tmp` 資料夾；下次開啟免安裝版約 15 秒後，會清掉超過 10 分鐘沒更動、確認是嘟嚕留下且沒在使用的資料夾（請不要把自己的檔案放進去）。解壓縮到一半就中斷的殘留認不出來，不會自動清。關機或登出時會不會留下尚未測試。
-
-同一資料夾的 `SHA256SUMS.txt` 是各檔案的校驗碼，可用 `Get-FileHash <檔名>` 比對檔案是否完整。
 
 ## macOS
 
@@ -44,7 +42,7 @@
 
 - 點一下：戳牠，並打開小卡（記事、看代辦，見 [ASSISTANT.md](ASSISTANT.md)）。按住拖曳：搬家。右鍵：選單。只有畫出來的角色會接收滑鼠，周圍透明的地方可以直接點到後面的視窗。
 - 系統匣／選單列圖示：同一份選單。Windows 左鍵點圖示可隱藏或顯示。
-- 選單：表情、動作、裝備、配色、2D／3D、大小、會走動、匯入 `snapshot.json`。
+- 選單：記事與看代辦、今天的回顧、整理代辦與設定、表情、動作、裝備、配色、2D／3D、大小、會走動、匯入 `snapshot.json`。
 - **看著滑鼠**：預設開啟，嘟嚕偶爾會看向游標。只取游標座標換算方向，不記錄；隱藏、睡覺、拖曳時不會讀取。
 - **滑鼠完全穿透**：連角色本體都不接收滑鼠，只能從系統匣／選單列關掉。
 - **登入時自動啟動**：預設關閉。免安裝版登記的是目前 exe 的位置，搬動或刪除 exe 前請先關掉這個選項。
@@ -71,9 +69,9 @@
 
 ```powershell
 cd apps/desktop-pet
-npm install
+npm ci             # 嘟嚕正開著時改用 npm install
 npm start          # 開發版（選單多了「開發者工具」，自動啟動停用）
-npm test           # 路徑檢查、螢幕範圍、設定檔的單元測試
+npm test           # 單元測試與文件檢查
 npm run smoke      # 真的啟動一次，確認 3D 有畫出來且沒有外部連線
 npm run smoke:assistant   # 真的啟動一次，操作代辦視窗
 # test/release/ 內是打包後免安裝版的驗收腳本（用法見檔頭；會啟動真的 exe，clean.mjs 必須用隔離的 TEMP）
@@ -90,7 +88,7 @@ code --extensionDevelopmentPath="$PWD\apps\vscode-pet"
 
 - `assistant-host.js` 代辦與助理（視窗 `panel.*`），結構見 [ASSISTANT.md](ASSISTANT.md)。
 - `main.js` 視窗、選單、系統匣；`lib.js` 不依賴 Electron 的部分；`pet.js` 頁面；`preload.js` 兩者間的橋。
-- 頁面由只綁 `127.0.0.1` 的小伺服器提供，只開放 `packages/`、`character/` 與桌寵頁面。頁面在 sandbox 內執行，不能使用 Node，CSP 禁止外部資源。
+- 頁面由只綁 `127.0.0.1` 的小伺服器提供，只開放 `packages/`、`features/`、`character/` 與桌寵頁面。頁面在 sandbox 內執行，不能使用 Node，CSP 禁止外部資源。
 - 視窗比角色大：四周留白給側傾、跳躍與高帽子用，尺寸是 `lib.js` 的 `MARGIN`（以全部動作與裝備量測）。新增很大的動作或道具時要重新確認。
 - 新增表情、動作、裝備、配色只要改 JSON（見 `EXTENDING.md`），選單會自動出現；已打包的版本要重新打包。
 
@@ -106,7 +104,13 @@ npm install
 npm run package    # dist/doro-pet-<版本>.vsix
 ```
 
-沒有 Mac 時：把專案推上 GitHub，到 Actions →「打包 macOS 桌寵」→ Run workflow，完成後下載 `DoroPet-mac`。流程會檢查簽章，並實際啟動 arm64 版確認有畫出來。私人儲存庫的 macOS 執行時間會用到 GitHub Actions 額度。
+打包時會從 GitHub 下載 Electron（約 159 MB）。連不上時會一直等，改用已安裝的 Electron 產出免安裝資料夾 `dist/win-unpacked`（安裝檔離線時未測）：
+
+```powershell
+npx.cmd electron-builder --win dir --publish never -c.electronDist=node_modules/electron/dist
+```
+
+沒有 Mac 時：到 GitHub 的 Actions →「打包 macOS 桌寵」→ Run workflow。流程會檢查簽章，並實際啟動 arm64 版操作一遍；**目前會失敗，尚未修正**。有打包出來時可下載 `DoroPet-mac`，但後面的檢查沒過就不要使用。
 
 ## 已知限制
 
