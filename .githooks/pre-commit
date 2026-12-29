@@ -1,0 +1,10 @@
+#!/bin/sh
+# 啟用方式（每個 clone 做一次）：git config core.hooksPath .githooks
+mail="$(git var GIT_AUTHOR_IDENT | sed 's/.*<\(.*\)>.*/\1/')"
+case "$mail" in
+  *@users.noreply.github.com) ;;
+  *) echo '停止 commit：作者信箱會永久公開，請改用 GitHub 提供的 noreply 信箱：'
+     echo '  git config user.email "<你的 noreply 信箱>"    （GitHub → Settings → Emails）'
+     exit 1 ;;
+esac
+exec sh "$(git rev-parse --show-toplevel)/tools/check-private.sh"

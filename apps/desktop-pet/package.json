@@ -3,7 +3,7 @@
   "productName": "Doro Pet",
   "version": "0.8.1",
   "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
-  "author": "Avatar Project",
+  "author": "YCKAO & Ellie",
   "private": true,
   "main": "main.js",
   "scripts": {

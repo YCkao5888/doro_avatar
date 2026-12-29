@@ -22,7 +22,11 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 
 ## Process
 
-Evaluation and planning (`docs/plans/`) are agreed with the user first; development and testing then run through without asking. Every version updates `CHANGELOG.md` (user-facing, Traditional Chinese, shown in the pet's settings), bumps `apps/desktop-pet/package.json`, and gets a commit and a `vX.Y.Z` tag.
+Evaluation and planning (`docs/plans/`) are agreed with the user first; development and testing then run through without asking. Every version updates `CHANGELOG.md` (user-facing, Traditional Chinese, shown in the pet's settings), bumps `apps/desktop-pet/package.json`, and gets a commit and a `vX.Y.Z` tag. Work on `main`; use a short-lived `feature/` or `fix/` branch only for larger or uncertain changes.
+
+## Public repository
+
+Everything pushed is public for good, history and author addresses included. Follow `CONTRIBUTING.md`: no names, addresses, phone numbers, keys, internal hosts, user folders, real to-dos or meetings, or screenshots of a real desktop; use made-up data. Run `sh tools/check-private.sh` before committing and never skip the hook. Commit only with a GitHub noreply address. The design and development of Doro is by YCKAO & Ellie (`LICENSE`, all rights reserved); keep the credit.
 
 ## Adding content
 

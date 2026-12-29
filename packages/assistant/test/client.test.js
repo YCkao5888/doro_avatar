@@ -26,10 +26,10 @@ test('falls back to a plain request, picks the first model, reports problems', a
 });
 
 const late = () => Promise.reject(Object.assign(new Error(), { name: 'TimeoutError' }));
-const askWith = fetch => createClient({ baseUrl: 'http://10.0.0.9:5050', model: 'm', fetch }).json({ system: '', user: '', schema: {} });
+const askWith = fetch => createClient({ baseUrl: 'http://192.0.2.9:5050', model: 'm', fetch }).json({ system: '', user: '', schema: {} });
 
 test('a server that is not there and one that is slow are told apart', async () => {
-  await assert.rejects(askWith(late), e => e.kind === 'network' && /沒有連到模型：連不上 10\.0\.0\.9:5050/.test(e.message));
+  await assert.rejects(askWith(late), e => e.kind === 'network' && /沒有連到模型：連不上 192\.0\.2\.9:5050/.test(e.message));
   await assert.rejects(askWith(async () => { throw new TypeError('fetch failed'); }), e => e.kind === 'network');
   await assert.rejects(askWith(u => (u.endsWith('/models') ? Promise.resolve(new Response('{"data":[]}')) : late())), e => e.kind === 'slow' && /有連到模型/.test(e.message));
 });

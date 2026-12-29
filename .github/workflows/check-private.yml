@@ -1,0 +1,14 @@
+# 每次 push 與 PR 檢查有沒有個資或機密。只印位置，不印內容。
+name: 檢查個資與機密
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sh tools/check-private.sh

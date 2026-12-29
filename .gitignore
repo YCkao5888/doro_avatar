@@ -14,3 +14,20 @@ artifacts/**/manifest-*.json
 artifacts/doro/final/src/*/
 artifacts/doro/final/*.json
 *.vsix
+
+# 個資與機密：不可上傳（規範見 CONTRIBUTING.md）
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.ics
+.claude/settings.local.json
+.vscode/
+# 嘟嚕的個人資料（正常在 %APPDATA%，防止誤複製進來）
+assistant/settings.json*
+assistant/todo.json*
+assistant/notes.json*
+assistant/focus.json*
+assistant/state.json*

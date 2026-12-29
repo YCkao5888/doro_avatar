@@ -1,0 +1,40 @@
+嘟嚕 Doro
+Copyright (c) 2026 YCKAO & Ellie. All rights reserved.
+
+嘟嚕（Doro）的設計與開發為 YCKAO & Ellie。
+Doro is designed and developed by YCKAO & Ellie.
+
+1. 適用範圍
+   本儲存庫中的角色設計（造型、配色、表情、動作、裝備、圖像、台詞、名稱）、
+   原始碼與文件，除第 4 條的第三方內容外，著作權均屬 YCKAO & Ellie。
+
+2. 公開不等於授權
+   公開本儲存庫是為了展示與交流。你可以在 GitHub 上瀏覽，並依 GitHub 服務條款
+   在 GitHub 上建立分支（fork）。除此之外，未經 YCKAO & Ellie 事先書面同意，
+   不得複製、修改、散布、再授權、商業使用、製作衍生作品或周邊商品，也不得將
+   內容用於訓練機器學習模型。
+
+3. 署名
+   取得同意後使用時，須標示：「嘟嚕 Doro — 設計與開發：YCKAO & Ellie」。
+
+4. 第三方內容
+   以下內容依其各自的授權，不受上述限制：
+   - three.js 0.170.0（MIT）：packages/vendor/three/，授權全文見該資料夾的 LICENSE
+   - 透過 npm 安裝的套件，例如 Electron（MIT）、ical.js（MPL-2.0），授權見各套件
+     ical.js 原始碼：https://github.com/kewisch/ical.js
+
+5. 免責
+   本儲存庫內容按「現狀」提供，不附任何明示或默示的保證；在法律允許的範圍內，
+   作者不對使用所生的任何損害負責。
+
+---
+
+English summary (the Chinese text above prevails)
+
+All character design, artwork, source code and documentation in this repository,
+except third-party components, are owned by YCKAO & Ellie. The repository is
+public for viewing only. No permission is granted to copy, modify, distribute,
+use commercially, create derivative works or train machine learning models
+without prior written consent, other than viewing and forking on GitHub as
+provided by the GitHub Terms of Service. Third-party components remain under
+their own licenses. Provided "as is", without warranty of any kind.

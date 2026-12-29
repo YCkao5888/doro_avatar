@@ -69,3 +69,9 @@ docs/ASSISTANT.md            代辦、模型設定、新增助理功能
 - 新增動作 → 在 actions 包加入關鍵影格
 - 新增角色 → 複製 `character/doro/`，改資料，用 `?character=` 參數載入
 - 看板內容 → 改 `apps/kiosk/script.json`
+
+## 授權與協作
+
+嘟嚕 Doro 的設計與開發為 **YCKAO & Ellie**。保留所有權利：公開供瀏覽，未經同意不得使用、修改或散布，見 [LICENSE](LICENSE)。第三方套件依其各自的授權。
+
+參與前請先讀 [CONTRIBUTING.md](CONTRIBUTING.md)：這個 repo 是公開的，不可上傳個資、金鑰、內部網址或真實資料。安全問題請依 [SECURITY.md](SECURITY.md) 私下回報。
