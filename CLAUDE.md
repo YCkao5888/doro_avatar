@@ -18,6 +18,7 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 - Content (expressions, actions, equipment, behavior, kiosk scripts) is data in JSON. Prefer adding a pack file over editing code.
 - The assistant is separate from the character: `packages/assistant` (understands a sentence), `features/<name>` (one folder per ability: `todo`, `notes`, `calendar`, `focus`), `apps/desktop-pet/assistant-host.js` (files, window, notifications). `packages/core`, renderers and `character/` must never mention features; features report only moods, mapped to expressions in `pet.js`. Features do not import each other. See `docs/ASSISTANT.md`.
 - Models only propose commands; feature code validates and runs them, undoable. Dates are computed in code (`packages/assistant/when.js`), not by the model. Meeting contents must never reach the model (`private: true`). After changing prompts run `packages/assistant/test/model-eval.mjs`.
+- `apps/embed/assistant-widget.js` is a public contract (`apiVersion` 1) used by other repositories: keep names and meaning, add nothing about a particular website. See `docs/ASSISTANT-WIDGET.md`.
 - Units: 1 = body radius; 2D 50px = 1 unit. 2D y down, 3D y up.
 - Three.js is imported as bare `three` via an import map in each HTML page, pinned to 0.170.0: from a CDN in the web pages, from `packages/vendor/three/` in the desktop and VS Code pets.
 - Keep the character original. Do not add names, art or designs copied from existing franchises.

@@ -73,9 +73,10 @@ export async function mountPet(opts = {}) {
     host.style.cursor = 'grab';
     down = null;
   });
-  addEventListener('resize', () => { x = Math.min(x, window.innerWidth - size); place(); });
+  const onResize = () => { x = Math.min(x, window.innerWidth - size); place(); };
+  addEventListener('resize', onResize);
 
-  if (opts.greeting) setTimeout(() => av.say(opts.greeting), 600);
+  const greeting = opts.greeting && setTimeout(() => av.say(opts.greeting), 600);
 
   const api = {
     avatar: av, view, brain,
@@ -84,7 +85,7 @@ export async function mountPet(opts = {}) {
     express: (id, ms) => av.setExpression(id, ms ? { duration: ms } : {}),
     equip: (slot, id, params) => av.equip(slot, id, params),
     setMode: m => view.setMode(m),
-    destroy: () => { cancelAnimationFrame(raf); brain.stop(); view.dispose(); host.remove(); },
+    destroy: () => { cancelAnimationFrame(raf); clearTimeout(greeting); removeEventListener('resize', onResize); brain.stop(); av.dispose(); view.dispose(); host.remove(); },
   };
   return api;
 }

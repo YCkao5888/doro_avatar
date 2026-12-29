@@ -45,7 +45,7 @@ export class AvatarView {
     const avatar = new Avatar(character);
     if (opts.snapshot) avatar.applySnapshot(opts.snapshot);
     const view = new AvatarView(container, avatar, opts);
-    await view.setMode(opts.mode || '2d');
+    try { await view.setMode(opts.mode || '2d'); } catch (e) { view.dispose(); throw e; }
     if (opts.followPointer) {
       view._onPointer = e => { if (e.pointerType === 'mouse') view.lookAt(e.clientX, e.clientY); };
       addEventListener('pointermove', view._onPointer, { passive: true });
@@ -94,6 +94,9 @@ export class AvatarView {
     const r = this.container.getBoundingClientRect();
     this.animator.lookAt((x - r.left - r.width / 2) / (r.width || 1), (r.top + r.height * 0.55 - y) / (r.height || 1));
   }
+
+  /** Measure and draw anew with the next frame, e.g. after the container was hidden (nothing can be measured then). */
+  refresh() { if (this.renderer) this.renderer._dirty = true; }
 
   /** Change the floor shadow at runtime, e.g. when the page switches to a dark theme; null = default. */
   setShadowColor(color) {

@@ -2,8 +2,8 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.10.2
-- 更新日期：2026-12-29
+- 版本：0.11.0
+- 更新日期：2026-12-30
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
 ## 現況
@@ -11,6 +11,7 @@
 | 部分 | 狀態 |
 |---|---|
 | 角色（2D／3D）、工作室、圖鑑、看板、嵌入 | 完成，穩定 |
+| 網站小幫手（`apps/embed/assistant-widget.js`，介面 v1） | 完成，能打包成獨立資料夾；在 Edge 實測過，**Firefox、Safari、實體手機、報讀軟體還沒測**，也還沒接到真的網站 |
 | Windows 桌寵：代辦、筆記、行事曆、專注計時 | 完成；免安裝版實際執行測過，安裝版只確認能產出 |
 | 互動：摸頭、餵食、跟著滑鼠走、丟球 | 完成；以模擬的滑鼠在三個螢幕測過 |
 | Outlook 行事曆 | 完成，以真實的 Outlook 測過（只限傳統版） |
@@ -27,6 +28,7 @@
 
 等使用者決定：
 
+- **小幫手的使用範圍**：LICENSE 不允許商用與對外架設，放進任何營運中的網站前，要先由著作權人書面同意。
 - 英文名 Doro 與《NIKKE》的 DORO 同名，商用或做周邊前要處理，見 [查證](../artifacts/doro/name-check.md)。
 - 授權目前是「保留所有權利」，允許個人非商業的本機使用，不收外部 PR，見 [LICENSE](../LICENSE)。是否改為開源或雙重授權尚未決定。
 - 公開的聯絡信箱：目前用 GitHub Issues。要改用信箱時，`tools/check-private.sh` 也要放行那個地址，否則 commit 會被擋下。
@@ -40,6 +42,7 @@
 | 身形、臉、動畫 | `packages/core/`，2D 與 3D 兩個 renderer 要一起改 | EXTENDING.md |
 | 聽懂使用者的話 | `packages/assistant/`、各功能的 `feature.js`（`guide` 與 `tools`） | [ASSISTANT.md](ASSISTANT.md) |
 | 某個功能的行為 | `features/<名稱>/model.js` | ASSISTANT.md |
+| 給網站用的小幫手 | `apps/embed/assistant-widget.js`；打包在 `tools/package-assistant.mjs`。介面 v1 不能改，也不要加入任何網站專屬的內容 | [ASSISTANT-WIDGET.md](ASSISTANT-WIDGET.md) |
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
 | 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 | 食物、玩具 | `character/packs/equipment.food.json`、`equipment.toys.json` | EXTENDING.md |
@@ -71,6 +74,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `npm.cmd run smoke` | 3D 真的有畫出來 | 改到繪製或外殼 |
 | `npm.cmd run smoke:bubble` | 泡泡在各種大小、位置都完整，約半分鐘 | 改到泡泡、視窗大小或說的話變長 |
 | `npm.cmd run smoke:play` | 跟隨、餵食、丟球、摸頭，用假的滑鼠座標，約一分鐘 | 改到互動、走動或外殼 |
+| `node ../../tests/assistant-widget-browser.mjs` | 網站小幫手與嵌入寵物，用真的瀏覽器，約半分鐘 | 改到 `apps/embed/`、`packages/ui/`、2D 繪製或 `Avatar` |
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。金鑰放 `MODEL_API_KEY`，免費服務加 `EVAL_ROUNDS=1`、`EVAL_PARALLEL=1`（見 ASSISTANT.md） | 改到提示詞或工具說明 |
 
@@ -104,6 +108,7 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 - **Electron 45 的 `clipboard.readText()` 回傳 Promise**，要 `await`。
 - **GitHub 的註記一則最多 4096 字元**，超過會被切掉。Intel 的 Mac 主機沒有顯示卡，不能測 3D 與互動。
 - **Outlook 只能在它開著時讀**，不會替使用者啟動。測試時不要印出會議內容。
+- **`smoke:assistant` 在快到午夜時會失敗**（23:58 在 `#badge` 那行失敗，0.10.2 也一樣，過了午夜就通過；確切原因還沒查）。遇到時換個時間再跑。
 - **大型 iCal** 在主程序解析，計算途中要定期讓出（`breathe()`），不然嘟嚕會卡住。
 
 還沒找到原因的現象（各只出現過一次）：

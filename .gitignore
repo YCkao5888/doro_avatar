@@ -1,5 +1,6 @@
 node_modules/
 apps/desktop-pet/dist/
+apps/embed/dist/
 *.log
 .DS_Store
 Thumbs.db

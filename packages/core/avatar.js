@@ -117,6 +117,9 @@ export class Avatar extends EventTarget {
   // ---------- speech ----------
   say(text, ms = 2500 + String(text).length * 120) { this._emit('speech', { text, ms }); }
 
+  /** Stop the timers of a running action or temporary expression, when the avatar is no longer used. */
+  dispose() { clearTimeout(this._actTimer); clearTimeout(this._exprTimer); }
+
   // ---------- persistence ----------
   /** Serializable customization (what differs per user/install). */
   snapshot() {

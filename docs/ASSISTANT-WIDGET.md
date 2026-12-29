@@ -1,0 +1,66 @@
+# 網站小幫手
+
+讓任何網站選用嘟嚕當作自己的小幫手入口：角色站在網站指定的位置，被點到時通知網站，並依網站的指示換表情、說短句。選單、問答、教學、權限與文字都由網站負責，角色不知道自己在哪個網站。
+
+和 `apps/embed/pet-widget.js` 的差別：那是會自己走動、可以拖曳的寵物；小幫手固定在容器裡，不走動、不拖曳、不跟著滑鼠、不說隨機台詞，也不讀取桌寵的造型。只有 2D。
+
+> **先確認授權**：[LICENSE](../LICENSE) 不允許未經書面同意的商業使用、對外架設與提供第三人使用。技術上能放進去，不代表可以上線。
+
+## 使用
+
+```js
+const mod = await import(entryUrl);            // 主站同源的 assistant-widget.js
+if (mod.apiVersion !== 1) throw new Error('Unsupported avatar API');
+const pet = await mod.mountAssistant({
+  container,                                   // 專用的空白 div，要有寬和高
+  onActivate: () => openHostMenu(),
+});
+pet.setState('thinking');
+pet.say('想問問題，還是看示範？');
+pet.destroy();
+```
+
+| 介面（v1） | 說明 |
+|---|---|
+| `apiVersion` | 數字 `1` |
+| `mountAssistant({ container, onActivate })` | 角色畫好才 resolve。參數不對、缺檔或畫不出來會 reject，並清掉已經建立的東西 |
+| `onActivate()` | 點擊、觸控、Enter、空白鍵各觸發一次；連點兩下、按住 Enter 都只算一次。沒有參數 |
+| `setState(狀態)` | `idle`、`thinking`、`success`、`error`、`guiding`；其他值當作 `idle`。會維持到下一次呼叫，做完請設回 `idle` |
+| `say(文字)` | 純文字短句，不解讀 HTML。約 2.5 秒加每字 0.12 秒後消失；新的取代舊的，空字串只收起 |
+| `destroy()` | 移除全部節點、計時器、監聽與觀察器，可重複呼叫；之後呼叫其他方法沒有作用 |
+
+v1 的名稱與意義不改。要改到不相容時，另出 `apiVersion` 2，並保留 v1。
+
+各狀態用的是現有的表情與動作，對照表在 `apps/embed/assistant-widget.js` 的 `STATES`；角色沒有那個動作時退回待機。
+
+## 放進網站
+
+- **容器**：建議 132×144 px；要改大小時維持差不多的比例。整個容器都是可以點的範圍，所以不要留太大。位置與 `z-index` 由網站決定。
+- **留白**：提示寬最多 260 px，出現在容器上方 8 px，左右自動避開視窗邊緣；上方放不下時改到下方。兩行約 60 px 高，加上間距請在容器上方留 80 px。容器和上層不要設 `overflow: hidden`，動作時左右也可能超出約 5 px。
+- **焦點**：按鈕在 Shadow DOM 裡，所以 `container.querySelector('button')` 找不到。開選單前記下 `document.activeElement`，關閉後對它呼叫 `focus()`，或直接用 `container.firstElementChild.focus()`。
+- **點外面就關閉的選單**：啟動角色的那次點擊也會傳到 `document`。判斷時排除 `container.contains(event.target)`，否則選單會一開就關。
+- **載入太久**：介面沒有取消或逾時。網站若等不及先放棄，要在它稍後完成時呼叫 `destroy()`。角色載入失敗時，網站要有自己的普通按鈕。
+- **CSP**：`script-src 'self'; connect-src 'self'` 就夠，不需要 `unsafe-inline`、`unsafe-eval`，也不需要圖片或字型來源。
+- **瀏覽器**：需要 ES module、Shadow DOM、`adoptedStyleSheets`、`Object.hasOwn`，大約是 Chrome／Edge 93、Firefox 101、Safari 16.4 以後。
+- **減少動態效果**：跟著系統設定，開啟時只換表情、不播動作。
+- **傳進來的內容**：只傳預先寫好、沒有個資的短句。介面約定不是安全沙箱：這是在同一頁執行的程式碼，請只用核對過雜湊的固定版本。
+
+## 打包
+
+```powershell
+node tools/package-assistant.mjs
+```
+
+需要 Node.js 22.12 以上，不用安裝套件。產出 `apps/embed/dist/doro-assistant-<版本>/`（不進版本庫），根目錄的 `assistant-widget.js` 是入口。整個資料夾可以搬到任何路徑，不會再讀這個 repo、CDN 或桌寵。相同的原始碼會產生完全相同的檔案；`SHA256SUMS` 可用 `sha256sum -c SHA256SUMS` 核對。
+
+- 請保留資料夾內的結構與聲明檔，不要再經過打包工具：`view.js` 裡有一段用不到的 3D 動態載入，打包工具會找不到它。
+- 伺服器要以 `text/javascript` 提供 `.js`、`application/json` 提供 `.json`。
+- 換版本時換資料夾名稱，不要覆蓋舊的，瀏覽器快取才不會混用兩版。
+
+## 示範與測試
+
+- 示範頁：`apps/embed/assistant-demo.html`，用 `serve.ps1` 開 http://localhost:5173/apps/embed/assistant-demo.html。
+- `node --test tests/assistant-widget.test.mjs`：套件內容、雜湊、匯入沒有副作用（包含在 `npm test`）。
+- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約半分鐘。預設用 Edge，`BROWSER` 可換成其他 Chromium。
+
+還沒驗證：Firefox、Safari、實體手機、螢幕報讀軟體。
