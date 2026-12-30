@@ -8,11 +8,14 @@
 //   tilt     body roll, degrees (positive = clockwise on screen)
 //   turn     yaw, degrees (3D rotates; 2D fakes it)
 //   pitch    forward lean, degrees
+//   lean     lean towards where it faces, degrees (2D rolls, 3D pitches)
 //   spin     extra yaw for spinning, degrees
 //   armL/R   arm raise, degrees (0 = hanging, 180 = straight up)
 //   legL/R   leg lift, degrees
 //   tail     tail swing, degrees
 //   gill     gill flutter, -1..1
+//   pointL/R 0..1, arm stretched out towards `aim`
+//   aim      where it points, degrees (0 = down, 90 = sideways, 180 = up); Animator.pointAt() takes over
 //   holdL/R  0..1, hand on the side of the head (ignored while holding an item)
 //   sway     hat and held items, degrees (positive = clockwise)
 //   lookX/Y  gaze, -1..1 (right / up)
@@ -21,7 +24,7 @@
 // so actions only need the main poses. `physics: false` switches springs and gaze off.
 
 export const POSE_DEFAULTS = {
-  x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, spin: 0,
+  x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, lean: 0, spin: 0, pointL: 0, pointR: 0, aim: 90,
   armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0, sway: 0, lookX: 0, lookY: 0,
 };
 const PARAMS = Object.keys(POSE_DEFAULTS);
@@ -194,6 +197,30 @@ class Gaze {
   get moving() { return Math.abs(this.x.x - this.x.goal) + Math.abs(this.y.x - this.y.goal) > 0.03; }
 }
 
+/** Arm and eyes towards something the character points at, while the action points at all (pointL / pointR). */
+class Aim {
+  constructor() { this.arm = new Spring(1.8, 1); this.to = null; }
+
+  apply(pose, now, facing, smooth) {
+    const share = Math.min(1, Math.max(pose.pointL, pose.pointR) / 0.8), dt = (now - this.now) / 1000;
+    this.now = now;
+    if (!(share > 0)) { this.on = false; return; }
+    let angle = pose.aim;
+    if (this.to) {
+      angle = Math.atan2(this.to.x * facing, -this.to.y) * 180 / Math.PI;
+      if (angle < 0) angle = this.to.y > 0 ? 180 : 0; // behind it: straight up or down
+      angle = Math.max(AIM[0], Math.min(AIM[1], angle));
+    }
+    if (smooth && this.on && dt >= 0 && dt <= PAUSE) angle = this.arm.step(angle, dt); else this.arm.rest(angle);
+    this.on = true; pose.aim = angle;
+    const look = this.to || { x: facing, y: 0 };
+    pose.lookX = lerp(pose.lookX, look.x, share); pose.lookY = lerp(pose.lookY, look.y, share);
+  }
+
+  get moving() { return !!this.on && Math.abs(this.arm.x - this.arm.goal) > 0.5; }
+}
+const AIM = [20, 150]; // the short arm stays off the belly and the face
+
 // eyelids, ms: half shut, shut, half shut
 const BLINK = { lazy: [50, 90, 90], other: [60, 120, 100] };
 
@@ -207,7 +234,7 @@ export class Animator {
     this.avatar = avatar;
     this.blendMs = blendMs;
     this.physics = physics; // false: poses depend on the time alone (screenshots)
-    this.swing = new Swing(); this.gaze = new Gaze();
+    this.swing = new Swing(); this.gaze = new Gaze(); this.aim = new Aim();
     this.base = this.last = { ...POSE_DEFAULTS };
     this.from = null;
     this.blendLeft = 0; // share of the previous action still in the pose, 1..0
@@ -241,14 +268,18 @@ export class Animator {
     this.base = pose; // the next action blends from here, without the springs
     this.last = pose = { ...pose };
     if (this.physics) { this.swing.apply(pose, now); this.gaze.apply(pose, now, act?.look !== false); }
+    this.aim.apply(pose, now, av.facing, this.physics);
     return pose;
   }
 
   /** Something to look at, from the character (x right, y up; 1 = full turn, may be more); null = nothing. May be called as often as you like. */
   lookAt(x, y, now = performance.now()) { this.gaze.target(x, y, now); }
 
+  /** Direction of what an action like `point` points at, from the shoulder (x right, y up); null = straight ahead. The host turns it with setFacing(). */
+  pointAt(x, y) { const d = Math.hypot(x, y); this.aim.to = x != null && d > 0 ? { x: x / d, y: y / d } : null; }
+
   /** True while springs or gaze are still moving: draw at full rate. */
-  get lively() { return this.physics && (this.swing.moving || this.gaze.moving); }
+  get lively() { return this.physics && (this.swing.moving || this.gaze.moving || this.aim.moving); }
 
   /** Eyelids of a blink: false, or [left, right] with 0 open, 1 half shut, 2 shut. */
   blinking(now = performance.now()) {

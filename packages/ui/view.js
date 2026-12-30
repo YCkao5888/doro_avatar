@@ -95,6 +95,16 @@ export class AvatarView {
     this.animator.lookAt((x - r.left - r.width / 2) / (r.width || 1), (r.top + r.height * 0.55 - y) / (r.height || 1));
   }
 
+  /**
+   * What an action like `point` points at, in page coordinates; null = straight ahead. Follows only when called again.
+   * Turn the character to that side with avatar.setFacing() first.
+   */
+  pointAt(x, y) {
+    if (!this.renderer || !Number.isFinite(x) || !Number.isFinite(y)) return this.animator.pointAt(null);
+    const [sx, sy] = this.renderer.shoulder();
+    this.animator.pointAt(x - sx, sy - y);
+  }
+
   /** Measure and draw anew with the next frame, e.g. after the container was hidden (nothing can be measured then). */
   refresh() { if (this.renderer) this.renderer._dirty = true; }
 

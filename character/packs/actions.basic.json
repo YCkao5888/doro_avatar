@@ -19,6 +19,24 @@
       { "t": 1,    "y": 0,    "squash": 0.97, "legL": 28, "legR": 0,  "tilt": -4, "tail": 15,  "armL": 22, "armR": 2,  "gill": -0.5 }
     ]
   },
+  "run": {
+    "name": "跑步", "duration": 0.44, "loop": true, "move": 2.4,
+    "keys": [
+      { "t": 0,    "y": 0,    "squash": 0.93, "legL": 48, "legR": 0,  "lean": 9,  "tilt": -3, "tail": 20,  "armL": 58, "armR": 8,  "gill": -0.8 },
+      { "t": 0.25, "y": 0.17, "squash": 1.05, "lean": 12 },
+      { "t": 0.5,  "y": 0,    "squash": 0.93, "legL": 0,  "legR": 48, "lean": 9,  "tilt": 3,  "tail": -20, "armL": 8,  "armR": 58, "gill": 0.8 },
+      { "t": 0.75, "y": 0.17, "squash": 1.05, "lean": 12 },
+      { "t": 1,    "y": 0,    "squash": 0.93, "legL": 48, "legR": 0,  "lean": 9,  "tilt": -3, "tail": 20,  "armL": 58, "armR": 8,  "gill": -0.8 }
+    ]
+  },
+  "point": {
+    "name": "指東西", "duration": 1.2, "loop": true, "look": false,
+    "keys": [
+      { "t": 0,   "pointR": 1,    "armL": 8,  "lean": 4, "squash": 1,    "gill": -0.2, "tail": 5 },
+      { "t": 0.5, "pointR": 0.88, "armL": 14, "lean": 2, "squash": 1.02, "gill": 0.4,  "tail": -5 },
+      { "t": 1,   "pointR": 1,    "armL": 8,  "lean": 4, "squash": 1,    "gill": -0.2, "tail": 5 }
+    ]
+  },
   "jump": {
     "name": "跳躍", "duration": 0.9, "loop": false,
     "keys": [

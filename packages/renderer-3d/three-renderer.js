@@ -667,6 +667,13 @@ export class ThreeRenderer {
     this._frameCamera();
   }
 
+  /** Where the arm that points starts, in page coordinates (like clientX / clientY), standing still. */
+  shoulder() {
+    const { body, facing } = this.avatar, L = layout3D(body), r = this.renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector3(facing * L.shoulder[0], L.cy + L.shoulder[1], L.shoulder[2]).multiplyScalar(body.scale).project(this.camera);
+    return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];
+  }
+
   /** Highest visible point above the character, in units: the top of the canvas or of the window. */
   _airLimit() {
     if (!this._view) return Infinity;
@@ -692,7 +699,7 @@ export class ThreeRenderer {
     });
     for (const [id, act] of Object.entries(av.character.actions)) {
       const low = airRoom(act, 0, -Infinity); let top = 0; // highest point apart from the jump itself
-      for (let i = 0; i < 12; i++) for (const yaw of id === 'walk' ? [-WALK_YAW, WALK_YAW] : [0]) {
+      for (let i = 0; i < 12; i++) for (const yaw of act.move ? [-WALK_YAW, WALK_YAW] : [0]) {
         const P = samplePose(act, i / 12 * act.duration);
         this._placeBody(P, P.y * low, P.squash > 1 ? 1 + (P.squash - 1) * low : P.squash, yaw);
         this.parts.root.updateMatrixWorld(true);
@@ -1142,6 +1149,7 @@ export class ThreeRenderer {
 
   /** Body, head item, feet and arms of a pose; y and sy: height and stretch as shown. */
   _placeBody(P, y, sy, yaw) {
+    if (P.lean) P = { ...P, pitch: P.pitch + P.lean };
     const Pt = this.parts, s = this.avatar.body.scale, sx = 1 + (1 - sy) * 0.8;
     Pt.root.position.set(P.x * s, y * s, 0);
     Pt.root.scale.set(sx * s, sy * s, sx * s);
@@ -1163,8 +1171,12 @@ export class ThreeRenderer {
     // easing by elapsed time, so it looks the same at any frame rate
     const steps = this._last == null ? 1 : Math.max(0, Math.min(15, (now - this._last) * 0.06)); this._last = now;
     const follow = k => 1 - (1 - k) ** steps;
-    const av = this.avatar, P = this.animator.pose(now), Pt = this.parts, s = av.body.scale;
+    const av = this.avatar, P = { ...this.animator.pose(now) }, Pt = this.parts, s = av.body.scale;
     this._updateFace(now);
+    // 2D mirrors the drawing; here the arm on the side it faces points
+    const point = P.pointR;
+    this._side = point > 0.02 && this._side != null ? this._side + (av.facing - this._side) * follow(0.12) : av.facing;
+    P.pointR = point * (1 + this._side) / 2; P.pointL = Math.max(P.pointL, point * (1 - this._side) / 2);
 
     const [y, sy] = this.airScale.apply(P, av.actionStartedAt, () => { // once per action
       this._limit = this._airLimit();
@@ -1174,7 +1186,7 @@ export class ThreeRenderer {
     }, now);
     const sx = 1 + (1 - sy) * 0.8;
     this._updateEffect(now, y, sy);
-    const wantYaw = av.action === 'walk' ? av.facing * WALK_YAW : 0;
+    const wantYaw = av.character.actions[av.action]?.move ? av.facing * WALK_YAW : 0;
     this._yaw += (wantYaw - this._yaw) * follow(0.12);
     this._placeBody(P, y, sy, this._yaw);
     // a lifted foot also moves forward, so it stays visible under the belly

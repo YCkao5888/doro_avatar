@@ -11,7 +11,7 @@ import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'lifecycle', 'walk', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'lifecycle', 'walk', 'point', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
   const runs = await Promise.all(GROUPS.map(g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
@@ -50,6 +50,8 @@ const web = await serve(site, true), old = await serve(REPO, false), url = s => 
 
 const profile = path.join(tmp, 'profile'), exe = process.env.BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const child = spawn(exe, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
+
+setTimeout(() => { console.log(`失敗  ${only} 超過 100 秒沒有做完`); child.kill(); process.exit(1); }, 100000).unref(); // e.g. a goTo() that never answers
 
 // counts what a page leaves running
 const SPY = `(() => {
@@ -232,6 +234,38 @@ try {
   await mount('box', 'walk: true'); const t0 = Date.now(), there = await ev('pets.box.goTo(a)');
   same('減少動態效果時直接出現', [there, Date.now() - t0 < 400, (await good('a')).beside], [true, true, true]); await shot('walk-reduced');
   await ev('pets.box.goTo(null)'); same('直接回來', await at(), home); await ev('pets.box.destroy()');
+  } else if (only === 'point') {
+  console.log('— 跑步與指東西');
+  await ev(`window.put = (id, x, y, w, h) => { let e = document.getElementById(id); if (!e) { e = document.createElement('i'); e.id = id; document.body.append(e); } Object.assign(e.style, { position: 'fixed', display: 'block', background: '#bcd', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); return e; }; under.style.display = 'none';
+    document.body.insertAdjacentHTML('beforeend', '<p id="text">first line of it\\nsecond line here\\nthird line\\nfourth line</p>');
+    text.style.cssText = 'position:fixed;margin:0;left:60px;top:120px;width:300px;font:16px/28px sans-serif;white-space:pre';
+    window.line = n => { const t = text.firstChild, s = t.data.split('\\n'), a = s.slice(0, n).join(' ').length + (n ? 1 : 0), r = document.createRange(); r.setStart(t, a); r.setEnd(t, a + s[n].length); return r; };
+    // from the shoulder through the hand: how far it passes from the middle of the nearest part of the target, in degrees
+    window.miss = goal => { const root = ${R}, arm = root.querySelector('[data-part=armR]').getScreenCTM(), hand = root.querySelector('[data-part=handRAnchor]').getScreenCTM(), g = goal.getBoundingClientRect(), dir = root.querySelector('[data-part=root]').getScreenCTM().a < 0 ? -1 : 1;
+      const near = (v, a, b) => { const i = Math.min(16, (b - a) / 2); return Math.max(a + i, Math.min(b - i, v)); }, x = near(arm.e + dir * 24, g.left, g.right), y = near(arm.f, g.top, g.bottom);
+      const d = (Math.atan2(hand.f - arm.f, hand.e - arm.e) - Math.atan2(y - arm.f, x - arm.e)) * 180 / Math.PI; return Math.round(Math.abs((d + 540) % 360 - 180)); };
+    window.ring = goal => { const m = ${R}.querySelector('.mark'), r = m.getBoundingClientRect(), g = goal.getBoundingClientRect(); return getComputedStyle(m).display === 'none' ? null : [g.left - r.left, g.top - r.top, r.right - g.right, r.bottom - g.bottom].map(Math.round); }; 1`);
+  await mount('box', 'walk: true, mark: true');
+  const lift = async () => { let top = 0; for (let i = 0; i < 30; i++) { await sleep(20); top = Math.max(top, await ev(`0 - ${R}.querySelector('[data-part=root]').getAttribute('transform').split(/[,)]/)[1]`)); } return top; };
+  await ev(`put('a', 560, 330, 60, 30); window.trip = pets.box.goTo(a); 1`); const slow = await lift(); await ev('trip'); await ev('pets.box.goTo(null)');
+  await ev(`put('a', 900, 10, 60, 30); window.trip = pets.box.goTo(a); 1`); const quick = await lift(); await shot('run'); same('路上沒有標示框', await ev('ring(a)'), null); await ev('trip');
+  check('近的用走，遠的用跑', slow > 0 && slow < 4 && quick > 5, { slow, quick });
+  for (const [name, ...r] of [['左上的按鈕', 20, 20, 60, 30], ['右邊的按鈕', 880, 300, 80, 30], ['中間的按鈕', 500, 200, 80, 30], ['底部的按鈕', 500, 560, 80, 30], ['整排寬、在上方', 10, 60, 960, 30], ['整排寬、在下方', 10, 540, 960, 30]]) {
+    await ev(`put('a', ${r})`); await ev('pets.box.goTo(a)'); await sleep(1500); await shot(`point-${r.join('-')}`);
+    const off = await ev('miss(a)'); check(`手對準${name}`, off <= (r[2] > 900 ? 35 : 12), off); // straight up is held off the face
+    same('　標示框圍住它', await ev('ring(a)'), [5, 5, 5, 5]);
+  }
+  await ev(`put('a', 500, 200, 80, 30)`); await ev('pets.box.goTo(a)'); await ev(`put('a', 480, 260, 80, 30)`); await sleep(1200); check('目標移動後仍對準', await ev('miss(a)') <= 12, await ev('miss(a)')); same('　標示框跟著', await ev('ring(a)'), [5, 5, 5, 5]);
+  await mouse(520, 275); same('標示框不擋點擊', await ev(`document.elementFromPoint(520, 275).id`), 'a');
+  await ev(`a.style.display = 'none'`);
+  for (const n of [0, 1, 3]) { const ok = await ev(`pets.box.goTo(window.row = line(${n}))`); await sleep(1300); await shot(`line-${n}`); same(`指第 ${n + 1} 行`, [ok, await ev('ring(row)'), await ev('miss(row)') <= 12], [true, [5, 5, 5, 5], true]); }
+  await ev('text.textContent = ""'); await until('回家', () => ev(`box.firstChild.style.length === 0`), 6000); same('那行字消失時走回原位，標示框收起', await ev('ring(box)'), null);
+  await ev(`put('a', 500, 200, 80, 30)`); await ev('pets.box.goTo(a)'); await ev('pets.box.destroy()'); same('卸載乾淨', [await ev('box.childNodes.length'), await ev('__left()')], [0, before]);
+  await mount('box', 'walk: true'); await ev('pets.box.goTo(a)'); await sleep(200); same('沒有要求時不畫標示框', await ev('ring(a)'), null); await ev('pets.box.destroy()');
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await mount('box', 'walk: true, mark: true'); await ev('pets.box.goTo(a)'); await sleep(100); await shot('point-reduced');
+  same('減少動態效果時仍然指著', [await ev('miss(a)') <= 12, await ev('ring(a)'), await moves()], [true, [5, 5, 5, 5], false]); await ev('pets.box.destroy()');
+
   } else if (only === 'calm') {
   console.log('— 減少動態效果');
   const motion = value => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
@@ -261,6 +295,11 @@ try {
   await mouse(...at); same('啟動次數', await ev(`document.getElementById('count').textContent`), '1');
   await ev(`document.getElementById('tour').click()`); await until('教學走到日期', () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent === '先在這裡選日期'`), 8000); await sleep(200); await shot('demo-tour');
   await until('教學走到送出', () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent === '再按這裡送出'`), 8000); await until('教學結束', () => ev(`!helper.firstChild.style.length`), 9000); check('示範教學走完並回原位', true);
+  const say = () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent`), framed = goal => ev(`(() => { const m = helper.firstChild.shadowRoot.querySelector('.mark').getBoundingClientRect(), g = ${goal}.getBoundingClientRect(); return Math.round(g.top - m.top); })()`);
+  await ev(`document.getElementById('press').click()`); await until('按這個按鈕', async () => await say() === '按這個按鈕', 8000); await sleep(600); same('指按鈕', await framed(`document.getElementById('preview')`), 5); await shot('demo-press');
+  await ev(`document.getElementById('read').click()`); await until('看這一行', async () => await say() === '現在看這一行', 8000); await sleep(600);
+  const row = await ev(`(() => { const m = helper.firstChild.shadowRoot.querySelector('.mark').getBoundingClientRect(), g = document.getElementById('lines').getBoundingClientRect(); return [m.height < 45, Math.abs(m.top + m.height / 2 - g.top - g.height / 2) < 3]; })()`); same('指文字的第二行', row, [true, true]); await shot('demo-read');
+  await ev('document.getElementById("home").click()'); await until('回原位', () => ev(`!helper.firstChild.style.length`), 8000);
   await ev(`document.getElementById('destroy').click()`); const empty = await ev('helper.childNodes.length');
   await ev(`document.getElementById('mount').click()`); await until('重新掛載', () => ev(`!!helper.firstChild?.shadowRoot.querySelector('button')`));
   await mouse(...at); same('卸載與重新掛載', [empty, await ev(`document.getElementById('count').textContent`)], [0, '2']);

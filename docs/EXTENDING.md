@@ -40,9 +40,11 @@
 ```
 
 - `t` 是 0–1 的進度；每個參數各自在有定義的影格之間平滑插值，不必每格都寫。
-- `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒）。
-- 姿勢參數：`x, y, squash, tilt, turn, pitch, spin, armL, armR, legL, legR, tail, gill, holdL, holdR, sway`（說明見 `animation.js` 開頭）。
+- `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒），有寫的動作在 3D 會轉向前進的方向。
+- 姿勢參數：`x, y, squash, tilt, turn, pitch, lean, spin, pointL, pointR, aim, armL, armR, legL, legR, tail, gill, holdL, holdR, sway`（說明見 `animation.js` 開頭）。
 - `holdL` / `holdR`（0–1，預設 0）：把手貼到頭側。位置由 `core/body-shape.js` 依身形計算，任何胖瘦、手長都會貼住且不遮眼；該手拿著物品時自動忽略。
+- `lean`：往面對的方向前傾（2D 傾斜、3D 前彎），走路或跑步用這個，不要用 `tilt`。
+- `pointL` / `pointR`（0–1）：手伸直指向 `aim`（0 = 下、90 = 旁邊、180 = 上），眼睛也看過去；寫 `pointR` 就好，朝左時 2D 會鏡射、3D 會換手。程式用 `avatar.setFacing()` 轉向，再用 `view.pointAt(x, y)`（頁面座標）指定目標，這時角度限制在 20 到 150 度，以免手擋住臉。手上拿著傘、看板、旗時只會平舉。
 - `fps`（選填）：有開省電（`maxFps`）的頁面播放這個動作時的更新率，慢動作用低一點（閒置 30、睡覺 15）；動作速度不變。
 - 跳躍的 `y` 會依畫面上方剩餘空間等比縮小，角色與頭飾不會超出畫面，不必為小視窗另做動作。
 - `loopRange: [a, b]`（可省略，0 <= a < b <= 1）：循環播放時，起手只播一次，之後只重複 a 到 b。兩端的姿勢要相同才不會跳動；非循環播放時忽略。

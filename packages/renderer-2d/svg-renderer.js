@@ -86,6 +86,13 @@ export class SvgRenderer {
     return { w, h };
   }
 
+  /** Where the arm that points starts, in page coordinates (like clientX / clientY), standing still. */
+  shoulder() {
+    const r = this.svg.getBoundingClientRect(), [x, y, w, h] = (this.svg.getAttribute('viewBox') || '0 0 1 1').split(' ').map(Number), k = Math.min(r.width / w, r.height / h);
+    const s = this.avatar.body.scale * U, L = bodyLayout(this.avatar.body);
+    return [r.left + r.width / 2 + (this.avatar.facing * L.shoulder[0] * s - x - w / 2) * k, r.top + r.height / 2 + (-(L.cy + L.shoulder[1]) * s - y - h / 2) * k];
+  }
+
   /** Letters stay on their board: <text data-fit="width height"> (px), centered where one line would be. */
   _fitTexts() {
     for (const el of this.svg.querySelectorAll('text[data-fit]')) {
@@ -309,7 +316,7 @@ export class SvgRenderer {
       if (key !== this._faceKey) { this._faceKey = key; this.parts.face.innerHTML = faceSVG(face, this._faceOpts(blink)); }
     }
     if (this._dirty) this.build();
-    const P = this.animator.pose(now), L = this.L, s = av.body.scale, P_ = this.parts;
+    const pose = this.animator.pose(now), P = { ...pose, tilt: pose.tilt + pose.lean }, L = this.L, s = av.body.scale, P_ = this.parts;
 
     // yaw: 2D fakes turning by squeezing horizontally; facing flips while walking
     const yaw = (P.turn + P.spin) * Math.PI / 180;

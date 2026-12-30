@@ -15,6 +15,7 @@ const pet = await mod.mountAssistant({
   container,                                   // 專用的空白 div，要有寬和高
   onActivate: () => openHostMenu(),
   walk: true,                                  // 可以走動指引；不寫就固定在原位
+  mark: true,                                  // 指引時在目標外圍畫框；不寫就不畫
 });
 pet.setState('thinking');
 pet.say('想問問題，還是看示範？');
@@ -24,11 +25,11 @@ pet.destroy();
 | 介面（v1） | 說明 |
 |---|---|
 | `apiVersion` | 數字 `1` |
-| `mountAssistant({ container, onActivate, walk })` | 角色畫好才 resolve。參數不對、缺檔或畫不出來會 reject，並清掉已經建立的東西 |
+| `mountAssistant({ container, onActivate, walk, mark })` | 角色畫好才 resolve。參數不對、缺檔或畫不出來會 reject，並清掉已經建立的東西 |
 | `onActivate()` | 點擊、觸控、Enter、空白鍵各觸發一次；連點兩下、按住 Enter 都只算一次。沒有參數 |
 | `setState(狀態)` | `idle`、`thinking`、`success`、`error`、`guiding`；其他值當作 `idle`。會維持到下一次呼叫，做完請設回 `idle` |
 | `say(文字)` | 純文字短句，不解讀 HTML。約 2.5 秒加每字 0.12 秒後消失；新的取代舊的，空字串只收起 |
-| `goTo(元素)` | 走到頁面上的元素旁邊，見下方「走動指引」。0.12.0 起 |
+| `goTo(目標)` | 走到頁面上的元素或一段文字旁邊並指著它，見下方「走動指引」。0.12.0 起；文字範圍與 `mark` 從 0.13.0 起 |
 | `setWalk(true 或 false)` | 執行中切換能不能走動；關閉時走回原位。0.12.0 起 |
 | `destroy()` | 移除全部節點、計時器、監聽與觀察器，可重複呼叫；之後呼叫其他方法沒有作用 |
 
@@ -44,15 +45,30 @@ if (await pet.goTo(field)) pet.say('在這裡選日期');
 await pet.goTo(null);                          // 走回原位
 ```
 
-- 牠只在 `goTo()` 時離開容器，平常不會散步。到了之後面向目標，狀態變成 `guiding`；離開時恢復 `idle`。
-- 走到了回傳 `true`。沒有開啟走動、目標在畫面外超過 1 秒、旁邊沒有空位、參數不是元素，或中途被另一次 `goTo()`、`setWalk(false)`、`destroy()` 取代，都回傳 `false`，不會 reject。**回傳 `false` 時網站仍要用自己的方式標示目標**，教學不能只靠角色。
+- 牠只在 `goTo()` 時離開容器，平常不會散步。距離超過 400 px 用跑的，較近用走的。到了之後手和眼睛對準目標，狀態變成 `guiding`；離開時恢復 `idle`。
+- 走到了回傳 `true`。沒有開啟走動、目標在畫面外超過 1 秒、旁邊沒有空位、參數不是元素也不是 `Range`，或中途被另一次 `goTo()`、`setWalk(false)`、`destroy()` 取代，都回傳 `false`，不會 reject。**回傳 `false` 時網站仍要用自己的方式標示目標**，教學不能只靠角色。
 - `goTo(null)` 是「回原位」，所以找不到元素時（`querySelector` 會得到 `null`）要先自己檢查。
+- 牠的手很短，按鈕或文字排得密時只看手勢不容易分辨，建議開啟 `mark`。框在走到之後才出現，離開時收起；不擋點擊，也不改動網頁的元素。框畫在容器的圖層，外緣比目標大 5 px。
 - 位置依序找左右兩側、上方、下方，不蓋住目標、不走出視窗，但**可能蓋到旁邊的其他元素**，那裡的點擊會變成啟動小幫手。做完請讓牠回去。
 - 目標移動或頁面捲動時會跟著。目標消失超過 1 秒就自己走回原位。
-- 元件只讀取元素的位置，不讀內容，也不會替使用者點擊或填寫。目標要在同一份文件裡，不支援 iframe 內的元素。
+- 元件只讀取元素的位置，不讀內容，也不會替使用者點擊或填寫。目標要在同一份文件裡，不支援 iframe 內的元素，也不支援輸入框（`textarea`、`input`）裡的某一行。
 - 固定或走動是網站的設定；要給使用者選擇時，開關與記住偏好都由網站負責。
 - 容器的 `z-index` 要高於頁面內容。原生 `<dialog>` 用 `showModal()` 開啟時會蓋住牠。
-- 開啟「減少動態效果」時不走路，直接出現在目標旁。
+- 開啟「減少動態效果」時不走也不跑，直接出現在目標旁，手勢和框照樣顯示。
+
+要指文字裡的某一行或某一句，傳入 `Range`；表格的一列、清單的一項直接傳元素：
+
+```js
+const node = paragraph.firstChild, text = '核對聯絡方式';     // 段落裡的文字節點
+const at = node.data.indexOf(text);
+if (at >= 0) {
+  const range = document.createRange();
+  range.setStart(node, at); range.setEnd(node, at + text.length);
+  await pet.goTo(range);
+}
+```
+
+請用文字內容決定範圍，不要用「第幾行」：視窗寬度或字級改變時，換行的位置會不同。範圍跨越多行時，框會圍住整塊。網頁重畫那段文字後範圍會失效，牠會走回原位，要重新建立再呼叫一次。
 
 ## 放進網站
 
@@ -82,6 +98,6 @@ node tools/package-assistant.mjs
 
 - 示範頁：`apps/embed/assistant-demo.html`，用 `serve.ps1` 開 http://localhost:5173/apps/embed/assistant-demo.html。
 - `node --test tests/assistant-widget.test.mjs`：套件內容、雜湊、匯入沒有副作用（包含在 `npm test`）。
-- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示、走動指引、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約半分鐘。預設用 Edge，`BROWSER` 可換成其他 Chromium。
+- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示、走動指引、跑步與指物、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約半分鐘。預設用 Edge，`BROWSER` 可換成其他 Chromium。
 
 還沒驗證：Firefox、Safari、實體手機、螢幕報讀軟體。

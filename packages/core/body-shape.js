@@ -191,6 +191,7 @@ const RAD = Math.PI / 180;
 const HOLD_LIFT = 0.09;   // hand center above the skin while touching the head
 const STRETCH = 2.1;      // longest arm, relative to armLength: only to reach the head
 const RAISE_STRETCH = 1.7; // a freely raised arm
+const POINT_STRETCH = 2.1; // an arm that points at something
 const SLIDE = 0.35;       // how far the shoulder may follow a hand that cannot reach
 
 /** Arm that puts the hand on the side of the face, whatever the body shape. */
@@ -220,18 +221,21 @@ function holdContact(L, body) {
 /**
  * Pose of one arm. `raise` is the armL/armR pose value, `hold` 0..1 pulls the
  * hand onto the head, `item` is the equipped item definition (or null).
- * `side` and the body's lean are only used to keep the hand above the floor.
+ * `side` and the body's lean keep the hand above the floor and a pointing arm on its target.
  * Returns values for the right side; mirror x and angle for the left:
  *   shoulder [x, y, z], angle (deg from hanging, outwards), lean (deg towards viewer), len
  */
-export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0 } = {}) {
-  const base = body.armLength, up = item?.orient === 'upright';
+export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0, aim = 90, pointL = 0, pointR = 0 } = {}) {
+  const base = body.armLength, up = item?.orient === 'upright', point = side > 0 ? pointR : pointL;
+  if (up) raise = lerp(raise, 100, point); // a sign or umbrella is held out, it does not aim
   let angle, len, lean;
   if (up) { angle = 62 + raise * 0.3; len = base * 0.72 / 0.27; lean = 8; }
   else {
     const t = smoothstep(60, 120, raise);
     angle = (raise <= 100 ? raise : 100 + (raise - 100) * 0.3) + 6;
     len = base * lerp(1, RAISE_STRETCH, t); lean = lerp(8, 15, t);
+    angle = lerp(angle, aim + side * tilt, Math.min(1, point / 0.8)); // below 1 the hand draws back, still on target
+    len = lerp(len, base * POINT_STRETCH, point); lean = lerp(lean, 12, point);
     // a hanging hand rests on the floor instead of going through it, also while the body leans
     const st = Math.sin(tilt * RAD), ct = Math.cos(tilt * RAD), sp = Math.sin(pitch * RAD), cp = Math.cos(pitch * RAD);
     const upright = (x, y, z) => (y * ct - x * st) * cp - z * sp;

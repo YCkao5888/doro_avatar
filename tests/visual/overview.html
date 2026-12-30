@@ -50,7 +50,7 @@ async function scanHands(){
         r2.frame(now);r2.svg.setAttribute('viewBox',`${-half*50} ${-top*50} ${half*100} ${(top-bottom)*50}`);
         const inv=r3.parts.tilt.matrixWorld.clone().invert();
         for(const[o,p]of pts){v.copy(p).applyMatrix4(o.matrixWorld).applyMatrix4(inv);const d=depth(v);dm=Math.max(dm,d);if(d>deep.d)Object.assign(deep,{d,act,p:k/N,at:v.toArray().map(n=>+n.toFixed(2))})}
-        if(act==='spin'||act==='walk')continue; // front view of the face only
+        if(act==='spin'||act==='walk'||act==='run')continue; // front view of the face only
         const L=r3.L,h3=[],h2=[];
         for(const[n,x,y]of[['右眼',L.eye[0],L.eye[1]],['左眼',-L.eye[0],L.eye[1]],['嘴',0,L.faceY-.12]]){
           const q=r3.parts.tilt.localToWorld(new THREE.Vector3(...surfacePoint(L,...surfaceAt(L,x,y)))),dir=q.sub(cam.position);ray.set(cam.position,dir.clone().normalize());ray.far=dir.length()-.02;if(ray.intersectObjects(meshes,false).length)h3.push(n);
@@ -123,7 +123,7 @@ for(const[i,c]of list.entries()){
   const frame=yaw=>{r2.frame(now);r2.svg.setAttribute('viewBox',`${-half*50} ${-top*50} ${half*100} ${(top-bottom)*50}`);if(r3._dirty)r3.build();r3._camGoal=null;
     const cam=r3.camera,cy=(top+bottom)/2,a=yaw*Math.PI/180,d=(top-bottom)/2/Math.tan(cam.fov*Math.PI/360);
     cam.position.set(Math.sin(a)*d,cy+d*.12,Math.cos(a)*d);cam.lookAt(0,cy,0);r3.frame(now);};
-  r3._yaw=0; for(let k=0;k<(c.action==='walk'?60:1);k++)frame(0);
+  r3._yaw=0; for(let k=0;k<(c.action==='walk'||c.action==='run'?60:1);k++)frame(0);
   for(let k=0;;k++){const t=r3.faceTextures.get(r3._faceWanted),e=av.currentExpression.effect;if(t&&r3.faceMesh.material.map===t&&(!e||r3.effectTextures.get(e)?.image?.naturalWidth))break;if(k>500)throw new Error('texture '+c.label);await sleep(10);frame(0);}
   const cell=document.createElement('div');cell.className='c';cell.innerHTML=`<b>${c.label}</b>`;
   frame(0);const svg=r2.svg.cloneNode(true);svg.innerHTML=r2.svg.innerHTML.replaceAll(r2.uid+'-',`c${i}-`);svg.style.cssText=`width:${W}px;height:${H}px;display:block;overflow:hidden`;cell.append(svg);
