@@ -246,9 +246,9 @@ try {
       const d = (Math.atan2(hand.f - arm.f, hand.e - arm.e) - Math.atan2(y - arm.f, x - arm.e)) * 180 / Math.PI; return Math.round(Math.abs((d + 540) % 360 - 180)); };
     window.ring = goal => { const m = ${R}.querySelector('.mark'), r = m.getBoundingClientRect(), g = goal.getBoundingClientRect(); return getComputedStyle(m).display === 'none' ? null : [g.left - r.left, g.top - r.top, r.right - g.right, r.bottom - g.bottom].map(Math.round); }; 1`);
   await mount('box', 'walk: true, mark: true');
-  const lift = async () => { let top = 0; for (let i = 0; i < 30; i++) { await sleep(20); top = Math.max(top, await ev(`0 - ${R}.querySelector('[data-part=root]').getAttribute('transform').split(/[,)]/)[1]`)); } return top; };
+  const lift = async (n = 30) => { let top = 0; for (let i = 0; i < n; i++) { await sleep(20); top = Math.max(top, await ev(`0 - ${R}.querySelector('[data-part=root]').getAttribute('transform').split(/[,)]/)[1]`)); } return top; };
   await ev(`put('a', 560, 330, 60, 30); window.trip = pets.box.goTo(a); 1`); const slow = await lift(); await ev('trip'); await ev('pets.box.goTo(null)');
-  await ev(`put('a', 900, 10, 60, 30); window.trip = pets.box.goTo(a); 1`); const quick = await lift(); await shot('run'); same('路上沒有標示框', await ev('ring(a)'), null); await ev('trip');
+  await ev(`put('a', 900, 10, 60, 30); window.trip = pets.box.goTo(a); 1`); const early = await lift(10); same('路上沒有標示框', await ev('ring(a)'), null); await shot('run'); const quick = Math.max(early, await lift(20)); await ev('trip'); // the frame first: the run takes about 1.2 s
   check('近的用走，遠的用跑', slow > 0 && slow < 4 && quick > 5, { slow, quick });
   for (const [name, ...r] of [['左上的按鈕', 20, 20, 60, 30], ['右邊的按鈕', 880, 300, 80, 30], ['中間的按鈕', 500, 200, 80, 30], ['底部的按鈕', 500, 560, 80, 30], ['整排寬、在上方', 10, 60, 960, 30], ['整排寬、在下方', 10, 540, 960, 30]]) {
     await ev(`put('a', ${r})`); await ev('pets.box.goTo(a)'); await sleep(1500); await shot(`point-${r.join('-')}`);
