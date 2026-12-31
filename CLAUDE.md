@@ -2,7 +2,7 @@
 
 Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D (Three.js) from the same JSON data, used as a studio editor, kiosk board, embeddable web pet and Electron desktop pet. The user writes in Traditional Chinese; UI text and docs are in Traditional Chinese.
 
-**Start with `docs/HANDOVER.md`**: current state, next steps, where to change what, tests, release steps and known pitfalls.
+**Start with `docs/HANDOVER.md`**: where to change what, tests, release steps and known pitfalls. `docs/STATUS.md` holds features, backlog, roadmap and verification; the `dev-workflow` skill (`.claude/skills/dev-workflow/SKILL.md`) holds the working steps.
 
 ## Run
 
@@ -23,9 +23,13 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 - Three.js is imported as bare `three` via an import map in each HTML page, pinned to 0.170.0: from a CDN in the web pages, from `packages/vendor/three/` in the desktop and VS Code pets.
 - Keep the character original. Do not add names, art or designs copied from existing franchises.
 
+## Resources
+
+The user works on the same computer. Run tests with `node tools/test.mjs changed` (Eco mode by default: few browsers, low priority, waits while the computer is busy) and one heavy job at a time. Ask before long, heavy runs that are not part of a release. Never stop processes you did not start. These limits are for development only and never go into the products.
+
 ## Process
 
-Evaluation and planning (`docs/plans/`) are agreed with the user first; development and testing then run through without asking. Every version updates `CHANGELOG.md` (user-facing, Traditional Chinese, shown in the pet's settings), bumps `apps/desktop-pet/package.json`, updates `docs/HANDOVER.md` (version, state, next steps) and any guide whose behaviour changed, and gets a commit and a `vX.Y.Z` tag. Work on `main`; use a short-lived `feature/` or `fix/` branch only for larger or uncertain changes.
+Evaluation and planning (`docs/plans/`) are agreed with the user first; development and testing then run through without asking. Every version updates `CHANGELOG.md` (user-facing, Traditional Chinese, shown in the pet's settings), bumps `apps/desktop-pet/package.json`, updates `docs/HANDOVER.md` (version, pitfalls) and `docs/STATUS.md` (features, backlog, verification) and any guide whose behaviour changed, and gets a commit and a `vX.Y.Z` tag. Work on `main`; use a short-lived `feature/` or `fix/` branch only for larger or uncertain changes.
 
 Documents: one topic lives in one place. `README.md` holds only the essentials, history belongs in `CHANGELOG.md`, `docs/archive/` and `artifacts/` are frozen. `npm test` fails when versions, links or paths are out of step (`tests/docs.test.mjs`); it cannot judge the wording, so reread what you touched.
 

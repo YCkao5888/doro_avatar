@@ -1,0 +1,20 @@
+{
+  "about": "每一組測試：何時跑、涵蓋哪些檔案（內容變了就要重測）。用 node tools/test.mjs 執行，結果自動記在 results.json。heavy 的只在指名或 all 時跑。",
+  "suites": [
+    { "id": "unit", "name": "單元測試與文件檢查", "kind": "功能", "when": "每次修改", "cwd": "apps/desktop-pet", "run": ["npm test"], "light": true, "timeout": 120,
+      "covers": ["apps", "packages", "features", "character", "docs", "tests", "tools", ".claude", "README.md", "CLAUDE.md", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"] },
+    { "id": "assistant", "name": "真的啟動桌寵操作一遍", "kind": "整合", "when": "改到桌寵或功能", "cwd": "apps/desktop-pet", "run": ["npm run smoke:assistant"], "timeout": 240,
+      "covers": ["apps/desktop-pet", "packages", "features", "character"] },
+    { "id": "3d", "name": "3D 真的有畫出來", "kind": "整合", "when": "改到繪製或外殼", "cwd": "apps/desktop-pet", "run": ["npm run smoke"], "timeout": 180,
+      "covers": ["apps/desktop-pet", "packages", "character"] },
+    { "id": "bubble", "name": "泡泡在各種大小、位置都完整", "kind": "回歸", "when": "改到泡泡、視窗大小或說的話變長", "cwd": "apps/desktop-pet", "run": ["npm run smoke:bubble"], "timeout": 240,
+      "covers": ["apps/desktop-pet", "packages/core", "packages/ui", "packages/renderer-2d", "packages/renderer-3d", "character"] },
+    { "id": "play", "name": "跟隨、餵食、丟球、摸頭（假的滑鼠座標）", "kind": "整合", "when": "改到互動、走動或外殼", "cwd": "apps/desktop-pet", "run": ["npm run smoke:play"], "timeout": 300,
+      "covers": ["apps/desktop-pet", "packages/core", "packages/ui", "packages/renderer-2d", "character"] },
+    { "id": "web", "name": "網站小幫手與嵌入寵物（真的 Edge）", "kind": "整合", "when": "改到嵌入、介面、2D 繪製、角色狀態或走跑指的動作", "cwd": ".", "run": ["node tests/assistant-widget-browser.mjs"], "timeout": 900,
+      "covers": ["apps/embed", "packages/core", "packages/ui", "packages/renderer-2d", "character", "tools/package-assistant.mjs", "tests/assistant-widget-browser.mjs"] },
+    { "id": "package", "name": "打包 Windows 版並操作一遍", "kind": "目標環境", "when": "每個版本", "cwd": "apps/desktop-pet", "heavy": true, "timeout": 1200,
+      "run": ["npx electron-builder --win dir --publish never", "node test/assistant.mjs \"dist/win-unpacked/Doro Pet.exe\""],
+      "covers": ["apps/desktop-pet", "packages", "features", "character"] }
+  ]
+}

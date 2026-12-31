@@ -1,0 +1,50 @@
+{
+  "web": {
+    "result": "PASS",
+    "time": "2026-12-31T12:15:55",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 179,
+    "files": "5c639eb71a389b6b"
+  },
+  "unit": {
+    "result": "PASS",
+    "time": "2026-12-31T12:19:16",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 4,
+    "files": "23bb5f5441882a3d"
+  },
+  "assistant": {
+    "result": "PASS",
+    "time": "2026-12-31T12:19:22",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 22,
+    "files": "0cec9ec9eafbd019"
+  },
+  "3d": {
+    "result": "PASS",
+    "time": "2026-12-31T12:19:47",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 14,
+    "files": "7abda9c42cde990b"
+  },
+  "bubble": {
+    "result": "PASS",
+    "time": "2026-12-31T12:22:00",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 37,
+    "files": "4c66788013c74697"
+  },
+  "play": {
+    "result": "PASS",
+    "time": "2026-12-31T12:20:48",
+    "version": "0.16.0",
+    "mode": "eco",
+    "seconds": 62,
+    "files": "bd290d9ed2284ee4"
+  }
+}

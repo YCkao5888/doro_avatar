@@ -1,19 +1,19 @@
 // The packaged website assistant in a real browser: its own static folder, a deep path, a strict CSP, and real
 // mouse, touch and key events. Then the older embed demo, which must work as before.
 //   node tests/assistant-widget-browser.mjs [folder for screenshots]
-// The groups run side by side, each in a browser of its own: half as many as there are cores, or JOBS=<number>. ONLY=<group> runs one of them.
+// The groups run side by side, each in a browser of its own: two at a time, or JOBS=<number>. ONLY=<group> runs one of them.
 // Uses Microsoft Edge; BROWSER=<executable> picks another Chromium.
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
 const GROUPS = ['start', 'states', 'near', 'look', 'play', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
-  const runs = {}, queue = [...GROUPS], jobs = Number(process.env.JOBS) || Math.max(2, availableParallelism() >> 1);
+  const runs = {}, queue = [...GROUPS], jobs = Number(process.env.JOBS) || 2;
   const run = g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
     let out = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });

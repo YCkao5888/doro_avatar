@@ -58,9 +58,9 @@ npm.cmd start
 | `apps/desktop-pet/`、`apps/vscode-pet/` | 電腦桌寵、VS Code 側邊欄桌寵 |
 | `apps/studio/`、`apps/gallery/` | 調整造型的工作室、圖鑑 |
 | `apps/kiosk/`、`apps/embed/` | 全螢幕互動看板、一行 `<script>` 嵌入網站的寵物、給網站用的小幫手 |
-| `tools/` | 打包小幫手、截圖、檢查個資 |
+| `tools/` | 打包小幫手、測試、開發總覽、截圖、檢查個資 |
 
-**文件**：[安裝與打包](docs/DESKTOP-PET.md)　·　[助理與模型設定](docs/ASSISTANT.md)　·　[網站小幫手](docs/ASSISTANT-WIDGET.md)　·　[新增表情與裝備](docs/EXTENDING.md)　·　[接手開發](docs/HANDOVER.md)　·　[協作規則](CONTRIBUTING.md)　·　[回報安全問題](SECURITY.md)
+**文件**：[安裝與打包](docs/DESKTOP-PET.md)　·　[助理與模型設定](docs/ASSISTANT.md)　·　[網站小幫手](docs/ASSISTANT-WIDGET.md)　·　[新增表情與裝備](docs/EXTENDING.md)　·　[接手開發](docs/HANDOVER.md)　·　[開發進度](docs/STATUS.md)　·　[協作規則](CONTRIBUTING.md)　·　[回報安全問題](SECURITY.md)
 
 ## 授權與免責聲明
 

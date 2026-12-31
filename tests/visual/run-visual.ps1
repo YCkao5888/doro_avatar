@@ -8,6 +8,7 @@
 # Cases run on the real GPU (d3d11, quality=high). Cases with "renderer": "soft" use
 # SwiftShader (quality=low). One Edge per worker is reused for all its cases; GPU cases
 # are split over ports 9341/9342, software cases use 9343.
+# The workers run one after another; -Parallel runs them side by side (faster, but heavy).
 # Existing files are never overwritten unless -Force is given.
 # The page must exist under the origin: for a frozen copy, copy tests/visual/contact-sheet.html into it.
 param(
@@ -15,7 +16,7 @@ param(
   [Parameter(Mandatory = $true)][string]$OutDir,
   [string]$Suite = "", [string]$Only = "",
   [string]$Name = "", [string]$Query = "", [switch]$Soft,
-  [int]$Port = 9341, [int]$TimeoutSec = 90, [switch]$Force, [switch]$Worker
+  [int]$Port = 9341, [int]$TimeoutSec = 90, [switch]$Force, [switch]$Parallel, [switch]$Worker
 )
 $ErrorActionPreference = "Stop"
 if (-not $Suite) { $Suite = Join-Path $PSScriptRoot "suite-headache.json" }
@@ -57,6 +58,7 @@ if (-not $Worker) {
       if ($g -eq 2) { $a += " -Soft" }
       $jobs += @{ p = (Start-Process powershell -ArgumentList $a -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"); log = $log; n = $groups[$g].Count }
       $null = $jobs[-1].p.Handle   # keep the handle so ExitCode stays readable
+      if (-not $Parallel) { $jobs[-1].p.WaitForExit() }
     }
     $ok = 0
     foreach ($j in $jobs) {

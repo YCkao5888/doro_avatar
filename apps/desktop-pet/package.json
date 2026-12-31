@@ -8,7 +8,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js ../../packages/assistant/test/*.test.js ../../features/*/test/*.test.js ../../tests/*.test.mjs",
+    "test": "node --test --test-concurrency=2 test/*.test.js ../../packages/assistant/test/*.test.js ../../features/*/test/*.test.js ../../tests/*.test.mjs",
     "smoke": "node test/smoke.mjs",
     "smoke:assistant": "node test/assistant.mjs",
     "smoke:bubble": "electron test/bubble.js",

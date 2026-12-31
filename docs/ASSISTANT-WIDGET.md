@@ -167,6 +167,6 @@ node tools/package-assistant.mjs
 
 - 示範頁：`apps/embed/assistant-demo.html`，用 `serve.ps1` 開 http://localhost:5173/apps/embed/assistant-demo.html。
 - `node --test tests/assistant-widget.test.mjs`：套件內容、雜湊、匯入沒有副作用（包含在 `npm test`）。
-- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示與它的位置、深色、縮放、換裝與配色、餵食與丟球、走動指引、跑步與指物、移動容器與搬進對話框、拖移、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約一分鐘。同時開啟的瀏覽器是處理器核心數的一半，電腦忙的時候用 `JOBS=2` 減少，否則會逾時。預設用 Edge，`BROWSER` 可換成其他 Chromium。
+- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示與它的位置、深色、縮放、換裝與配色、餵食與丟球、走動指引、跑步與指物、移動容器與搬進對話框、拖移、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約兩分鐘。同時開兩個瀏覽器，電腦閒著時用 `JOBS=4` 比較快；太忙時會逾時。預設用 Edge，`BROWSER` 可換成其他 Chromium。
 
 還沒驗證：Firefox、Safari、實體手機、螢幕報讀軟體。
