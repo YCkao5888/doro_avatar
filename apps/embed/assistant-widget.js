@@ -30,35 +30,37 @@ const CSS = `
 :host{all:initial!important;display:block!important;position:relative!important;width:100%!important;height:100%!important;transform:var(--move,none)!important}
 .stage,button{position:absolute;inset:0}
 .stage{pointer-events:none}
+.stage.talks [data-part=effect]{visibility:hidden}
 .mark{position:absolute;display:none;box-sizing:border-box;border:3px solid #d9480f;border-radius:10px;box-shadow:0 0 0 2px rgba(217,72,15,.35);pointer-events:none;animation:mark 1.2s ease-in-out infinite}
 @keyframes mark{50%{box-shadow:0 0 0 7px rgba(217,72,15,.12)}}
 button{width:100%;height:100%;margin:0;padding:0;border:0;border-radius:16px;background:none;cursor:pointer;
   touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus{outline:none}
 button:focus-visible{outline:3px solid #1b5fd0;outline-offset:2px;box-shadow:0 0 0 2px #fff}
-.say{position:absolute;left:0;bottom:calc(100% + 8px);z-index:1;box-sizing:border-box;width:max-content;pointer-events:none}
-.say.below{bottom:auto;top:calc(100% + 8px)}
+.say{position:absolute;left:0;top:0;z-index:1;box-sizing:border-box;width:max-content;pointer-events:none}
 .say.show{max-width:min(260px,calc(100vw - 16px));padding:.5em .85em;border:2px solid #2b3a4a;border-radius:1em;background:#fff;color:#2b3a4a;
   font:600 15px/1.45 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
   box-shadow:0 4px 14px rgba(0,0,0,.18);animation:pop .2s ease-out}
-.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-8px;width:12px;height:12px;margin-left:-7px;background:#fff;
+.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-6px;width:8px;height:8px;margin-left:-5px;background:#fff;
   border:solid #2b3a4a;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.say.below.show::after{bottom:auto;top:-8px;transform:rotate(225deg)}
+.say.below.show::after{bottom:auto;top:-6px;transform:rotate(225deg)}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
 @media (prefers-reduced-motion:reduce){.say.show,.mark{animation:none}}`;
 
-const EDGE = 8, GAP = 8;       // px to the window's edge, and between character and bubble
+const EDGE = 8, GAP = 8;       // px to the window's edge, and between bubble and head (or hat)
 const BESIDE = 12;             // px between the character and what it points at
-const TALK = 80;               // px a bubble of two lines needs above or below the character
+const TALK = 80;               // px a bubble of two lines needs above the head
 const PATIENCE = 1000;         // ms a target may be out of sight (the page is scrolling) before it is given up
 const RUN = 400;               // px: it runs when it has further to go than this
 const FRAME = 5;               // px from the target to the outside of its frame
+const DRAG = 5;                // px the pointer may move between press and release and still click
 const LEAP = 200;              // px: a target that moves less is followed at once, further away it walks again
 
 /**
  * @param {object} opts
- * @param {HTMLElement} opts.container  empty element of the page's own, with a width and a height; the page decides size, place and layer
- * @param {() => void} opts.onActivate  called once per click, tap, Enter or Space
+ * @param {HTMLElement} opts.container  empty element of the page's own, with a width and a height; the page decides size, place and layer,
+ *   and may move it, or put it into another parent of the same document, at any time
+ * @param {() => void} opts.onActivate  called once per click, tap, Enter or Space; not after a drag
  * @param {boolean} [opts.walk=false]  may leave the container to stand beside an element, only when goTo() asks for it
  * @param {boolean} [opts.mark=false]  draw a frame around what goTo() has reached; it takes no clicks and leaves the page's elements alone
  * @returns {Promise<{setState(state:string):void, say(text:string):void, setWalk(on:boolean):void, goTo(target:Element|Range|null):Promise<boolean>, destroy():void}>}  resolves when the character is drawn;
@@ -74,12 +76,13 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let view, av, watch, timer, dead = false, state = 'idle', visible = true;
   // the way: offset from the container, where to, which side of it, and the promise of the current goTo()
-  let pos = { x: 0, y: 0 }, target = null, side, walking = false, arrived = true, speed, gait, aimed, lost, last, raf = 0, answer, bubble, frame;
+  let pos = { x: 0, y: 0 }, target = null, side, walking = false, arrived = true, speed, gait, aimed, lost, last, raf = 0, answer, bubble, frame, stage;
+  let was, room = 0, press, dragged = false, held, track = 0; // last places of container and target; px from the container's top to the head; the pointer; the bubble
 
   const destroy = () => {
     if (dead) return;
     dead = true;
-    clearTimeout(timer); cancelAnimationFrame(raf); reply(false); calm.removeEventListener('change', onCalm); watch?.disconnect();
+    clearTimeout(timer); cancelAnimationFrame(raf); cancelAnimationFrame(track); release(); reply(false); calm.removeEventListener('change', onCalm); watch?.disconnect();
     av?.dispose(); view?.dispose(); host.remove();
   };
 
@@ -91,6 +94,14 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     else if (animator.nextBlink === Infinity) animator.nextBlink = performance.now() + 2000;
     view.setPaused(calm.matches || !visible);
     if (calm.matches) view.renderer.frame(av.actionStartedAt + 1000); // past the blend and any blink
+  };
+  /** A container that is hidden (display: none) costs nothing, and is measured when it appears. */
+  const measure = () => {
+    const now = host.clientWidth > 0 && host.clientHeight > 0;
+    if (now === visible) return;
+    visible = now;
+    if (now) { view.refresh(); follow(); }
+    draw();
   };
   const show = () => {
     const want = STATES[state], { expressions, actions, defaults } = av.character;
@@ -118,7 +129,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     const beside = [{ side: 'right', x: r.right + BESIDE, y: low, dir: -1 }, { side: 'left', x: r.left - BESIDE - w, y: low, dir: 1 }]
       .sort((a, b) => Math.abs(a.x - at.left) - Math.abs(b.x - at.left));
     const above = { side: 'above', x: mid, y: r.top - BESIDE - h, dir: over }, below = { side: 'below', x: mid, y: r.bottom + BESIDE, dir: over };
-    const free = [...beside, ...(above.y >= TALK ? [above, below] : [below, above])] // above only with room to talk
+    const free = [...beside, ...(above.y + room >= TALK ? [above, below] : [below, above])] // above only with room to talk
       .filter(s => s.x >= EDGE && s.x + w <= W - EDGE && s.y >= EDGE && s.y + h <= H - EDGE);
     const s = free.find(s => s.side === side) || free[0]; // stays on its side while there is room
     return s ? { ...s, x: s.x - at.left + pos.x, y: s.y - at.top + pos.y } : null;
@@ -127,7 +138,6 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   const move = to => {
     pos = { x: to.x, y: to.y };
     if (pos.x || pos.y) host.style.setProperty('--move', `translate(${pos.x}px,${pos.y}px)`); else host.style.removeProperty('--move');
-    placeBubble();
   };
   /** Arm and eyes to the nearest part of the target, and the frame around it. */
   const point = () => {
@@ -139,6 +149,14 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     if (mark) Object.assign(frame.style, { display: 'block', left: `${r.left - at.left - FRAME}px`, top: `${r.top - at.top - FRAME}px`, width: `${r.width + 2 * FRAME}px`, height: `${r.height + 2 * FRAME}px` });
   };
   const goHome = () => { frame.style.display = ''; aimed = NaN; view.pointAt(null); target = null; side = undefined; arrived = walking = false; if (state === 'guiding') state = 'idle'; };
+  /** The page may move the container while the character is away from it: it stays where it is on the screen, unless the target went along (scrolling). */
+  const keepPlace = () => {
+    const c = container.getBoundingClientRect(), t = target?.getBoundingClientRect(), now = { target, x: c.left, y: c.top, tx: t?.left, ty: t?.top };
+    const dx = was ? now.x - was.x : 0, dy = was ? now.y - was.y : 0;
+    const along = target && was?.target === target && Math.abs(now.tx - was.tx - dx) < 1 && Math.abs(now.ty - was.ty - dy) < 1;
+    if ((dx || dy) && !along) move({ x: pos.x - dx, y: pos.y - dy });
+    was = now;
+  };
   /** Runs only while it is away from the container or on its way. */
   const step = now => {
     raf = requestAnimationFrame(step);
@@ -147,6 +165,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
       const home = !target; if (!home) { reply(false); goHome(); }
       walking = false; arrived = true; move({ x: 0, y: 0 }); av.setFacing(1); show(); cancelAnimationFrame(raf); raf = 0; return reply(home);
     }
+    keepPlace();
     let to = { x: 0, y: 0, dir: 1 };
     if (target) {
       const s = spot();
@@ -174,28 +193,55 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     if (!target) { cancelAnimationFrame(raf); raf = 0; }
     reply(true);
   };
-  const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const start = () => { if (!raf) { was = null; last = performance.now(); raf = requestAnimationFrame(step); } };
 
-  /** Above the character, or below it: inside the window and, where possible, not on what it points at. */
+  /**
+   * Above the head, or below the feet: inside the window and, where possible, not on what it points at.
+   * Measured on the drawing. The bubble gives way to a rising head at once and sinks back slowly, so that a hop does not shake the text.
+   */
   const placeBubble = () => {
     if (!bubble?.textContent) return;
-    const at = host.getBoundingClientRect(), r = target?.getBoundingClientRect(), [W, H] = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, mid = at.left + at.width / 2;
+    const at = host.getBoundingClientRect(), d = view.renderer.extent(), now = performance.now();
+    const top = d.top - at.top, bottom = d.bottom - at.top, middle = d.middle - at.left;
+    if (!held || calm.matches) held = { top, bottom, middle, down: held?.down };
+    else {
+      const ease = 1 - Math.exp((held.now - now) / 200), sink = (from, to, slack) => (Math.abs(to - from) > slack ? from + (to - Math.sign(to - from) * slack - from) * ease : from);
+      held.top = Math.min(top, sink(held.top, top, 1)); held.bottom = Math.max(bottom, sink(held.bottom, bottom, 1)); held.middle = sink(held.middle, middle, 2);
+    }
+    held.now = now;
+    const r = target?.getBoundingClientRect(), [W, H] = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, mid = at.left + held.middle;
     let left = mid - w / 2;
     if (r && side === 'right') left = Math.max(left, r.right + 4); else if (r && side === 'left') left = Math.min(left, r.left - 4 - w);
     left = Math.max(EDGE, Math.min(W - EDGE - w, left));
-    const above = at.top - GAP - h, below = at.bottom + GAP;
+    const above = d.rest - GAP - h, below = at.top + held.bottom + GAP; // which side: by the head at rest, not in the middle of a hop
     const clear = y => !r || y + h <= r.top || y >= r.bottom || left + w <= r.left || left >= r.right;
-    const down = above < EDGE || (!clear(above) && clear(below) && below + h <= H - EDGE);
+    held.down = above < (held.down ? EDGE + 4 : EDGE) || (!clear(above) && clear(below) && below + h <= H - EDGE); // no flicker at the limit
     bubble.style.left = `${left - at.left}px`;
+    bubble.style.top = `${(held.down ? below : Math.max(EDGE, at.top + held.top - GAP - h)) - at.top}px`;
     bubble.style.setProperty('--tail', `${Math.max(18, Math.min(w - 18, mid - left))}px`);
-    bubble.classList.toggle('below', down);
+    bubble.classList.toggle('below', held.down);
+    stage.classList.toggle('talks', !held.down); // the signs over the head would be half under the bubble
   };
+  /** Runs only while there is a bubble. */
+  const follow = () => {
+    cancelAnimationFrame(track); track = 0;
+    if (!bubble?.textContent || !visible) return;
+    placeBubble(); track = requestAnimationFrame(follow);
+  };
+
+  // A press that moves is a drag of the page's: the browser still sends a click for it. Listened to on the window, as the page may capture the pointer.
+  const onPointer = e => {
+    if (e.pointerId !== press?.id) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG) dragged = true;
+    if (e.type !== 'pointermove') release();
+  };
+  const release = () => { press = null; for (const type of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(type, onPointer, true); };
   const onCalm = () => show();
 
   try {
     container.append(host);
     frame = add('div', { className: 'mark' }); // below the character
-    const stage = add('div', { className: 'stage' });
+    stage = add('div', { className: 'stage' });
     stage.setAttribute('aria-hidden', 'true');
     view = await AvatarView.create(stage, { mode: '2d', speech: false, maxFps: 60 });
     av = view.avatar;
@@ -207,20 +253,19 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     bubble.setAttribute('role', 'status');
     // A held Enter key repeats the click, and so does a double click: both count once.
     button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
-    button.addEventListener('click', e => { if (!dead && e.detail < 2) onActivate(); });
+    button.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) return;
+      release(); dragged = false; press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      for (const type of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(type, onPointer, true);
+    });
+    button.addEventListener('click', e => { if (!dead && e.detail < 2 && !(dragged && e.detail)) onActivate(); }); // detail 0: keyboard
 
     calm.addEventListener('change', onCalm);
-    watch = new ResizeObserver(() => { // a container that is hidden (display: none) costs nothing, and is measured when it appears
-      const now = host.clientWidth > 0 && host.clientHeight > 0;
-      if (now === visible) return;
-      visible = now;
-      if (now) view.refresh();
-      draw();
-    });
+    watch = new ResizeObserver(measure);
     watch.observe(host);
     show();
 
-    const hush = () => { bubble.className = 'say'; bubble.textContent = ''; };
+    const hush = () => { bubble.className = 'say'; bubble.textContent = ''; stage.className = 'stage'; held = null; follow(); };
     return {
       /** idle | thinking | success | error | guiding; anything else is idle. Stays until the next call. */
       setState(next) {
@@ -237,7 +282,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
         if (!text) return;
         bubble.textContent = text;
         bubble.className = 'say show';
-        placeBubble();
+        measure(); follow();
         timer = setTimeout(hush, 2500 + text.length * 120);
       },
       /** Allow or forbid walking at any time; when forbidden it returns to the container. */
@@ -252,9 +297,10 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
        * be reached, or another goTo(), setWalk(false) or destroy() came first.
        */
       goTo(goal) {
+        if (!dead) measure(); // the page may have shown or moved the container just now
         if (dead || (goal !== null && !(walk && visible && (goal instanceof Element || goal instanceof Range)))) return Promise.resolve(false);
         reply(false);
-        goHome(); target = goal; lost = 0;
+        goHome(); target = goal; lost = 0; room = view.renderer.extent().rest - host.getBoundingClientRect().top;
         const result = new Promise(ok => { answer = ok; });
         start();
         return result;

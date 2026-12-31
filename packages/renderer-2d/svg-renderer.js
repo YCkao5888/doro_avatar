@@ -93,6 +93,35 @@ export class SvgRenderer {
     return [r.left + r.width / 2 + (this.avatar.facing * L.shoulder[0] * s - x - w / 2) * k, r.top + r.height / 2 + (-(L.cy + L.shoulder[1]) * s - y - h / 2) * k];
   }
 
+  /**
+   * What is drawn right now, in page coordinates: top of the head or its hat, middle of the head, lowest point of body and feet;
+   * rest: that top when standing still.
+   * Read from the outlines themselves: the box around a leaning shape would be too large.
+   */
+  extent() {
+    const P = this.parts, r = this.svg.getBoundingClientRect(), k = r.width / (this.svg.clientWidth || r.width || 1);
+    this._outline ??= [P.body, P.tuft, P.headItem, P.feet].flatMap(g => (g ? [g, ...g.querySelectorAll('*')] : [])).filter(el => el.getPointAtLength && !el.closest('defs,clipPath,mask,pattern')).map(el => {
+      const len = el.getTotalLength(), n = 32, css = getComputedStyle(el);
+      return { el, low: el === P.body || P.feet.contains(el), line: css.stroke === 'none' ? 0 : parseFloat(css.strokeWidth) / 2 || 0, points: Array.from({ length: n + 1 }, (_, i) => { const q = el.getPointAtLength(len * i / n); return [q.x, q.y]; }) };
+    });
+    const tilt = P.tilt.getCTM(), still = tilt.inverse();
+    let top = Infinity, bottom = -Infinity, rest = Infinity;
+    for (const { el, low, line, points } of this._outline) {
+      const m = el.getCTM(); if (!m) continue;
+      const edge = line * Math.hypot(m.b, m.d), n = still.multiply(m);
+      for (const [x, y] of points) {
+        const v = m.b * x + m.d * y + m.f;
+        top = Math.min(top, v - edge); if (low) bottom = Math.max(bottom, v + edge);
+        rest = Math.min(rest, n.b * x + n.d * y + n.f - line);
+      }
+    }
+    const [, vy, vw, vh] = this.svg.getAttribute('viewBox').split(' ').map(Number);
+    return {
+      top: r.top + top * k, bottom: r.top + bottom * k, middle: r.left + (tilt.c * this.L.top + tilt.e) * k,
+      rest: r.top + r.height / 2 + (rest * this.avatar.body.scale - vy - vh / 2) * Math.min(r.width / vw, r.height / vh),
+    };
+  }
+
   /** Letters stay on their board: <text data-fit="width height"> (px), centered where one line would be. */
   _fitTexts() {
     for (const el of this.svg.querySelectorAll('text[data-fit]')) {
@@ -265,8 +294,8 @@ export class SvgRenderer {
         ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="url(#${id}-skin)"/>
         <g clip-path="url(#${id}-clip)">${chin}${belly}${spots}${shine}</g>
-        <path transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
-        ${tuft}
+        <path data-part="body" transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
+        <g data-part="tuft">${tuft}</g>
         <g data-part="feet">${foot(-1)}${foot(1)}</g>
         <g transform="translate(0,${f(L.cy)}) scale(${b.width},${b.height})">${itemSvg('back', 'svgFront')}</g>
         <g data-part="face">${faceSVG(face, this._faceOpts(blink))}</g>
@@ -280,7 +309,7 @@ export class SvgRenderer {
 
     this.parts = {};
     for (const el of this.svg.querySelectorAll('[data-part]')) this.parts[el.dataset.part] = el;
-    this.L = L;
+    this.L = L; this._outline = null;
     this._fitTexts();
     this._armLen = {};
     this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });

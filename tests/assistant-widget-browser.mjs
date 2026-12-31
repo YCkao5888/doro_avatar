@@ -11,7 +11,7 @@ import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'lifecycle', 'walk', 'point', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'near', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
   const runs = await Promise.all(GROUPS.map(g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
@@ -34,7 +34,7 @@ writeFileSync(path.join(site, 'page.css'), `body{margin:0;height:2000px} div{bor
 svg{max-width:10px} #box,#box2{border:0;padding:0;position:fixed;width:132px;height:144px} #box{left:360px;top:300px} #box2{right:0;top:0}`);
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
-let missing = '', log = [];
+let missing = '', dress = null, log = []; // dress: what the character wears from the start
 const serve = (root, csp) => new Promise(ok => {
   const s = createServer((q, r) => {
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname), file = path.join(root, p); log.push(p);
@@ -42,6 +42,7 @@ const serve = (root, csp) => new Promise(ok => {
       if (missing && p.endsWith(missing)) throw 0;
       if (!file.startsWith(root) || !statSync(file).isFile()) throw 0;
       r.writeHead(200, { 'content-type': `${TYPES[path.extname(file)] || 'text/plain'}; charset=utf-8`, 'cache-control': 'no-store', ...(csp && !p.endsWith('demo.html') ? { 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'" } : {}) });
+      if (dress && p.endsWith('/character.json')) { const d = JSON.parse(readFileSync(file, 'utf8')); Object.assign(d.defaults.equipment, dress); r.end(JSON.stringify(d)); return; }
       r.end(readFileSync(file));
     } catch { r.writeHead(404); r.end(); }
   }).listen(0, '127.0.0.1', () => ok(s));
@@ -136,6 +137,30 @@ try {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 200, y: 500, button: 'left' });
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 200, y: 500, button: 'left', clickCount: 1 });
   same('拖曳不會移動，也不算啟動', [await ev(`box.firstChild.getBoundingClientRect().left`), await hits()], [360, 0]);
+  // the page lets the user drag the container: the pointer stays on the character, so the browser sends a click at the end
+  await ev(`window.clicks = 0; box.addEventListener('click', () => clicks++); box.style.touchAction = 'none'; window.grip = null;
+    box.addEventListener('pointerdown', e => { grip = { dx: box.offsetLeft - e.clientX, dy: box.offsetTop - e.clientY }; if (window.capture) box.setPointerCapture(e.pointerId); });
+    addEventListener('pointermove', e => { if (grip && window.pull !== false) { box.style.left = e.clientX + grip.dx + 'px'; box.style.top = e.clientY + grip.dy + 'px'; } }); addEventListener('pointerup', () => { grip = null; }); 1`);
+  const path = async (kind, ...steps) => {
+    const send = kind === 'touch' ? (i, x, y) => cdp('Input.dispatchTouchEvent', { type: i === 0 ? 'touchStart' : i < 0 ? 'touchEnd' : 'touchMove', touchPoints: i < 0 ? [] : [{ x, y }] })
+      : (i, x, y) => cdp('Input.dispatchMouseEvent', { type: i === 0 ? 'mousePressed' : i < 0 ? 'mouseReleased' : 'mouseMoved', x, y, button: 'left', buttons: i < 0 ? 0 : 1, clickCount: 1 });
+    let i = 0; for (const [x, y] of steps) await send(i++, x, y);
+    await send(-1, ...steps.at(-1)); await sleep(400);
+    const n = [await ev('clicks'), await hits(), await ev('[box.offsetLeft, box.offsetTop]')]; await ev(`clicks = 0; box.style.left = box.style.top = ''`); return n;
+  };
+  same('拖移容器後放開：瀏覽器有送出點擊，但不算啟動', await path('mouse', [426, 372], [450, 380], [500, 400]), [1, 0, [434, 328]]);
+  same('拖出去又拖回原處也不算', await path('mouse', [426, 372], [500, 400], [426, 372]), [1, 0, [360, 300]]);
+  same('手抖 4 px 以內仍算點擊', (await path('mouse', [426, 372], [429, 374]))[1], 1);
+  await ev('window.capture = true'); same('網站自己接管指標時也一樣', (await path('mouse', [426, 372], [500, 400])).slice(1), [0, [434, 328]]); console.log(`      按下就接管指標時，普通點擊啟動 ${(await path('mouse', [426, 372]))[1]} 次`); await ev('window.capture = false');
+  await mouse(426, 372); same('拖完之後點一下照常', await hits(), 1); await sleep(600);
+  await path('mouse', [426, 372], [500, 400]); await ev(`${R}.querySelector('button').focus()`); await key('Enter', 13, '\r'); same('拖完之後按鍵盤照常', await hits(), 1);
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+  same('觸控拖移不算啟動', (await path('touch', [426, 372], [450, 380], [500, 400])).slice(1), [0, [434, 328]]);
+  await sleep(600); // right after a drag the browser itself sends no click for a tap
+  same('觸控點一下照常', (await path('touch', [426, 372]))[1], 1);
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await ev('pets.box.destroy()'); same('卸載後不留指標監聽', (await ev('__left()')).listeners.includes('window:pointer'), true); // the two above belong to this page
+  same('　只剩頁面自己的', await ev(`['pointermove', 'pointerup', 'pointercancel'].map(t => __live.listeners.get('window:' + t)?.size || 0)`), [1, 1, 0]);
 
   } else if (only === 'states') {
   await mount();
@@ -161,10 +186,36 @@ try {
   same('純文字，新的取代舊的', await ev(`[${R}.querySelector('.say').textContent, ${R}.querySelectorAll('.say').length, ${R}.querySelectorAll('.say *').length]`), ['想問問題，<b>還是</b>看示範？', 1, 0]);
   await shot('say');
   const b = await ev(`(() => { const r = ${R}.querySelector('.say').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.bottom]; })()`);
-  check('提示在容器上方', b[2] <= 300, b);
-  await mouse(b[0], b[1]); same('提示不擋下面的點擊', [await ev('through'), await hits()], [1, 0]);
+  const top = await ev(`${R}.querySelector('[data-part=body]').getBoundingClientRect().top`);
+  check('提示貼近頭頂', top - b[2] > 5 && top - b[2] < 13, [b, top]);
+  await mouse(b[0] - 60, 290); same('提示不擋下面的點擊', [await ev('through'), await hits()], [1, 0]);
   await ev(`pets.box.say('好')`); await sleep(2900);
   same('自動消失', await ev(`${R}.querySelector('.say').textContent + ${R}.querySelector('.say').className`), 'say');
+
+  } else if (only === 'near') {
+  console.log('— 提示的位置');
+  // measured apart from the widget: the box around the drawn body and hat (exact while it stands upright)
+  const gap = () => ev(`(() => { const q = n => ${R}.querySelector('[data-part=' + n + ']').getBoundingClientRect(), say = ${R}.querySelector('.say').getBoundingClientRect(), hat = q('headItem'), top = Math.min(q('body').top, hat.height ? hat.top : Infinity), feet = q('feet').bottom, tail = say.left + parseFloat(${R}.querySelector('.say').style.getPropertyValue('--tail')), head = q('body');
+    return { gap: Math.round(${R}.querySelector('.say').classList.contains('below') ? say.top - feet : top - say.bottom), tail: Math.round(tail - (head.left + head.width / 2)) }; })()`);
+  const good = g => g.gap >= 5 && g.gap <= 13 && Math.abs(g.tail) <= 8;
+  const text = '想問問題，還是看示範？';
+  for (const [name, wear, css] of [['沒有帽子', {}, ''], ['皇冠', { head: 'crown' }, ''], ['派對帽', { head: 'partyHat' }, ''], ['小容器', {}, 'width:88px;height:96px'], ['大容器戴帽子', { head: 'partyHat' }, 'width:240px;height:262px'], ['寬容器', {}, 'width:240px;height:144px'], ['高容器', {}, 'width:132px;height:240px']]) {
+    dress = wear; await ev(`box.style.cssText = '${css}'`); await mount(); await ev(`pets.box.say('${text}')`); const all = []; await sleep(300); await shot(`near-${name}`); // 0.2 s: it pops up
+    await ev(`pets.box.say('${text}')`); await sleep(300); // a slow screenshot must not outlast it
+    for (let i = 0; i < 5; i++) { all.push(await gap()); await sleep(90); }
+    await ev(`box.style.top = '0px'; pets.box.say('${text}')`); await sleep(400); all.push(await gap()); await shot(`near-below-${name}`);
+    check(`${name}：上方與下方都離約 8 px，尾巴對著頭`, all.every(good), all); await ev('pets.box.destroy()');
+  }
+  dress = null; await ev(`box.style.cssText = ''`); await mount('box', 'walk: true');
+  for (const s of ['idle', 'thinking', 'success', 'error', 'guiding']) { // follows the head, and is never on it
+    await ev(`pets.box.setState('${s}'); pets.box.say('${text}')`); const all = []; await sleep(200); for (let i = 0; i < 14; i++) { await sleep(90); all.push((await gap()).gap); if (i === 6) await shot(`near-${s}`); }
+    check(`${s} 時跟著頭，不壓到`, all.every(g => g >= 3 && g <= 30), all); // success jumps
+  }
+  await ev(`pets.box.setState('idle'); window.goal = document.createElement('i'); goal.style.cssText = 'position:fixed;left:850px;top:450px;width:60px;height:30px;background:#bcd'; document.body.append(goal); window.trip = pets.box.goTo(goal); pets.box.say('${text}'); 1`);
+  const way = []; for (let i = 0; i < 8; i++) { await sleep(90); way.push((await gap()).gap); if (i === 4) await shot('near-way'); }
+  check('走路時也貼著', way.every(g => g >= 3 && g <= 20), way);
+  await ev('trip'); await ev(`pets.box.say('${text}')`); await sleep(1300); const there = await gap(); await shot('near-point'); check('指東西時也貼著', there.gap >= 4 && there.gap <= 14, there);
+  await sleep(3200); await ev('pets.box.goTo(null)'); same('提示消失後不再計算位置', await ev(`${R}.querySelector('.say').textContent`), '');
 
   } else if (only === 'lifecycle') {
   await mount();
@@ -234,6 +285,39 @@ try {
   await mount('box', 'walk: true'); const t0 = Date.now(), there = await ev('pets.box.goTo(a)');
   same('減少動態效果時直接出現', [there, Date.now() - t0 < 400, (await good('a')).beside], [true, true, true]); await shot('walk-reduced');
   await ev('pets.box.goTo(null)'); same('直接回來', await at(), home); await ev('pets.box.destroy()');
+  } else if (only === 'moved') {
+  console.log('— 容器移動與換位置');
+  await ev(`window.at = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+    window.goal = document.body.appendChild(document.createElement('i')); goal.style.cssText = 'position:fixed;left:800px;top:120px;width:80px;height:30px;background:#bcd'; under.style.display = 'none';
+    window.beside = e => { const p = box.firstChild.getBoundingClientRect(), g = e.getBoundingClientRect(); return Math.min(Math.abs(p.left - g.right), Math.abs(g.left - p.right)) < 14; };
+    window.place = (x, y) => { box.style.left = x + 'px'; box.style.top = y + 'px'; }; window.framed = e => { const m = ${R}.querySelector('.mark'), r = m.getBoundingClientRect(), g = e.getBoundingClientRect(); return getComputedStyle(m).display !== 'none' && Math.round(g.left - r.left) === 5 && Math.round(r.bottom - g.bottom) === 5; };
+    window.near = () => { const say = ${R}.querySelector('.say'), s = say.getBoundingClientRect(), b = ${R}.querySelector('[data-part=body]').getBoundingClientRect(), f = ${R}.querySelector('[data-part=feet]').getBoundingClientRect(); const d = say.classList.contains('below') ? s.top - f.bottom : b.top - s.bottom; return d > 3 && d < 14 && document.elementsFromPoint(0, 0) && s.width > 50; }; 1`);
+  const pet = () => ev('at(box.firstChild)');
+  await mount('box', 'walk: true, mark: true');
+  await ev(`pets.box.say('跟著容器走'); place(200, 380)`); same('在原位時馬上跟著容器', [await pet(), await ev('at(box)')], [[200, 380], [200, 380]]); await sleep(100); same('　說話框也是', await ev('near()'), true);
+  await mouse(266, 452); same('　新的位置可以點', await hits(), 1);
+  await ev('window.trip = pets.box.goTo(goal); 1'); await sleep(350);
+  const jump = await ev(`new Promise(ok => { const a = at(box.firstChild); place(20, 60); requestAnimationFrame(() => requestAnimationFrame(() => ok([a, at(box.firstChild)]))); })`);
+  check('走到一半時移動容器，牠不會跳走', Math.hypot(jump[1][0] - jump[0][0], jump[1][1] - jump[0][1]) < 60, jump);
+  same('　仍然走到目標', [await ev('trip'), await ev('beside(goal)'), await ev('framed(goal)')], [true, true, true]);
+  const stay = await pet(); await ev('place(300, 400)'); await sleep(80); same('站在目標旁時移動容器，牠留在原地', await pet(), stay);
+  await ev('window.trip = pets.box.goTo(null); 1'); await sleep(200); await ev('place(120, 330)');
+  same('回家途中移動容器，回到新的位置', [await ev('trip'), await pet(), await ev('box.firstChild.style.length')], [true, [120, 330], 0]);
+
+  await ev(`window.dlg = document.body.appendChild(document.createElement('dialog')); dlg.style.cssText = 'width:560px;height:300px;padding:0;border:0'; dlg.innerHTML = '<input id="field"><p id="text">some words in here</p>'; field.style.cssText = 'position:absolute;left:400px;top:60px;width:90px;height:28px'; 1`);
+  same('搬進對話框後立刻 goTo()', await ev(`dlg.showModal(), dlg.append(box), pets.box.goTo(field)`), true);
+  await ev(`pets.box.say('填這一格')`); await sleep(300); await shot('dialog');
+  same('　站在旁邊、有框、說話框貼著', [await ev('beside(field)'), await ev('framed(field)'), await ev('near()')], [true, true, true]);
+  same('　真的在最上層', await ev(`(() => { const r = box.firstChild.getBoundingClientRect(); return document.elementFromPoint(r.left + 66, r.top + 90) === box.firstChild; })()`), true);
+  { const [x, y] = await pet(); await mouse(x + 66, y + 90); same('　可以點', await hits(), 1); }
+  same('關閉後搬回來，goTo(null) 回到原位', [await ev(`dlg.close(), document.body.append(box), pets.box.goTo(null)`), await pet()], [true, [120, 330]]);
+  await ev(`pets.box.say('')`);
+  await ev('dlg.append(box)'); await sleep(200); same('在關著的對話框裡時不能帶路，也不畫', [await ev('pets.box.goTo(goal)'), (await ev('__left()')).frames + (await ev('__left()')).timers], [false, 0]);
+  same('搬回來後立刻可以帶路', [await ev('document.body.append(box), pets.box.goTo(goal)'), await ev('beside(goal)')], [true, true]);
+  await ev('dlg.append(box)'); await sleep(200); await ev('document.body.append(box)'); await sleep(200); same('對話框關著時回到原位', await pet(), [120, 330]); check('　之後照常動', await moves());
+  same('先搬再開啟也可以', await ev(`dlg.append(box), dlg.showModal(), pets.box.goTo(field)`), true); await ev(`dlg.close(), document.body.append(box), pets.box.goTo(null)`);
+  await ev('pets.box.destroy()'); same('卸載乾淨', [await ev('box.childNodes.length'), await ev('__left()')], [0, before]);
+
   } else if (only === 'point') {
   console.log('— 跑步與指東西');
   await ev(`window.put = (id, x, y, w, h) => { let e = document.getElementById(id); if (!e) { e = document.createElement('i'); e.id = id; document.body.append(e); } Object.assign(e.style, { position: 'fixed', display: 'block', background: '#bcd', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); return e; }; under.style.display = 'none';
