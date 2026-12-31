@@ -1,11 +1,10 @@
 {
   "web": {
-    "result": "FAIL",
-    "why": "結束代碼 1",
-    "time": "2026-12-31T17:24:58",
+    "result": "PASS",
+    "time": "2026-12-31T17:40:50",
     "version": "0.17.0",
     "mode": "eco",
-    "seconds": 344,
+    "seconds": 242,
     "files": "1534cf2509f05b0c"
   },
   "unit": {
