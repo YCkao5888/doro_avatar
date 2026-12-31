@@ -6,8 +6,8 @@
 // Suites are described in tests/suites.json; results go to tests/results.json. Only processes started here are ever stopped.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism, constants, cpus, freemem, setPriority } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { availableParallelism, constants, cpus, freemem, setPriority, tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -56,6 +56,9 @@ async function tooBusy(limit) {
   }
   return null;
 }
+/** Each suite gets a temp folder of its own (browser profiles, made-up data), removed afterwards. */
+const clean = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch { console.log(`暫存資料夾還在使用中，一天後的下次測試會再清：${dir}`); } };
+const cleanOld = () => { for (const n of readdirSync(tmpdir())) if (/^doro-run-\w{6}$/.test(n)) { const d = path.join(tmpdir(), n); try { if (Date.now() - statSync(d).mtimeMs > 864e5) clean(d); } catch { /* gone */ } } };
 let child = null;
 function stop() {
   if (!child || child.exitCode !== null) return;
@@ -83,17 +86,19 @@ async function main() {
   if (mode.low) setPriority(constants.priority.PRIORITY_BELOW_NORMAL); // everything started from here inherits it
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stop(); process.exit(130); });
   console.log(`模式 ${name}：同時 ${mode.jobs} 個瀏覽器，${mode.low ? '低' : '一般'}優先權`);
+  cleanOld();
   const report = [];
   for (const s of todo) {
     console.log(`\n── ${s.id}：${s.name}`);
     const why = s.light ? null : await tooBusy(mode.busy);
     if (why) { report.push([s.id, 'NOT TESTED', `電腦太忙（${why}），沒有執行`]); continue; }
-    const start = Date.now(), env = { ...process.env, JOBS: String(mode.jobs) }; let bad = null;
+    const tmp = mkdtempSync(path.join(tmpdir(), 'doro-run-')), start = Date.now(), env = { ...process.env, JOBS: String(mode.jobs), TEMP: tmp, TMP: tmp, TMPDIR: tmp }; let bad = null;
     for (const line of s.run) { bad = await command(line, path.join(ROOT, s.cwd), env, Math.max(1, s.timeout * 1000 - (Date.now() - start))); if (bad) break; }
     const seconds = Math.round((Date.now() - start) / 1000), result = bad ? 'FAIL' : process.env.ONLY ? 'PARTIAL' : 'PASS'; // ONLY: part of the web suite
     const now = existsSync(RESULTS) ? json(RESULTS) : {}; // read again: another run may have written meanwhile
     now[s.id] = { result, ...(bad ? { why: bad } : {}), time: new Date(start - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19), version: json(path.join(ROOT, 'apps/desktop-pet/package.json')).version, mode: name, seconds, files: s.files };
     writeFileSync(RESULTS, JSON.stringify(now, null, 2) + '\n');
+    clean(tmp);
     report.push([s.id, result, `${seconds} 秒${bad ? `，${bad}` : ''}`]);
   }
   console.log('\n結果'); for (const r of report) console.log(`${r[0].padEnd(10)}${r[1].padEnd(12)}${r[2]}`);

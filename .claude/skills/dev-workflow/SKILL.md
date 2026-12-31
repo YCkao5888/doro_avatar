@@ -37,4 +37,5 @@ description: How to run development on this project - take in a request, bug or 
 - 用 `--mode` 或環境變數 `DORO_MODE` 切換。只影響開發工具，產品不讀這個設定。
 - 高負載的（打包、`tests/visual/run-visual.ps1 -Parallel`、`model-eval.mjs` 完整三輪）：先說明用量與時間，不知道就說不知道；沒有必要就留到發布時。
 - 重的工作一次做一件，不要同時開多個 agent 跑測試。已通過又沒改到的不要重跑。
+- 使用者的磁碟空間不多：測完就刪掉自己產生的暫存（打包版、瀏覽器設定檔、原始碼副本），只留還會用到的。`tools/test.mjs` 會自己清；直接執行單一測試或手動打包時要自己清。別的專案的暫存先問。
 - 只結束自己啟動的程序。使用者的嘟嚕、別的專案的程序、系統設定都不要動。
