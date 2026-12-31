@@ -11,6 +11,7 @@
 // Contract v1: keep these names and their meaning; new things are optional additions. Importing this file has no side effects.
 
 import { AvatarView } from '../../packages/ui/view.js';
+import { SLOT_LABELS } from '../../packages/core/character.js';
 
 export const apiVersion = 1;
 
@@ -31,22 +32,24 @@ const CSS = `
 .stage,button{position:absolute;inset:0}
 .stage{pointer-events:none}
 .stage.talks [data-part=effect]{visibility:hidden}
-.mark{position:absolute;display:none;box-sizing:border-box;border:3px solid #d9480f;border-radius:10px;box-shadow:0 0 0 2px rgba(217,72,15,.35);pointer-events:none;animation:mark 1.2s ease-in-out infinite}
+.mark{position:absolute;display:none;box-sizing:border-box;border:calc(3px * var(--size,1)) solid #d9480f;border-radius:calc(10px * var(--size,1));box-shadow:0 0 0 2px rgba(217,72,15,.35);pointer-events:none;animation:mark 1.2s ease-in-out infinite}
 @keyframes mark{50%{box-shadow:0 0 0 7px rgba(217,72,15,.12)}}
 button{width:100%;height:100%;margin:0;padding:0;border:0;border-radius:16px;background:none;cursor:pointer;
   touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus{outline:none}
 button:focus-visible{outline:3px solid #1b5fd0;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 .say{position:absolute;left:0;top:0;z-index:1;box-sizing:border-box;width:max-content;pointer-events:none}
-.say.show{max-width:min(260px,calc(100vw - 16px));padding:.5em .85em;border:2px solid #2b3a4a;border-radius:1em;background:#fff;color:#2b3a4a;
-  font:600 15px/1.45 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
-  box-shadow:0 4px 14px rgba(0,0,0,.18);animation:pop .2s ease-out}
-.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-6px;width:8px;height:8px;margin-left:-5px;background:#fff;
-  border:solid #2b3a4a;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.say.below.show::after{bottom:auto;top:-6px;transform:rotate(225deg)}
+.say.show{max-width:min(17.34em,calc(100vw - 16px));padding:.5em .85em;border:.134em solid #2b3a4a;border-radius:1em;background:#fff;color:#2b3a4a;
+  font:600 calc(15px * var(--size,1))/1.45 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
+  box-shadow:0 .27em .93em rgba(0,0,0,.18);animation:pop .2s ease-out}
+.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-.4em;width:.533em;height:.533em;margin-left:-.334em;background:#fff;
+  border:solid #2b3a4a;border-width:0 .134em .134em 0;transform:rotate(45deg)}
+.say.below.show::after{bottom:auto;top:-.4em;transform:rotate(225deg)}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
 @media (prefers-reduced-motion:reduce){.say.show,.mark{animation:none}}`;
 
+// Lengths below are for a container of 132×144 px; what is drawn grows and shrinks with it, but not below SMALL: 12 px letters.
+const WIDTH = 132, HEIGHT = 144, SMALL = 0.8;
 const EDGE = 8, GAP = 8;       // px to the window's edge, and between bubble and head (or hat)
 const BESIDE = 12;             // px between the character and what it points at
 const TALK = 80;               // px a bubble of two lines needs above the head
@@ -54,6 +57,7 @@ const PATIENCE = 1000;         // ms a target may be out of sight (the page is s
 const RUN = 400;               // px: it runs when it has further to go than this
 const FRAME = 5;               // px from the target to the outside of its frame
 const DRAG = 5;                // px the pointer may move between press and release and still click
+const { mouth: _, ...PARTS } = SLOT_LABELS; // what may be dressed; the mouth is for food and toys
 const LEAP = 200;              // px: a target that moves less is followed at once, further away it walks again
 
 /**
@@ -63,7 +67,8 @@ const LEAP = 200;              // px: a target that moves less is followed at on
  * @param {() => void} opts.onActivate  called once per click, tap, Enter or Space; not after a drag
  * @param {boolean} [opts.walk=false]  may leave the container to stand beside an element, only when goTo() asks for it
  * @param {boolean} [opts.mark=false]  draw a frame around what goTo() has reached; it takes no clicks and leaves the page's elements alone
- * @returns {Promise<{setState(state:string):void, say(text:string):void, setWalk(on:boolean):void, goTo(target:Element|Range|null):Promise<boolean>, destroy():void}>}  resolves when the character is drawn;
+ * @returns {Promise<{setState(state:string):void, say(text:string):void, setWalk(on:boolean):void, goTo(target:Element|Range|null):Promise<boolean>,
+ *   setEquip(part:string, id:string|null):boolean, setPalette(id:string|null):boolean, options():object, destroy():void}>}  resolves when the character is drawn;
  *   rejects, with nothing left behind, when it cannot be
  */
 export async function mountAssistant({ container, onActivate, walk = false, mark = false } = {}) {
@@ -77,7 +82,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   let view, av, watch, timer, dead = false, state = 'idle', visible = true;
   // the way: offset from the container, where to, which side of it, and the promise of the current goTo()
   let pos = { x: 0, y: 0 }, target = null, side, walking = false, arrived = true, speed, gait, aimed, lost, last, raf = 0, answer, bubble, frame, stage;
-  let was, room = 0, press, dragged = false, held, track = 0; // last places of container and target; px from the container's top to the head; the pointer; the bubble
+  let scale = 1, theme = null, was, room = 0, out = 0, up = 0, press, dragged = false, held, track = 0; // last places of container and target; px from the container's top to the head, and how far a held thing reaches out of its side and top; the pointer; the bubble
 
   const destroy = () => {
     if (dead) return;
@@ -97,7 +102,12 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   };
   /** A container that is hidden (display: none) costs nothing, and is measured when it appears. */
   const measure = () => {
-    const now = host.clientWidth > 0 && host.clientHeight > 0;
+    const w = host.clientWidth, h = host.clientHeight, now = w > 0 && h > 0, to = Math.max(SMALL, Math.min(w / WIDTH, h / HEIGHT));
+    if (now && to !== scale) { // the drawing fits itself into the container; bubble and frame follow here
+      scale = to; for (const el of [bubble, frame]) el.style.setProperty('--size', scale);
+      if (held) held = { down: held.down };
+      if (target) outline();
+    }
     if (now === visible) return;
     visible = now;
     if (now) { view.refresh(); follow(); }
@@ -112,13 +122,18 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     draw();
   };
 
+  /** What it wears decides how much room it needs. */
+  const outline = () => {
+    const at = host.getBoundingClientRect(), d = view.renderer.extent();
+    room = d.rest - at.top; up = Math.max(0, -room); out = Math.max(0, d.half - at.width / 2);
+  };
   const reply = ok => { const a = answer; answer = null; a?.(ok); };
   const size = () => [document.documentElement.clientWidth, document.documentElement.clientHeight];
   const face = dir => { if (av.facing !== dir) { av.setFacing(dir); if (calm.matches) draw(); } };
 
   /** Free place beside the target, as an offset from the container; null when it is out of sight or would be covered. */
   const spot = () => {
-    const r = target.getBoundingClientRect(), at = host.getBoundingClientRect(), [W, H] = size(), w = at.width, h = at.height, middle = r.left + r.width / 2;
+    const r = target.getBoundingClientRect(), at = host.getBoundingClientRect(), [W, H] = size(), w = at.width, h = at.height, middle = r.left + r.width / 2, gap = BESIDE * scale;
     if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H) return null;
     const into = (v, max) => Math.max(EDGE, Math.min(max - EDGE, v));
     // beside it: the pointing arm level with a line or a button, the feet level with something taller
@@ -126,10 +141,10 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     // above or below something narrow: a little to one side, so that the arm does not cross the face
     const off = r.width < w ? w * 0.55 : 0, mid = into(middle - off - w / 2 >= EDGE ? middle - off - w / 2 : middle + off - w / 2, W - w);
     const over = mid + w / 2 > middle ? -1 : 1;
-    const beside = [{ side: 'right', x: r.right + BESIDE, y: low, dir: -1 }, { side: 'left', x: r.left - BESIDE - w, y: low, dir: 1 }]
+    const beside = [{ side: 'right', x: r.right + gap + out, y: low, dir: -1 }, { side: 'left', x: r.left - gap - out - w, y: low, dir: 1 }]
       .sort((a, b) => Math.abs(a.x - at.left) - Math.abs(b.x - at.left));
-    const above = { side: 'above', x: mid, y: r.top - BESIDE - h, dir: over }, below = { side: 'below', x: mid, y: r.bottom + BESIDE, dir: over };
-    const free = [...beside, ...(above.y + room >= TALK ? [above, below] : [below, above])] // above only with room to talk
+    const above = { side: 'above', x: mid, y: r.top - gap - h, dir: over }, below = { side: 'below', x: mid, y: r.bottom + gap + up, dir: over };
+    const free = [...beside, ...(above.y + room >= TALK * scale ? [above, below] : [below, above])] // above only with room to talk
       .filter(s => s.x >= EDGE && s.x + w <= W - EDGE && s.y >= EDGE && s.y + h <= H - EDGE);
     const s = free.find(s => s.side === side) || free[0]; // stays on its side while there is room
     return s ? { ...s, x: s.x - at.left + pos.x, y: s.y - at.top + pos.y } : null;
@@ -146,7 +161,8 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     const x = near(sx + av.facing * 24, r.left, r.right), y = near(sy, r.top, r.bottom), angle = Math.atan2(y - sy, x - sx);
     view.pointAt(x, y);
     if (calm.matches && !(Math.abs(angle - aimed) < 0.03)) { aimed = angle; draw(); }
-    if (mark) Object.assign(frame.style, { display: 'block', left: `${r.left - at.left - FRAME}px`, top: `${r.top - at.top - FRAME}px`, width: `${r.width + 2 * FRAME}px`, height: `${r.height + 2 * FRAME}px` });
+    const f = FRAME * scale;
+    if (mark) Object.assign(frame.style, { display: 'block', left: `${r.left - at.left - f}px`, top: `${r.top - at.top - f}px`, width: `${r.width + 2 * f}px`, height: `${r.height + 2 * f}px` });
   };
   const goHome = () => { frame.style.display = ''; aimed = NaN; view.pointAt(null); target = null; side = undefined; arrived = walking = false; if (state === 'guiding') state = 'idle'; };
   /** The page may move the container while the character is away from it: it stays where it is on the screen, unless the target went along (scrolling). */
@@ -203,22 +219,22 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     if (!bubble?.textContent) return;
     const at = host.getBoundingClientRect(), d = view.renderer.extent(), now = performance.now();
     const top = d.top - at.top, bottom = d.bottom - at.top, middle = d.middle - at.left;
-    if (!held || calm.matches) held = { top, bottom, middle, down: held?.down };
+    if (held?.top === undefined || calm.matches) held = { top, bottom, middle, down: held?.down };
     else {
       const ease = 1 - Math.exp((held.now - now) / 200), sink = (from, to, slack) => (Math.abs(to - from) > slack ? from + (to - Math.sign(to - from) * slack - from) * ease : from);
       held.top = Math.min(top, sink(held.top, top, 1)); held.bottom = Math.max(bottom, sink(held.bottom, bottom, 1)); held.middle = sink(held.middle, middle, 2);
     }
     held.now = now;
-    const r = target?.getBoundingClientRect(), [W, H] = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, mid = at.left + held.middle;
+    const r = target?.getBoundingClientRect(), [W, H] = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, mid = at.left + held.middle, gap = GAP * scale, tail = 18 * scale;
     let left = mid - w / 2;
-    if (r && side === 'right') left = Math.max(left, r.right + 4); else if (r && side === 'left') left = Math.min(left, r.left - 4 - w);
+    if (r && side === 'right') left = Math.max(left, r.right + 4 * scale); else if (r && side === 'left') left = Math.min(left, r.left - 4 * scale - w);
     left = Math.max(EDGE, Math.min(W - EDGE - w, left));
-    const above = d.rest - GAP - h, below = at.top + held.bottom + GAP; // which side: by the head at rest, not in the middle of a hop
+    const above = d.rest - gap - h, below = at.top + held.bottom + gap; // which side: by the head at rest, not in the middle of a hop
     const clear = y => !r || y + h <= r.top || y >= r.bottom || left + w <= r.left || left >= r.right;
     held.down = above < (held.down ? EDGE + 4 : EDGE) || (!clear(above) && clear(below) && below + h <= H - EDGE); // no flicker at the limit
     bubble.style.left = `${left - at.left}px`;
-    bubble.style.top = `${(held.down ? below : Math.max(EDGE, at.top + held.top - GAP - h)) - at.top}px`;
-    bubble.style.setProperty('--tail', `${Math.max(18, Math.min(w - 18, mid - left))}px`);
+    bubble.style.top = `${(held.down ? below : Math.max(EDGE, at.top + held.top - gap - h)) - at.top}px`;
+    bubble.style.setProperty('--tail', `${Math.max(tail, Math.min(w - tail, mid - left))}px`);
     bubble.classList.toggle('below', held.down);
     stage.classList.toggle('talks', !held.down); // the signs over the head would be half under the bubble
   };
@@ -237,13 +253,15 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   };
   const release = () => { press = null; for (const type of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(type, onPointer, true); };
   const onCalm = () => show();
+  /** After a change of clothes or colors: drawn at once, so that a bubble or a way asked for next is measured on the new look. */
+  const dressed = () => { if (!visible) return; view.renderer.frame(); draw(); if (target) outline(); };
 
   try {
     container.append(host);
     frame = add('div', { className: 'mark' }); // below the character
     stage = add('div', { className: 'stage' });
     stage.setAttribute('aria-hidden', 'true');
-    view = await AvatarView.create(stage, { mode: '2d', speech: false, maxFps: 60 });
+    view = await AvatarView.create(stage, { mode: '2d', speech: false, maxFps: 60, bleed: { top: 1, side: 1 } });
     av = view.avatar;
     view.renderer.frame(); // a character that cannot be drawn fails here, not later in the loop
 
@@ -263,6 +281,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     calm.addEventListener('change', onCalm);
     watch = new ResizeObserver(measure);
     watch.observe(host);
+    measure();
     show();
 
     const hush = () => { bubble.className = 'say'; bubble.textContent = ''; stage.className = 'stage'; held = null; follow(); };
@@ -300,10 +319,34 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
         if (!dead) measure(); // the page may have shown or moved the container just now
         if (dead || (goal !== null && !(walk && visible && (goal instanceof Element || goal instanceof Range)))) return Promise.resolve(false);
         reply(false);
-        goHome(); target = goal; lost = 0; room = view.renderer.extent().rest - host.getBoundingClientRect().top;
+        goHome(); target = goal; lost = 0; outline();
         const result = new Promise(ok => { answer = ok; });
         start();
         return result;
+      },
+      /** Put on an item of the character's own (see options()), or take it off with null. False, and no change, for anything it does not have. */
+      setEquip(part, id) {
+        if (dead || !Object.hasOwn(PARTS, part)) return false;
+        const { equipment } = av.character;
+        if (id !== null && !(typeof id === 'string' && Object.hasOwn(equipment, id) && equipment[id].slots.includes(part))) return false;
+        if (av.equipment[part] !== id) { av.equip(part, id); dressed(); }
+        return true;
+      },
+      /** One of the character's own color sets (see options()); null: the colors it came with. False, and no change, for an unknown one. */
+      setPalette(id) {
+        const { palette, themes } = av.character;
+        if (dead || (id !== null && !(typeof id === 'string' && Object.hasOwn(themes, id)))) return false;
+        theme = id; av.setPalette({ ...palette, ...themes[id]?.palette }); dressed();
+        return true;
+      },
+      /** What setEquip() and setPalette() take, with names for a menu, and what is chosen now. A copy: changing it changes nothing. */
+      options() {
+        const { equipment, themes, palette } = av.character, items = Object.entries(equipment);
+        return {
+          equip: Object.entries(PARTS).map(([part, name]) => ({ part, name, current: av.equipment[part], items: items.filter(([, it]) => it.slots.includes(part)).map(([id, it]) => ({ id, name: it.name })) })),
+          palettes: Object.entries(themes).map(([id, t]) => ({ id, name: t.name, color: t.palette.primary })),
+          palette: theme ?? Object.keys(themes).find(id => Object.entries(themes[id].palette).every(([k, v]) => palette[k] === v)) ?? null,
+        };
       },
       /** Removes everything this call created. May be called again. */
       destroy,

@@ -94,31 +94,31 @@ export class SvgRenderer {
   }
 
   /**
-   * What is drawn right now, in page coordinates: top of the head or its hat, middle of the head, lowest point of body and feet;
-   * rest: that top when standing still.
+   * What is drawn right now, in page coordinates: top of the head, its hat or what the hands hold up,
+   * middle of the head, lowest point of body and feet; rest: that top when standing still, half: how far it then reaches to a side.
    * Read from the outlines themselves: the box around a leaning shape would be too large.
    */
   extent() {
     const P = this.parts, r = this.svg.getBoundingClientRect(), k = r.width / (this.svg.clientWidth || r.width || 1);
-    this._outline ??= [P.body, P.tuft, P.headItem, P.feet].flatMap(g => (g ? [g, ...g.querySelectorAll('*')] : [])).filter(el => el.getPointAtLength && !el.closest('defs,clipPath,mask,pattern')).map(el => {
+    this._outline ??= [P.body, P.tuft, P.headItem, P.feet, P.handLItem, P.handRItem].flatMap(g => (g ? [g, ...g.querySelectorAll('*')] : [])).filter(el => el.getPointAtLength && !el.closest('defs,clipPath,mask,pattern')).map(el => {
       const len = el.getTotalLength(), n = 32, css = getComputedStyle(el);
       return { el, low: el === P.body || P.feet.contains(el), line: css.stroke === 'none' ? 0 : parseFloat(css.strokeWidth) / 2 || 0, points: Array.from({ length: n + 1 }, (_, i) => { const q = el.getPointAtLength(len * i / n); return [q.x, q.y]; }) };
     });
-    const tilt = P.tilt.getCTM(), still = tilt.inverse();
-    let top = Infinity, bottom = -Infinity, rest = Infinity;
+    const tilt = P.tilt.getCTM();
+    let top = Infinity, bottom = -Infinity;
     for (const { el, low, line, points } of this._outline) {
       const m = el.getCTM(); if (!m) continue;
-      const edge = line * Math.hypot(m.b, m.d), n = still.multiply(m);
+      const edge = line * Math.hypot(m.b, m.d);
       for (const [x, y] of points) {
         const v = m.b * x + m.d * y + m.f;
         top = Math.min(top, v - edge); if (low) bottom = Math.max(bottom, v + edge);
-        rest = Math.min(rest, n.b * x + n.d * y + n.f - line);
       }
     }
-    const [, vy, vw, vh] = this.svg.getAttribute('viewBox').split(' ').map(Number);
+    const [, vy, vw, vh] = this.svg.getAttribute('viewBox').split(' ').map(Number), unit = Math.min(r.width / vw, r.height / vh);
     return {
       top: r.top + top * k, bottom: r.top + bottom * k, middle: r.left + (tilt.c * this.L.top + tilt.e) * k,
-      rest: r.top + r.height / 2 + (rest * this.avatar.body.scale - vy - vh / 2) * Math.min(r.width / vw, r.height / vh),
+      rest: r.top + r.height / 2 + (-(this._rest.top * U + 1.5) * this.avatar.body.scale - vy - vh / 2) * unit,
+      half: this._rest.half * U * this.avatar.body.scale * unit,
     };
   }
 
@@ -309,7 +309,7 @@ export class SvgRenderer {
 
     this.parts = {};
     for (const el of this.svg.querySelectorAll('[data-part]')) this.parts[el.dataset.part] = el;
-    this.L = L; this._outline = null;
+    this.L = L; this._outline = null; this._mirrored = false;
     this._fitTexts();
     this._armLen = {};
     this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });
@@ -360,6 +360,10 @@ export class SvgRenderer {
     }, now);
     const wide = Math.min(1 + (1 - sy) * 0.8, Math.max(1, this._halfRoom / this._rest.half)), sx = wide * k * av.facing;
     P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
+    if (sx < 0 !== this._mirrored) { // turned to the left the whole drawing is mirrored: letters are turned back
+      this._mirrored = sx < 0;
+      for (const el of this.svg.querySelectorAll('text[data-fit]')) if (sx < 0) el.setAttribute('transform', `translate(${2 * el.getAttribute('x')},0) scale(-1,1)`); else el.removeAttribute('transform');
+    }
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);
     // the feet stay flat on the floor while the body leans: undo the lean for them
     for (const el of [P_.feet, P_.shins]) el.setAttribute('transform', `translate(0,${f(-P.pitch * 0.25)}) rotate(${f(P.tilt * (footLean(P.y) - 1))},0,${-TILT_PIVOT * U})`);

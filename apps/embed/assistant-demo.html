@@ -30,6 +30,9 @@
   <pre id="lines">第一步：先確認日期與時間。
 第二步：核對聯絡方式是否正確。
 第三步：沒有問題再按送出。</pre>
+  <h3>大小、裝備與配色 <code>options()</code></h3>
+  <p><label>大小 <input type="range" id="size" min="0.6" max="2" step="0.1" value="1"></label></p>
+  <p id="wear"></p>
   <h3>掛載</h3>
   <button id="destroy">卸載</button> <button id="mount">重新掛載</button>
   <p>啟動次數：<b id="count">0</b>　狀態：<b id="status">載入中</b></p>
@@ -39,12 +42,24 @@
   import { apiVersion, mountAssistant } from './assistant-widget.js';
   const $ = id => document.getElementById(id), status = text => { $('status').textContent = text; };
   let pet, count = 0, busy = false;
+  const pick = (label, items, current, set) => { // one menu; the page keeps the choice, not the character
+    const l = document.createElement('label'), s = document.createElement('select');
+    for (const [id, name] of items) s.append(new Option(name, id, false, id === (current ?? '')));
+    s.onchange = () => set(s.value || null); l.append(`${label} `, s, ' '); $('wear').append(l);
+  };
+  function menus() {
+    const { equip, palettes, palette } = pet.options();
+    $('wear').textContent = '';
+    for (const { part, name, current, items } of equip) pick(name, [['', '（無）'], ...items.map(i => [i.id, i.name])], current, id => pet?.setEquip(part, id));
+    pick('配色', palettes.map(p => [p.id, p.name]), palette, id => pet?.setPalette(id));
+  }
+  $('size').oninput = () => Object.assign($('helper').style, { width: `${132 * $('size').value}px`, height: `${144 * $('size').value}px` });
   async function mount() {
     if (pet || busy) return;
     busy = true;
     try {
       pet = await mountAssistant({ container: $('helper'), walk: $('walk').checked, mark: true, onActivate: () => { $('count').textContent = ++count; } });
-      status(`已掛載（apiVersion ${apiVersion}）`);
+      menus(); status(`已掛載（apiVersion ${apiVersion}）`);
     } catch (e) { status(`掛載失敗：${e.message}`); }
     busy = false;
   }

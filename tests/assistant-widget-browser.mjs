@@ -11,7 +11,7 @@ import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'near', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'near', 'look', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
   const runs = await Promise.all(GROUPS.map(g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
@@ -197,14 +197,14 @@ try {
   // measured apart from the widget: the box around the drawn body and hat (exact while it stands upright)
   const gap = () => ev(`(() => { const q = n => ${R}.querySelector('[data-part=' + n + ']').getBoundingClientRect(), say = ${R}.querySelector('.say').getBoundingClientRect(), hat = q('headItem'), top = Math.min(q('body').top, hat.height ? hat.top : Infinity), feet = q('feet').bottom, tail = say.left + parseFloat(${R}.querySelector('.say').style.getPropertyValue('--tail')), head = q('body');
     return { gap: Math.round(${R}.querySelector('.say').classList.contains('below') ? say.top - feet : top - say.bottom), tail: Math.round(tail - (head.left + head.width / 2)) }; })()`);
-  const good = g => g.gap >= 5 && g.gap <= 13 && Math.abs(g.tail) <= 8;
+  const good = (g, k = 1) => g.gap >= 8 * k - 3 && g.gap <= 8 * k + 5 && Math.abs(g.tail) <= 8; // k: how much larger than 132×144
   const text = '想問問題，還是看示範？';
   for (const [name, wear, css] of [['沒有帽子', {}, ''], ['皇冠', { head: 'crown' }, ''], ['派對帽', { head: 'partyHat' }, ''], ['小容器', {}, 'width:88px;height:96px'], ['大容器戴帽子', { head: 'partyHat' }, 'width:240px;height:262px'], ['寬容器', {}, 'width:240px;height:144px'], ['高容器', {}, 'width:132px;height:240px']]) {
     dress = wear; await ev(`box.style.cssText = '${css}'`); await mount(); await ev(`pets.box.say('${text}')`); const all = []; await sleep(300); await shot(`near-${name}`); // 0.2 s: it pops up
     await ev(`pets.box.say('${text}')`); await sleep(300); // a slow screenshot must not outlast it
     for (let i = 0; i < 5; i++) { all.push(await gap()); await sleep(90); }
     await ev(`box.style.top = '0px'; pets.box.say('${text}')`); await sleep(400); all.push(await gap()); await shot(`near-below-${name}`);
-    check(`${name}：上方與下方都離約 8 px，尾巴對著頭`, all.every(good), all); await ev('pets.box.destroy()');
+    const k = await ev('Math.max(0.8, Math.min(box.offsetWidth / 132, box.offsetHeight / 144))'); check(`${name}：上方與下方都離約 8 px（依大小放大），尾巴對著頭`, all.every(g => good(g, k)), all); await ev('pets.box.destroy()');
   }
   dress = null; await ev(`box.style.cssText = ''`); await mount('box', 'walk: true');
   for (const s of ['idle', 'thinking', 'success', 'error', 'guiding']) { // follows the head, and is never on it
@@ -216,6 +216,66 @@ try {
   check('走路時也貼著', way.every(g => g >= 3 && g <= 20), way);
   await ev('trip'); await ev(`pets.box.say('${text}')`); await sleep(1300); const there = await gap(); await shot('near-point'); check('指東西時也貼著', there.gap >= 4 && there.gap <= 14, there);
   await sleep(3200); await ev('pets.box.goTo(null)'); same('提示消失後不再計算位置', await ev(`${R}.querySelector('.say').textContent`), '');
+
+  } else if (only === 'look') {
+  console.log('— 縮放');
+  await ev(`window.goal = document.body.appendChild(document.createElement('i')); goal.style.cssText = 'position:fixed;left:700px;top:120px;width:80px;height:30px;background:#bcd'; under.style.display = 'none';
+    window.sizes = () => { const q = s => ${R}.querySelector(s), say = getComputedStyle(q('.say')), mark = q('.mark').getBoundingClientRect(), g = goal.getBoundingClientRect(), body = q('[data-part=body]').getBoundingClientRect(), s = q('.say').getBoundingClientRect();
+      return { body: body.width, font: parseFloat(say.fontSize), line: parseFloat(say.borderTopWidth), say: q('.say').offsetWidth, frame: g.left - mark.left, thick: parseFloat(getComputedStyle(q('.mark')).borderTopWidth), gap: q('.say').classList.contains('below') ? s.top - q('[data-part=feet]').getBoundingClientRect().bottom : body.top - s.bottom }; };
+    window.resize = k => { box.style.width = 132 * k + 'px'; box.style.height = 144 * k + 'px'; }; 1`);
+  await mount('box', 'walk: true, mark: true'); await ev('pets.box.goTo(goal)'); await ev(`pets.box.say('想問問題，還是看示範？')`); await sleep(1500);
+  const base = await ev('sizes()'), near = (a, b, by = 0.08) => Math.abs(a / b - 1) < by;
+  for (const k of [2, 1.5, 0.8, 1]) { // while mounted, beside its target and talking
+    await ev(`resize(${k}); pets.box.say('想問問題，還是看示範？')`); await sleep(500); const now = await ev('sizes()'); await shot(`scale-${k}`);
+    check(`容器 ${k} 倍：角色、說話框、標示框一起縮放`, ['body', 'font', 'say', 'frame'].every(p => near(now[p], base[p] * k)) && Math.abs(now.thick - 3 * k) < 1 && Math.abs(now.gap - 8 * k) < 5 * Math.max(1, k), { base, now });
+  }
+  await ev(`resize(0.5); pets.box.say('想問問題，還是看示範？')`); await sleep(500); { const now = await ev('sizes()'); await shot('scale-0.5'); check('很小的容器：角色照縮，字不小於 12 px', near(now.body, base.body / 2) && now.font === 12, now); }
+  await ev(`resize(1.5)`); same('在新的大小回到原位', [await ev('pets.box.goTo(null)'), await ev(`(r => [r.left, r.top, r.width, r.height])(box.firstChild.getBoundingClientRect())`)], [true, [360, 300, 198, 216]]);
+  await ev('resize(1); pets.box.destroy()');
+
+  console.log('— 換裝與配色');
+  await mount('box', 'walk: true, mark: true'); const plain = await picture();
+  const all = await ev('pets.box.options()');
+  same('可選的部位', all.equip.map(p => p.part), ['head', 'face', 'neck', 'back', 'handR', 'handL']);
+  check('每一項都有代號和名稱，沒有食物和玩具', all.equip.every(p => p.name && p.current === null && p.items.length && p.items.every(i => i.id && i.name)) && !JSON.stringify(all).includes('pudding') && !JSON.stringify(all).includes('"ball"'), all);
+  same('配色', [all.palettes.map(p => p.id), all.palettes.every(p => p.name && /^#[0-9A-F]{6}$/i.test(p.color)), all.palette], [['milk', 'sky', 'peach'], true, 'milk']);
+  const still = async () => ev(`(() => { const c = ${R}.querySelector('svg').cloneNode(true); c.querySelectorAll('[data-part=face],[data-part=effect]').forEach(e => e.remove()); return c.innerHTML.replace(/transform="[^"]*"/g, ''); })()`); // clothes and colors, without motion
+  const bare = await still(), size = () => ev(`${R}.querySelector('[data-part=body]').getBoundingClientRect().width`), height = await size();
+  for (const { part, items } of all.equip) for (const { id } of items) {
+    const ok = await ev(`pets.box.setEquip('${part}', '${id}')`), worn = await still(); await ev(`pets.box.say('想問問題，還是看示範？')`); await sleep(250); await shot(`wear-${part}-${id}`);
+    const top = await ev(`(() => { const q = [...${R}.querySelectorAll('[data-part=body],[data-part=headItem],[data-part=handRItem],[data-part=handLItem]')].map(e => e.getBoundingClientRect()).filter(r => r.height); return Math.min(...q.map(r => r.top)) - ${R}.querySelector('.say').getBoundingClientRect().bottom; })()`);
+    const tall = await size(), off = await ev(`pets.box.setEquip('${part}', null)`);
+    if (!ok || !off || worn === bare || await still() !== bare || top < 2 || top > 20 || Math.abs(tall / height - 1) > 0.12) check(`${part} ${id}`, false, { ok, off, changed: worn !== bare, top, tall, height });
+  }
+  check('每件裝備都穿得上、脫得下，身體不縮小，說話框在它上方', true);
+  for (const id of ['umbrella', 'sign', 'flag', 'club']) for (const [where, x, y] of [['左右', 700, 300], ['右邊緣', 890, 300], ['左上角', 5, 5]]) { // what the hands hold never covers what it points at
+    await ev(`pets.box.setEquip('handR', '${id}'); pets.box.setEquip('handL', '${id}'); goal.style.left = '${x}px'; goal.style.top = '${y}px'`); const ok = await ev('pets.box.goTo(goal)'); await sleep(700); await shot(`hold-${id}-${x}`);
+    const hits = await ev(`(() => { const g = goal.getBoundingClientRect(); return [...${R}.querySelectorAll('[data-part=handRItem] *,[data-part=handLItem] *,[data-part=body]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < g.right - 1 && r.right > g.left + 1 && r.top < g.bottom - 1 && r.bottom > g.top + 1; }).length; })()`);
+    if (!ok || hits) check(`拿著 ${id} 時不蓋住目標（${where}）`, false, { ok, hits });
+  }
+  for (const [x, left] of [[5, true], [700, false]]) for (const [part, id] of [['handR', 'sign'], ['handL', 'flag'], ['neck', 'nameBadge']]) {
+    await ev(`for (const p of ['handR', 'handL', 'neck']) pets.box.setEquip(p, null); pets.box.setEquip('${part}', '${id}'); goal.style.left = '${x}px'`); await ev('pets.box.goTo(goal)'); await sleep(200);
+    const got = await ev(`[${R}.querySelector('text[data-fit]').getCTM().a > 0, ${R}.querySelector('[data-part=body]').getCTM().a < 0]`); if (!got[0] || got[1] !== left) check(`${id} 的字左右沒有顛倒（面向${left ? '左' : '右'}）`, false, got);
+  }
+  check('面向左邊時，看板、旗子、名牌的字不會顛倒', true); await ev(`pets.box.setEquip('neck', null)`);
+  check('兩手拿著東西帶路也不蓋住目標', true); await ev(`goal.style.left = '700px'; goal.style.top = '120px'; pets.box.setEquip('handR', null); pets.box.setEquip('handL', null); pets.box.goTo(null)`);
+  await ev(`pets.box.setEquip('head', 'crown'); pets.box.setEquip('handR', 'umbrella'); pets.box.setPalette('sky')`);
+  const now = await ev('pets.box.options()'); same('查得到目前的選擇', [now.equip.filter(p => p.current).map(p => [p.part, p.current]), now.palette], [[['head', 'crown'], ['handR', 'umbrella']], 'sky']);
+  check('配色換了', (await still()).includes('#7CCBF3'));
+  const dressed = await still();
+  const bads = ["setEquip('head', 'nope')", "setEquip('head', 'sunglasses')", "setEquip('hat', 'crown')", "setEquip('mouth', 'pudding')", "setEquip('constructor', null)", "setEquip('head', 'constructor')", "setEquip('head', undefined)", "setEquip('head', ['crown'])", 'setEquip()', "setPalette('nope')", "setPalette('__proto__')", 'setPalette({ primary: "red" })', 'setPalette()'];
+  same('不認得的選項回傳 false，造型不變', [(await ev(`[${bads.map(b => `pets.box.${b}`).join()}]`)).some(Boolean), await still() === dressed], [false, true]);
+  await ev(`(o => { o.equip[0].items.length = 0; o.palettes[0].id = 'x'; o.equip[0].current = 'x'; })(pets.box.options())`); same('改動查到的清單不影響牠', await ev('pets.box.options()'), now);
+  for (const s of ['idle', 'thinking', 'success', 'error', 'guiding']) { await ev(`pets.box.setState('${s}')`); await sleep(120); } check('換狀態不會脫掉', (await still()).includes('#7CCBF3') && (await ev('pets.box.options()')).equip[0].current === 'crown');
+  await ev('pets.box.setState("idle")'); same('穿著裝備也能帶路', await ev('pets.box.goTo(goal)'), true); await ev(`pets.box.say('按這裡')`); await sleep(400); await shot('wear-way'); await ev('pets.box.goTo(null)');
+  await ev(`box.style.display = 'none'`); await sleep(200); await ev(`pets.box.setEquip('head', 'strawHat'); pets.box.setPalette('peach')`); await ev(`box.style.display = ''`); await sleep(300);
+  check('隱藏時換的，出現時已換好', (await still()).includes('#FF9F7A') && (await ev(`${R}.querySelector('[data-part=headItem]').getBoundingClientRect().width`)) > 20);
+  await ev(`pets.box.setEquip('head', null); pets.box.setEquip('handR', null); pets.box.setPalette(null)`); check('可以全部換回原樣', await still() === bare && (await ev('pets.box.options()')).palette === 'milk');
+  await mount('box2'); await ev(`pets.box2.setPalette('sky'); pets.box2.setEquip('head', 'crown')`); check('不影響另一個', await still() === bare); await ev('pets.box2.destroy()');
+  same('不留下任何儲存', await ev(`Object.keys(localStorage).join()`), 'avatar:snapshot:doro');
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(100);
+  await ev(`pets.box.setEquip('head', 'crown')`); check('減少動態效果時也馬上換好', (await still()) !== bare && !(await moves()));
+  await ev('pets.box.destroy()'); same('卸載後呼叫沒有作用', [await ev(`[pets.box.setEquip('head', 'crown'), pets.box.setPalette('sky')]`), await ev('__left()')], [[false, false], before]);
 
   } else if (only === 'lifecycle') {
   await mount();
@@ -375,6 +435,9 @@ try {
   await open(`${url(web)}${BASE}demo.html`);
   await until('掛載', () => ev(`status.textContent; document.getElementById('status').textContent.startsWith('已掛載')`));
   await ev(`document.getElementById('say').click()`); await sleep(300); await shot('demo');
+  await ev(`window.choose = (i, v) => { const s = document.querySelectorAll('#wear select')[i]; s.value = v; s.dispatchEvent(new Event('change')); }; choose(0, 'crown'); choose(6, 'sky'); document.getElementById('size').value = 1.5; document.getElementById('size').dispatchEvent(new Event('input')); 1`); await sleep(300); await shot('demo-look');
+  same('示範頁的大小、裝備與配色選單', await ev(`(r => [document.querySelectorAll('#wear select').length, r.innerHTML.includes('#7CCBF3'), r.querySelector('[data-part=headItem]').getBoundingClientRect().width > 40, r.querySelector('svg').clientWidth])(document.getElementById('helper').firstChild.shadowRoot)`), [7, true, true, 198]);
+  await ev(`choose(0, ''); choose(6, 'milk'); document.getElementById('size').value = 1; document.getElementById('size').dispatchEvent(new Event('input')); 1`);
   const at = await ev(`(() => { const r = helper.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await mouse(...at); same('啟動次數', await ev(`document.getElementById('count').textContent`), '1');
   await ev(`document.getElementById('tour').click()`); await until('教學走到日期', () => ev(`helper.firstChild.shadowRoot.querySelector('.say').textContent === '先在這裡選日期'`), 8000); await sleep(200); await shot('demo-tour');
