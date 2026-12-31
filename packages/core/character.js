@@ -67,12 +67,13 @@ export async function loadCharacter(url) {
   const base = new URL(url, document.baseURI);
   const def = await fetchJSON(base);
   const packs = def.packs || {};
-  const [expressions, actions, equipment] = await Promise.all([
+  const [expressions, actions, equipment, props] = await Promise.all([
     loadPacks(packs.expressions, base),
     loadPacks(packs.actions, base),
     loadPacks(packs.equipment, base),
+    loadPacks(packs.props, base),
   ]);
-  return normalizeCharacter(def, { expressions, actions, equipment });
+  return normalizeCharacter(def, { expressions, actions, equipment, props });
 }
 
 export function normalizeCharacter(def, packs) {
@@ -88,6 +89,7 @@ export function normalizeCharacter(def, packs) {
     expressions: { neutral: { name: '平常', eyes: 'dot', mouth: 'smile' }, ...packs.expressions },
     actions: { idle: { name: '待機', duration: 2, loop: true, keys: [{ t: 0 }] }, ...packs.actions },
     equipment: packs.equipment || {},
+    props: packs.props || {}, // what actions bring along, see core/scene.js
     legacyDefaults: def.legacyDefaults || {},
     behavior: def.behavior || {},
     defaults: {
@@ -112,6 +114,7 @@ export function validateCharacter(c) {
       const [x, y] = Array.isArray(a.loopRange) ? a.loopRange : [];
       if (!(x >= 0 && x < y && y <= 1)) { warn.push(`動作 ${id} 的 loopRange 必須符合 0 <= a < b <= 1`); delete a.loopRange; }
     }
+    if (a.prop && !c.props[a.prop]) { warn.push(`動作 ${id} 的道具 ${a.prop} 不存在`); delete a.prop; }
     if (a.expression && !c.expressions[a.expression]) warn.push(`動作 ${id} 的表情 ${a.expression} 不存在`);
   }
   for (const [id, it] of Object.entries(c.equipment)) {

@@ -19,13 +19,20 @@
 //   holdL/R  0..1, hand on the side of the head (ignored while holding an item)
 //   sway     hat and held items, degrees (positive = clockwise)
 //   lookX/Y  gaze, -1..1 (right / up)
+// Only while an action brings a prop (core/scene.js):
+//   prop     0..1, how much of it is there (set by itself)      lift  height of the seat, units (set by itself)
+//   reachL/R 0..1, hand on its place on the prop (1 by itself)  handLX, handLY, handRX, handRY  px away from that place, y down
+//   ink      lines written so far       pedal, roll  degrees of the crank and the wheels (from the action's "turns")
 //
 // gill, tail and sway also swing on springs, driven by the body's own movement,
 // so actions only need the main poses. `physics: false` switches springs and gaze off.
 
+import { sceneOf } from './scene.js';
+
 export const POSE_DEFAULTS = {
   x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, lean: 0, spin: 0, pointL: 0, pointR: 0, aim: 90,
   armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0, sway: 0, lookX: 0, lookY: 0,
+  prop: 0, lift: 0, reachL: 0, reachR: 0, handLX: 0, handLY: 0, handRX: 0, handRY: 0, ink: 0, pedal: 0, roll: 0,
 };
 const PARAMS = Object.keys(POSE_DEFAULTS);
 
@@ -71,7 +78,9 @@ export function samplePose(action, elapsed, loop = action.loop) {
   else if (elapsed >= d * reps) phase = 1;
   else phase = (elapsed / d) % 1;
   const tr = tracks(action);
+  if (action.prop) pose.prop = pose.reachL = pose.reachR = 1;
   for (const p in tr) pose[p] = sampleTrack(tr[p], phase);
+  if (action.turns) [pose.pedal, pose.roll] = action.turns.map(n => n * 360 * elapsed / d); // evenly, never eased
   return pose;
 }
 
@@ -230,8 +239,9 @@ const BLINK = { lazy: [50, 90, 90], other: [60, 120, 100] };
  * several renderers can share one animator.
  */
 export class Animator {
-  constructor(avatar, { blendMs = 200, physics = true } = {}) {
-    this.avatar = avatar;
+  constructor(avatar, { blendMs = 200, physics = true, rider = 0 } = {}) {
+    this.avatar = avatar; this.rider = rider;
+    this.scene = null; // the prop in use, or the last one while it fades away
     this.blendMs = blendMs;
     this.physics = physics; // false: poses depend on the time alone (screenshots)
     this.swing = new Swing(); this.gaze = new Gaze(); this.aim = new Aim();
@@ -255,6 +265,8 @@ export class Animator {
     const av = this.avatar;
     const act = av.character.actions[av.action];
     let pose = samplePose(act, (now - av.actionStartedAt) / 1000, av.actionLoop);
+    const scene = sceneOf(av.character, av.action, av.body, this.rider);
+    if (scene) { this.scene = scene; pose.lift = scene.lift; }
     this.blendLeft = 0;
     if (this.from) {
       const t = (now - this.blendStart) / this.blendMs;
@@ -262,9 +274,12 @@ export class Animator {
       else {
         const e = ease(t);
         this.blendLeft = 1 - e;
+        const { pedal, roll } = scene ? pose : this.from; // wheels never spin back
         for (const p of PARAMS) pose[p] = lerp(this.from[p], pose[p], e);
+        Object.assign(pose, { pedal, roll });
       }
     }
+    if (!(pose.prop > 0)) this.scene = null;
     this.base = pose; // the next action blends from here, without the springs
     this.last = pose = { ...pose };
     if (this.physics) { this.swing.apply(pose, now); this.gaze.apply(pose, now, act?.look !== false); }

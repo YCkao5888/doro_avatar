@@ -12,7 +12,10 @@ import { svgDocument, svgToImage } from '../core/svg-image.js';
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
 import { shade, mix } from '../core/color.js';
-import { AirScale, airRoom, samplePose } from '../core/animation.js';
+import { AirScale, Animator, airRoom, samplePose } from '../core/animation.js';
+import { Avatar } from '../core/avatar.js';
+import { handsAt, feetAt, riseOf, passengerPalette } from '../core/scene.js';
+import { propModel } from './prop-mesh.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
@@ -539,10 +542,12 @@ export class ThreeRenderer {
    *   shadowColor: floor shadow; default is a dark tone of the skin (for light pages)
    *   bleed: how far the canvas reaches outside the container, as a share of its height / width
    */
-  constructor(container, avatar, animator, { fit = 'contain', controls = false, background = null, quality = 'auto', maxFps, pixelRatioCap = 2, bleed, shadowColor } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', controls = false, background = null, quality = 'auto', maxFps, pixelRatioCap = 2, bleed, shadowColor, host } = {}) {
     this.shadowColor = shadowColor;
     this.bleed = controls ? {} : bleed || {};
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit; this.airScale = new AirScale(animator);
+    this.rig = new THREE.Group(); this.riders = []; // character, prop and shadow: made smaller together when a prop needs the room
+    if (host) { this._initPassenger(host); return; }
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: background == null, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(pixelRatioCap, window.devicePixelRatio || 1));
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -552,7 +557,7 @@ export class ThreeRenderer {
     this.quality = resolveQuality(quality, this.renderer);
     this.stencil = !!this.renderer.getContext().getContextAttributes()?.stencil; // without it: plain outlines
 
-    this.scene = new THREE.Scene();
+    this.scene = new THREE.Scene(); this.scene.add(this.rig);
     if (background) this.scene.background = new THREE.Color(background);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     const { hemi } = LOOK;
@@ -574,7 +579,7 @@ export class ThreeRenderer {
       this.shadow.add(m);
       return m;
     });
-    this.scene.add(this.shadow);
+    this.rig.add(this.shadow);
 
     this.bodyCanvas = document.createElement('canvas');
     this.bodyCanvas.width = 2048; this.bodyCanvas.height = 1024;
@@ -625,8 +630,28 @@ export class ThreeRenderer {
     this._frameCamera();
   }
 
+  /** A passenger: a model of its own inside `group`, drawn and lit by the renderer it belongs to. */
+  _initPassenger({ group, quality }) {
+    Object.assign(this, { host: true, quality, stencil: false, scene: this.rig, hemi: null, shadows: [], shadow: new THREE.Group(), effectTextures: new Map(), faceTextures: new Map(), _dirty: true, _yaw: 0 });
+    group.add(this.rig);
+    this.bodyCanvas = document.createElement('canvas'); this.bodyCanvas.width = 1024; this.bodyCanvas.height = 512;
+  }
+
+  _dropScene() {
+    for (const r of this.riders) { r.renderer.dispose(); r.avatar.dispose(); }
+    this.riders = [];
+    this.prop?.node.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.prop?.node.removeFromParent(); this.prop = null;
+  }
+
   dispose() {
     this._disposed = true;
+    this._dropScene();
+    if (this.host) {
+      this._disposeModel(); this.bodyTexture?.dispose();
+      for (const t of this.faceTextures.values()) t.dispose();
+      this.rig.removeFromParent(); return;
+    }
     this.renderer.setAnimationLoop(null);
     this.loop?.dispose();
     this._ro.disconnect();
@@ -644,7 +669,7 @@ export class ThreeRenderer {
 
   _disposeModel() {
     if (!this.model) return;
-    this.scene.remove(this.model);
+    this.rig.remove(this.model);
     this.model.traverse(o => {
       if (o.isSprite) { o.material.dispose(); return; }
       if (o === this.faceMesh) { o.geometry.dispose(); o.material.dispose(); return; } // face textures stay cached
@@ -698,6 +723,7 @@ export class ThreeRenderer {
       for (const k of far) points.push([m, new THREE.Vector3().fromBufferAttribute(at, k)]);
     });
     for (const [id, act] of Object.entries(av.character.actions)) {
+      if (act.prop) continue; // both hands are on the prop, the items put away
       const low = airRoom(act, 0, -Infinity); let top = 0; // highest point apart from the jump itself
       for (let i = 0; i < 12; i++) for (const yaw of act.move ? [-WALK_YAW, WALK_YAW] : [0]) {
         const P = samplePose(act, i / 12 * act.duration);
@@ -711,6 +737,8 @@ export class ThreeRenderer {
   }
 
   _frameCamera() {
+    if (this.host) return;
+    this._fitKey = null;
     this.airScale.key = NaN; // look the room up again
     const b = this.avatar.body, L = layout3D(b);
     let h, w, s = b.scale, shift = 0, bare; // bare: [height, width] without held items
@@ -760,7 +788,7 @@ export class ThreeRenderer {
 
   // ---------- model ----------
   build() {
-    this._disposeModel();
+    this._disposeModel(); this._dropScene(); this._sceneDef = null;
     const av = this.avatar, b = av.body, p = av.palette, F = av.features, L = layout3D(b);
     const high = this.quality !== 'low', ol = F.outline ? p.outline : null, exact = ol && this.stencil;
     const outline = (m, w = LOOK.outline.part) => (ol ? addOutline(m, ol, w) : m);
@@ -770,7 +798,7 @@ export class ThreeRenderer {
       if (!high) return new THREE.MeshStandardMaterial({ roughness, ...extra });
       return edgeLight(new THREE.MeshPhysicalMaterial({ roughness, sheen, sheenRoughness, sheenColor: shade(tint, sheenTint), ...extra }));
     };
-    this.hemi.groundColor.set(mix('#FFFFFF', p.primary, LOOK.hemi.ground));
+    this.hemi?.groundColor.set(mix('#FFFFFF', p.primary, LOOK.hemi.ground));
     for (const m of this.shadows) m.material.color.set(this.shadowColor || mix(p.outline, p.primary, LOOK.shadow.tint));
 
     const root = new THREE.Group();
@@ -880,6 +908,10 @@ export class ThreeRenderer {
         leg.add(outline(c));
       }
       feet.add(leg); parts[s > 0 ? 'legR' : 'legL'] = leg;
+      // leg between belly and pedal, only while there are pedals
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 1, 16), skinMat({ color: footCol }, footCol));
+      if (ol) { const o = outlineMesh(new THREE.CylinderGeometry(0.135 + LOOK.outline.part, 0.135 + LOOK.outline.part, 1, 16, 1, true), ol); limb.add(o); }
+      limb.visible = false; feet.add(limb); parts[s > 0 ? 'limbR' : 'limbL'] = limb;
     }
 
     // tail: short round stub to the character's side
@@ -982,8 +1014,8 @@ export class ThreeRenderer {
 
     this.model = root; this.parts = parts; this.L = L;
     this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });
-    this.scene.add(root);
-    root.updateMatrixWorld(true);
+    this.rig.add(root); // measured without the size and place a prop asks for
+    const at0 = root.parent; at0.remove(root); root.updateMatrixWorld(true);
     this._bounds = new THREE.Box3().setFromObject(tilt);
     this._boundsBare = this._reach = null;
     const held = [parts.handLItem, parts.handRItem].filter(Boolean);
@@ -993,6 +1025,7 @@ export class ThreeRenderer {
       this._boundsBare = new THREE.Box3().setFromObject(tilt);
       held.forEach((o, i) => at[i].add(o));
     }
+    at0.add(root);
     this._faceWanted = null;
     this._effectId = undefined;
     this._frameCamera();
@@ -1003,7 +1036,7 @@ export class ThreeRenderer {
   _poseArms(P) {
     const av = this.avatar;
     for (const k of ['R', 'L']) {
-      const arm = this.parts['arm' + k], d = arm.userData, slot = 'hand' + k, id = av.equipment[slot];
+      const arm = this.parts['arm' + k], d = arm.userData, slot = 'hand' + k, id = !P.at && av.equipment[slot]; // hands on a prop have put everything else away
       const A = solveArm(this.L, av.body, P['arm' + k], P['hold' + k], id && av.character.equipment[id], d.side, P);
 
       if (!d.skinNormal) d.skinNormal = new THREE.Vector3(...surfaceNormal(this.L, Math.acos(this.L.shoulder[1] / this.L.ry), d.side * Math.atan2(this.L.shoulder[0], this.L.shoulder[2])));
@@ -1016,7 +1049,7 @@ export class ThreeRenderer {
         for (const s of d.shapes) s.update(profile);
         this.parts[slot].position.y = -A.len;
       }
-      const it = this.parts[slot + 'Item'];
+      const it = this.parts[slot + 'Item']; if (it) it.visible = !P.at;
       if (d.lift) d.lift.value = it ? LOOK.outline.armLiftHolding : LOOK.outline.armLift; // stay behind a held item
       if (it) {
         const back = arm.quaternion.clone().invert();
@@ -1151,7 +1184,7 @@ export class ThreeRenderer {
   _placeBody(P, y, sy, yaw) {
     if (P.lean) P = { ...P, pitch: P.pitch + P.lean };
     const Pt = this.parts, s = this.avatar.body.scale, sx = 1 + (1 - sy) * 0.8;
-    Pt.root.position.set(P.x * s, y * s, 0);
+    Pt.root.position.set(P.x * s, (y + P.lift) * s, 0);
     Pt.root.scale.set(sx * s, sy * s, sx * s);
     Pt.root.rotation.y = (P.turn + P.spin + yaw) * DEG;
     const pivot = new THREE.Vector3(0, TILT_PIVOT, 0);
@@ -1163,7 +1196,98 @@ export class ThreeRenderer {
     Pt.feet.quaternion.identity().slerp(Pt.tilt.quaternion, footLean(y));
     Pt.feet.position.copy(pivot).applyQuaternion(Pt.feet.quaternion).negate().add(pivot);
 
-    this._poseArms(P);
+    this._poseArms(this._scene ? { ...P, at: this._reachFor(P, sx, sy) } : P);
+  }
+
+  /** Model of what the action brings along, with its passengers; null puts it away. */
+  _setScene(S) {
+    this._dropScene(); this._scene = S; this._sceneDef = S?.def; this._fitKey = null;
+    const av = this.avatar, p = av.palette, ol = av.features.outline ? p.outline : null;
+    for (const k of ['limbL', 'limbR']) this.parts[k].visible = !!S?.def.crank;
+    if (!S) { this.rig.scale.setScalar(1); this.rig.position.set(0, 0, 0); return; }
+    const kit = { build: pr => buildPrimitive(pr, p), outline: (m, w = LOOK.outline.item) => (ol && w ? addOutline(m, ol, w) : m) };
+    const node = new THREE.Group(), side = new THREE.Group(), prop = propModel(S.def, kit, p, riseOf(S, this._bounds.max.y), S.grip);
+    if (S.side) side.rotation.y = -Math.PI / 2;
+    side.add(prop.group); node.add(side); this.rig.add(node);
+    this.prop = { node, ...prop };
+    (S.def.riders || []).forEach((r, i) => {
+      const group = new THREE.Group(); group.position.x = r.at / U; if (S.side) group.rotation.y = Math.PI / 2;
+      side.add(group);
+      const who = new Avatar(av.character);
+      Object.assign(who, { body: { ...av.character.body, scale: r.scale }, palette: passengerPalette(av.character, p, i + 1), features: { ...av.features }, equipment: {}, itemParams: {} });
+      who.play(av.action, { loop: true }); who.actionStartedAt = av.actionStartedAt - r.delay * 1000;
+      const animator = new Animator(who, { physics: this.animator.physics, rider: i + 1, blendMs: 1 });
+      this.riders.push({ avatar: who, renderer: new ThreeRenderer(null, who, animator, { host: { group, quality: this.quality } }) });
+    });
+  }
+
+  /** Direction of the vehicle, and how far the body is turned away from it (radians). */
+  _course() {
+    const S = this._scene, body = S.yaw - S.twist, side = body ? this._yaw / body : 0;
+    return this.host ? [0, -this._yaw * DEG] : [side * S.yaw * DEG, side * S.twist * DEG];
+  }
+
+  /** Places of the hands, from the middle of the turned and leaning body. */
+  _reachFor(P, sx, sy) {
+    const S = this._scene, body = this.avatar.body, hands = handsAt(S, P, body, false), at = {}, [, off] = this._course(), back = this.parts.tilt.quaternion.clone().invert();
+    for (const k of ['R', 'L']) {
+      const [a, h, b] = hands[k], v = S.side ? new THREE.Vector3(b, h, a) : new THREE.Vector3(a, h, b);
+      v.applyAxisAngle(new THREE.Vector3(0, 1, 0), off).setY((h - P.lift) / sy); v.x /= sx; v.z /= sx;
+      v.y -= TILT_PIVOT; v.applyQuaternion(back); v.y -= this.L.cy - TILT_PIVOT;
+      at[k] = v.toArray();
+    }
+    return at;
+  }
+
+  /** Prop, feet and passengers of a pose. */
+  _placeScene(P, y, sx, sy, now) {
+    const S = this._scene, { body } = this.avatar, s = body.scale, size = S.rider ? 1 : S.size * s, [course, off] = this._course(), Pt = this.parts, { node, turning, ink, held } = this.prop;
+    node.position.set(P.x * s, y * s, S.push / U * s); node.rotation.y = course; node.scale.setScalar(Math.max(0.01, size * P.prop));
+    const deg = { pedal: -P.pedal, roll: -P.roll, level: P.pedal };
+    for (const t of turning) t.g.rotation.z = deg[t.by] % 360 * DEG;
+    ink.forEach((m, i) => { const n = m.geometry.index.count; m.geometry.setDrawRange(0, Math.floor(n / 6 * Math.max(0, Math.min(1, P.ink - i))) * 6); });
+    if (held.length) { const hands = handsAt(S, P, body, false), k = U / S.size / U; for (const { g, hand, w } of held) g.position.set(hands[hand][0] * k, hands[hand][1] * k, (hands[hand][2] - S.push / U) * k + w); }
+    const feet = feetAt(S, P, body, false), { foot } = this.L;
+    if (feet) for (const [k, side] of [['R', 1], ['L', -1]]) {
+      const [a, h, b] = feet[k], v = new THREE.Vector3(b, 0, a).applyAxisAngle(new THREE.Vector3(0, 1, 0), off), leg = Pt['leg' + k], limb = Pt['limb' + k];
+      leg.position.lerp(new THREE.Vector3(v.x / sx - side * foot.x, (h - P.lift) / sy - foot.y, v.z / sx - foot.z), P.prop);
+      const end = new THREE.Vector3(side * foot.x, foot.y, foot.z - 0.12).add(leg.position), hip = new THREE.Vector3(side * 0.36 * this.L.rx, this.L.legH + 0.3, 0.12), d = end.clone().sub(hip);
+      limb.position.copy(hip).addScaledVector(d, 0.5); limb.scale.set(1, d.length(), 1); limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      limb.visible = P.prop > 0.3;
+    }
+    const dir = this.host ? 1 : Math.sign(course) || 1;
+    for (const r of this.riders) { r.renderer._yaw = -S.twist * dir * (this.host ? 1 : Math.abs(course) / (S.yaw * DEG || 1)); r.renderer.frame(now); }
+  }
+
+  /** Size and sideways shift that keep prop and character inside the canvas; asked once per action and size. */
+  _fitRig() {
+    const av = this.avatar, S = this._scene, key = `${av.actionStartedAt},${av.facing}`;
+    if (key !== this._fitKey) {
+      this._fitKey = key; this._fit = [1, 0, 0];
+      if (this._view && this.fit !== 'world') {
+        const { node } = this.prop, was = [node.rotation.y, node.scale.x, this._yaw], pts = [], box = new THREE.Box3(), v = new THREE.Vector3(), up = this.rig, s = av.body.scale;
+        const corners = (b, m) => { for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z); if (m) v.applyMatrix4(m); pts.push(v.toArray()); } };
+        node.rotation.y = av.facing * S.yaw * DEG; node.scale.setScalar(S.size * s); node.position.z = S.push / U * s;
+        up.scale.setScalar(1); up.position.set(0, 0, 0); up.updateMatrixWorld(true);
+        node.traverse(m => { if (!m.isMesh || m.userData.outline) return; m.geometry.computeBoundingBox(); corners(m.geometry.boundingBox, m.matrixWorld); });
+        box.copy(this._bounds); for (const e of [box.min, box.max]) { e.y += S.lift; e.z = Math.max(-0.5, Math.min(0.5, e.z)); e.multiplyScalar(s); } corners(box);
+        node.rotation.y = was[0]; node.scale.setScalar(was[1]);
+        const { pos } = this._view, t = Math.tan(this.camera.fov * DEG / 2), { top = 0, side = 0 } = this.bleed.hold === false ? {} : this.bleed, n = Math.hypot(1, 0.12);
+        const tx = t * this.camera.aspect * (1 + 2 * side) * 0.97, ty = t * (1 + 2 * top) * 0.96;
+        for (let k = 1; k > 0.3; k -= 0.02) {
+          let lo = -Infinity, hi = Infinity, high = 0, low = 0;
+          for (const [px, py, pz] of pts) {
+            const Y = py * k - pos.y, q = pos.z - pz * k, depth = (q - Y * 0.12) / n;
+            lo = Math.max(lo, px * k - tx * depth); hi = Math.min(hi, px * k + tx * depth); high = Math.max(high, (Y + q * 0.12) / n / depth);
+            low = Math.max(low, -(Y + q * 0.12) / n - t * 0.97 * depth); // near things reach below the picture: everything a little higher
+          }
+          this._fit = [k, -Math.max(lo, Math.min(hi, 0)), low];
+          if (lo <= hi && high + low / pos.z <= ty) break;
+          if (lo > hi) this._fit[1] = -(lo + hi) / 2;
+        }
+      }
+    }
+    return this._fit;
   }
 
   frame(now = performance.now()) {
@@ -1185,26 +1309,34 @@ export class ThreeRenderer {
       return this._air = airRoom(av.character.actions[av.action], top, this._limit);
     }, now);
     const sx = 1 + (1 - sy) * 0.8;
-    this._updateEffect(now, y, sy);
-    const wantYaw = av.character.actions[av.action]?.move ? av.facing * WALK_YAW : 0;
-    this._yaw += (wantYaw - this._yaw) * follow(0.12);
+    this._updateEffect(now, y + P.lift, sy);
+    const S = this.animator.scene;
+    if (S?.def !== this._sceneDef) this._setScene(S);
+    if (S) this._scene = S;
+    const wantYaw = av.character.actions[av.action]?.move ? av.facing * WALK_YAW : S ? av.facing * (S.yaw - S.twist) : 0;
+    if (!this.host) this._yaw += (wantYaw - this._yaw) * follow(0.12); // passengers are turned with the vehicle
     this._placeBody(P, y, sy, this._yaw);
     // a lifted foot also moves forward, so it stays visible under the belly
     for (const k of ['legL', 'legR']) { const up = Math.max(0, P[k]); Pt[k].position.set(0, up * 0.005, up * 0.009); }
+    if (S) this._placeScene(P, y, sx, sy, now);
     if (Pt.tail) Pt.tail.rotation.y = P.tail * DEG;
     if (Pt.gillR) Pt.gillR.rotation.z = -P.gill * 10 * DEG;
     if (Pt.gillL) Pt.gillL.rotation.z = P.gill * 10 * DEG;
 
+    if (this.host) return;
+    if (S) { const [k, dx, dy] = this._fitRig(); this.rig.scale.setScalar(1 + (k - 1) * P.prop); this.rig.position.set(dx * P.prop, dy * P.prop, 0); }
+
     const L = this.L;
-    const S = LOOK.shadow, air = Math.max(0.15, 1 - y / 1.2);
+    const D = LOOK.shadow, air = Math.max(0.15, 1 - y / 1.2);
     this.shadow.position.x = P.x * s;
-    this.shadow.rotation.y = Pt.root.rotation.y;
+    this.shadow.rotation.y = S?.side ? this.prop.node.rotation.y : Pt.root.rotation.y;
+    const way = S?.side ? P.prop : 0, long = way && (S.def.box[1] - S.def.box[0]) / 2 / U * S.size, mid = way && (S.def.box[1] + S.def.box[0]) / 2 / U * S.size; // under the whole vehicle
     this.shadow.scale.set(sx * s, 1, sx * s);
     this.shadows.forEach((m, i) => {
-      const [w, d, o] = i ? S.foot : S.body, lift = i ? Math.max(0, P[i > 1 ? 'legR' : 'legL']) : 0;
-      m.scale.set(w * L.rx, d * L.rx, 1);
-      m.position.x = i ? (i > 1 ? 1 : -1) * L.foot.x : 0; m.position.z = i ? L.foot.z + lift * 0.009 : 0.05;
-      m.material.opacity = o * air * Math.max(0.3, 1 - lift / 40);
+      const [w, d, o] = i ? D.foot : D.body, lift = i ? Math.max(0, P[i > 1 ? 'legR' : 'legL']) : 0;
+      m.scale.set(w * L.rx, i ? d * L.rx : d * L.rx * (1 - way) + long * way, 1);
+      m.position.x = i ? (i > 1 ? 1 : -1) * L.foot.x : 0; m.position.z = i ? L.foot.z + lift * 0.009 : 0.05 + mid * way;
+      m.material.opacity = o * air * Math.max(0.3, 1 - lift / 40) * (i ? 1 - way : 1);
     });
 
     if (this.controls) this.controls.update();

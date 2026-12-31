@@ -236,7 +236,7 @@ host.onCommand(async cmd => {
     case 'give': case 'let-go': brain.letGo(cmd.type === 'give'); settle(); break;
     case 'eat': brain.eat(cmd.id).then(settle); break; // whatever else was changed meanwhile
     case 'expression': av.setExpression(cmd.id); break;
-    case 'action': av.play(cmd.id); break;
+    case 'action': brain._endWalk(); av.play(cmd.id); break; // or the end of the walk would end it
     case 'equip': av.equip(cmd.slot, cmd.id); break;
     case 'theme': if (C.themes[cmd.id]) av.setPalette(themeColors(cmd.id)); break;
     case 'mode': await view.setMode(cmd.mode); sendMenuModel(); measureSoon(); break;

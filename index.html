@@ -85,7 +85,7 @@ const press = (box, on) => { for (const b of $(box).children) b.setAttribute('ar
 buttons('foods', Object.entries(equipment).filter(([, it]) => it.food).map(([id, it]) => [id, it.name]), id => { clearTimeout(rest); brain.eat(id); });
 
 let rest;
-const MOVES = { wave: 'happy', dance: 'happy', headache: 'confused', jump: 'surprised', spin: 'dizzy', sleep: 'sleepy' };
+const MOVES = { wave: 'happy', dance: 'happy', headache: 'confused', jump: 'surprised', spin: 'dizzy', sleep: 'sleepy', type: 'neutral', write: 'neutral', rideBike: 'happy', rideEbike: 'happy', rideEbikeDuo: 'happy', rideQuad: 'happy' };
 buttons('actions', Object.keys(MOVES).filter(a => actions[a]).map(a => [a, actions[a].name]), id => {
   clearTimeout(rest);
   pet.setExpression(MOVES[id], { duration: 3500 }); pet.play(id);

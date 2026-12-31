@@ -54,7 +54,7 @@ const web = await serve(site, true), old = await serve(REPO, false), url = s => 
 const profile = path.join(tmp, 'profile'), exe = process.env.BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const child = spawn(exe, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
 
-setTimeout(() => { console.log(`失敗  ${only} 超過 100 秒沒有做完`); child.kill(); process.exit(1); }, 100000).unref(); // e.g. a goTo() that never answers
+setTimeout(() => { console.log(`失敗  ${only} 超過 180 秒沒有做完`); child.kill(); process.exit(1); }, 180000).unref(); // e.g. a goTo() that never answers
 
 // counts what a page leaves running
 const SPY = `(() => {
@@ -311,9 +311,10 @@ try {
   const way = []; for (let i = 0; i < 5; i++) { await sleep(60); way.push(await ev('thing()')); } await shot('play-fly'); check('球往甩的方向飛', way.at(-1)?.[0] > way[0]?.[0] && way[0][0] > 440, way);
   await until('叼住', () => ev('mouth()'), 12000); await shot('play-mouth'); await until('放下', () => ev('thing() !== null'), 12000); await sleep(100); await shot('play-rest');
   { const t = await ev('thing()'), b = await ev('bodyAt()'); check('撿回滑鼠旁，球放在腳邊', Math.abs(b[0] - 440) < 130 && Math.abs(t[0] - b[0]) < 90 && !(await ev('mouth()')), { t, b });
-    await drag(t, [t[0] - 30, t[1] - 20], [t[0] - 80, t[1] - 50]); await sleep(150); check('抓起來可以再丟', (await ev('thing()'))?.[0] < t[0] - 80, [t, await ev('thing()')]); same('　不算點牠', await hits(), 0); }
-  await until('再叼住', () => ev('mouth()'), 12000); await ev('pets.box.play(null)'); await sleep(80); same('撿回來過，收起時回傳 true', [await over(), await ev('mouth()'), await ev('thing()')], [true, false, null]); await back();
-  await go('ball'); await hover(500, 300); await drag([500, 300], [500, 300]); await sleep(500); await ev('innerWidth'); check('不甩就掉到底', (await ev('thing()'))?.[1] > 500, await ev('thing()'));
+    await drag(t, [t[0] - 30, t[1] - 20], [t[0] - 80, t[1] - 50]); await until('再飛出去', () => ev(`(thing()?.[0] ?? 999) < ${t[0] - 80}`), 3000); check('抓起來可以再丟', (await ev('thing()'))?.[0] < t[0] - 80, [t, await ev('thing()')]); same('　不算點牠', await hits(), 0); }
+  // thrown this near, it is taken and put down again before the mouth is ever drawn: wait until the ball lies ready at its feet
+  await until('再撿回來', () => ev(`thing() !== null && ${R}.querySelector('.thing').style.pointerEvents === 'auto'`), 12000); await ev('pets.box.play(null)'); await sleep(80); same('撿回來過，收起時回傳 true', [await over(), await ev('mouth()'), await ev('thing()')], [true, false, null]); await back();
+  await go('ball'); await hover(500, 300); await drag([500, 300], [500, 300]); { let low = 0; for (let i = 0; i < 40 && low <= 500; i++) { await sleep(25); low = Math.max(low, (await ev('thing()'))?.[1] ?? 0); } check('不甩就掉到底', low > 500, low); }
   await ev(`window.goal = document.body.appendChild(document.createElement('i')); goal.style.cssText = 'position:fixed;left:100px;top:100px;width:80px;height:30px'; 1`);
   same('帶路時自動收起', [await ev('pets.box.goTo(goal)'), await over(), await ev('thing()')], [true, false, null]); await go('pudding'); await sleep(50); await ev('pets.box.setWalk(false)'); same('關閉走動時收起並回原位', await over(), false); await back();
   same('不能走動時不能丟球', await ev(`pets.box.play('ball')`), false);

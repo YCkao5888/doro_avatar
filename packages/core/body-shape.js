@@ -222,10 +222,11 @@ function holdContact(L, body) {
  * Pose of one arm. `raise` is the armL/armR pose value, `hold` 0..1 pulls the
  * hand onto the head, `item` is the equipped item definition (or null).
  * `side` and the body's lean keep the hand above the floor and a pointing arm on its target.
+ * `at` { R, L }: a place to put the hand on (from the body center, x to the right of the picture), as far as reachR / reachL say.
  * Returns values for the right side; mirror x and angle for the left:
  *   shoulder [x, y, z], angle (deg from hanging, outwards), lean (deg towards viewer), len
  */
-export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0, aim = 90, pointL = 0, pointR = 0 } = {}) {
+export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0, aim = 90, pointL = 0, pointR = 0, reachL = 0, reachR = 0, at } = {}) {
   const base = body.armLength, up = item?.orient === 'upright', point = side > 0 ? pointR : pointL;
   if (up) raise = lerp(raise, 100, point); // a sign or umbrella is held out, it does not aim
   let angle, len, lean;
@@ -243,7 +244,11 @@ export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch
     const room = TILT_PIVOT + upright(side * L.shoulder[0], L.shoulder[1] + L.cy - TILT_PIVOT, L.shoulder[2]) - HAND_R;
     if (down > 0.05) len = Math.min(len, Math.max(0.05, room / down));
   }
-  const h = item ? 0 : clamp(hold || 0, 0, 1), c = L.contact;
+  const h = item ? 0 : clamp(hold || 0, 0, 1), c = L.contact, r = at ? clamp(side > 0 ? reachR : reachL, 0, 1) : 0;
+  if (r > 0) { // however short the arm is: it is always long enough for its own prop
+    const to = at[side > 0 ? 'R' : 'L'], d = [side * to[0] - L.shoulder[0], to[1] - L.shoulder[1], to[2] - L.shoulder[2]], dist = Math.max(0.05, Math.hypot(...d));
+    return { angle: lerp(angle, Math.atan2(d[0], -d[1]) / RAD, r), lean: lerp(lean, Math.asin(d[2] / dist) / RAD, r), len: lerp(len, dist, r), shoulder: [...L.shoulder] };
+  }
   return {
     angle: lerp(angle, c.angle, h), lean: lerp(lean, c.lean, h), len: lerp(len, c.len, h),
     shoulder: L.shoulder.map((v, i) => v + c.slide[i] * h),

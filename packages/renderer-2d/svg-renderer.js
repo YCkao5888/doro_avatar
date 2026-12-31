@@ -9,7 +9,10 @@ import { U, faceSVG, faceKey, effectSVG, FOOD_Y, foodScale } from '../core/face.
 import { applyTemplate, itemVars } from '../core/character.js';
 import { fitText, textMeter } from '../core/text-fit.js';
 import { shade } from '../core/color.js';
-import { AirScale, airRoom } from '../core/animation.js';
+import { AirScale, Animator, airRoom } from '../core/animation.js';
+import { Avatar } from '../core/avatar.js';
+import { handsAt, feetAt, riseOf, fitScene, passengerPalette } from '../core/scene.js';
+import { propSVG } from './prop-svg.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
   bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
@@ -49,16 +52,17 @@ export class SvgRenderer {
    * @param {{fit?: 'contain'|'world', maxFps?: number, shadowColor?: string}} opts  contain: always fit the character; world: fixed frame so size changes are visible.
    *   maxFps: power saving, see core/frame-loop.js (default: every screen refresh)
    */
-  constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor, bleed } = {}) {
+  constructor(container, avatar, animator, { fit = 'contain', maxFps, shadowColor, bleed, host } = {}) {
     this.bleed = bleed;
     this.shadowColor = shadowColor;
     this.container = container; this.avatar = avatar; this.animator = animator; this.fit = fit; this.airScale = new AirScale(animator);
     this.uid = 'av' + (++uidCounter);
+    this._dirty = true;
+    if (host) { this.host = true; this.svg = host; return; } // a passenger inside the drawing of another one, which calls frame()
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svg.setAttribute('class', 'avatar-2d');
     this.svg.style.cssText = 'width:100%;height:100%;display:block;overflow:visible';
     container.appendChild(this.svg);
-    this._dirty = true;
     this._onChange = e => {
       if (['body', 'equipment'].includes(e.detail.type)) this._dirty = true;
     };
@@ -70,6 +74,7 @@ export class SvgRenderer {
   dispose() {
     cancelAnimationFrame(this._raf);
     this.loop?.dispose();
+    this._dropRiders();
     this.avatar.removeEventListener('change', this._onChange);
     this.svg.remove();
   }
@@ -163,6 +168,7 @@ export class SvgRenderer {
     try { bb = this.parts.tilt.getBBox(); } catch { /* not rendered yet */ }
     this._rest = bb?.width ? { top: -bb.y / U, half: Math.max(-bb.x, bb.x + bb.width) / U } : { top: -this.L.top / U, half: this.L.units.headHalf };
     this.airScale.key = NaN; // look the room up again
+    if (this.host) return;
     let box = this._viewBox(bb);
     const held = ['handLItem', 'handRItem'].map(k => this.parts[k]).filter(Boolean);
     if (held.length && this.fit !== 'world' && this.bleed && this.bleed.hold !== false && this.container.clientWidth && this.container.clientHeight) {
@@ -289,10 +295,10 @@ export class SvgRenderer {
     this._faceKey = faceKey(face, this._faceOpts(blink));
 
     this.svg.innerHTML = `${defs}
-      <ellipse data-part="shadow" cx="0" cy="0" rx="${f(L.rx * 1.0)}" ry="9" fill="${this.shadowColor || '#1d2a33'}" opacity="0.16"/>
-      <g data-part="root"><g data-part="tilt">
+      <g data-part="stage"><ellipse data-part="shadow"${this.host ? ' display="none"' : ''} cx="0" cy="0" rx="${f(L.rx * 1.0)}" ry="9" fill="${this.shadowColor || '#1d2a33'}" opacity="0.16"/>
+      <g data-part="root"><g data-part="tilt"><g data-part="propBack"></g>
         <g transform="translate(0,${f(L.cy)})">${itemSvg('back')}</g>
-        ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g>
+        ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g><g data-part="limbs"></g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="url(#${id}-skin)"/>
         <g clip-path="url(#${id}-clip)">${chin}${belly}${spots}${shine}</g>
         <path data-part="body" transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
@@ -304,13 +310,13 @@ export class SvgRenderer {
         <g data-part="faceItem"><g transform="translate(0,${f(L.cy - L.units.eye[1] * U)}) scale(${f(L.units.eye[0] / GLASSES_X)},${b.faceScale})">${itemSvg('face')}</g></g>
         <g data-part="mouthItem"><g transform="translate(0,${f(L.faceY + FOOD_Y * b.faceScale)}) scale(${f(b.faceScale * foodScale(av.itemParams.mouth))})">${itemSvg('mouth')}</g></g>
         <g data-part="headItem"><g transform="translate(0,${f(L.top + 2 + headSink(L.units, b, item('head')?.it) * U)}) scale(${headScale(b, item('head')?.it)})">${itemSvg('head')}</g></g>
-        ${arm(-1)}${arm(1)}
+        <g data-part="propFront"></g>${arm(-1)}${arm(1)}<g data-part="propTop"></g>
       </g></g>
-      <g data-part="effect"></g>`;
+      <g data-part="effect"></g></g>`;
 
     this.parts = {};
     for (const el of this.svg.querySelectorAll('[data-part]')) this.parts[el.dataset.part] = el;
-    this.L = L; this._outline = null; this._mirrored = false;
+    this.L = L; this._outline = null; this._mirrored = false; this._scene = null; this._dropRiders();
     this._fitTexts();
     this._armLen = {};
     this._poseArms({ armL: 0, armR: 0, holdL: 0, holdR: 0 });
@@ -323,7 +329,7 @@ export class SvgRenderer {
   _poseArms(P) {
     const av = this.avatar, L = this.L, P_ = this.parts;
     for (const [k, side] of [['R', 1], ['L', -1]]) {
-      const id = av.equipment['hand' + k], it = id && av.character.equipment[id];
+      const id = !P.at && av.equipment['hand' + k], it = id && av.character.equipment[id]; // hands on a prop have put everything else away
       const A = solveArm(L.units, av.body, P['arm' + k], P['hold' + k], it, side, P), a = -side * A.angle;
       const len = A.len * Math.cos(A.lean * Math.PI / 180); // seen from the front
       P_['arm' + k].setAttribute('transform', `translate(${f(side * A.shoulder[0] * U)},${f(L.cy - A.shoulder[1] * U)}) rotate(${f(a)})`);
@@ -335,6 +341,79 @@ export class SvgRenderer {
       }
       P_[`hand${k}Item`]?.setAttribute('transform', `rotate(${f((it?.orient === 'upright' ? -a : 0) + itemSway(P.sway || 0, side))})`);
     }
+  }
+
+  _dropRiders() { for (const r of this.riders || []) { r.renderer.dispose(); r.avatar.dispose(); } this.riders = []; }
+
+  /** Draw what the action brings along, with its passengers; null puts it away. */
+  _setScene(S) {
+    this._scene = S; this._dropRiders();
+    const av = this.avatar, P_ = this.parts, line = av.features.outline ? av.palette.outline : null, rise = S ? riseOf(S, this._rest.top) : 0;
+    for (const [k, layer] of [['propBack', 'back'], ['propFront', 'front'], ['propTop', 'top']]) P_[k].innerHTML = S ? propSVG(S.def, layer, av.palette, line, rise, S.grip) : '';
+    for (const k of ['handLItem', 'handRItem']) if (P_[k]) P_[k].style.display = S ? 'none' : '';
+    P_.limbs.innerHTML = S?.def.crank ? ['L', 'R'].map(k => `<path data-limb="${k}" fill="none" stroke="${av.palette.outline}" stroke-width="${line ? 19 : 0}" stroke-linecap="round"/><path data-limb="${k}" fill="none" stroke="${shade(av.palette.primary, -0.06)}" stroke-width="13.4" stroke-linecap="round"/>`).join('') : '';
+    this._turning = [...P_.propBack.querySelectorAll('[data-turn]')]; this._ink = [...P_.propFront.querySelectorAll('[data-ink]')]; // without those of the passengers
+    this._fitKey = null;
+    if (!S) { P_.stage.removeAttribute('transform'); return; }
+    if (!this.host) this._sceneTop = Math.max(S.lift + this._rest.top, (S.def.box[2] + rise) * S.size / U);
+    (S.def.riders || []).forEach((r, i) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${r.at},0)`); P_.propBack.append(g);
+      const who = new Avatar(av.character);
+      Object.assign(who, { body: { ...av.character.body, scale: r.scale }, palette: passengerPalette(av.character, av.palette, i + 1), features: { ...av.features }, equipment: {}, itemParams: {} });
+      who.play(av.action, { loop: true }); who.actionStartedAt = av.actionStartedAt - r.delay * 1000;
+      const animator = new Animator(who, { physics: this.animator.physics, rider: i + 1, blendMs: 1 });
+      this.riders.push({ avatar: who, renderer: new SvgRenderer(g, who, animator, { host: g }) });
+    });
+  }
+
+  /** Everything of the scene inside the room there is: shrinks and shifts, only while the prop is there. */
+  _fitStage(P, now) {
+    const S = this._scene, s = this.avatar.body.scale, f_ = this.avatar.facing, key = `${this.avatar.actionStartedAt},${f_},${this.svg.clientWidth},${this.svg.clientHeight}`;
+    if (key !== this._fitKey) {
+      this._fitKey = key; this._fit = [1, 0];
+      const m = this.svg.getScreenCTM(), r = this.svg.getBoundingClientRect();
+      if (m?.a && r.width) {
+        const { top = 0, side = 0 } = this.bleed && this.bleed.hold !== false ? this.bleed : {}, k = S.size / U, u = m.a * U * s;
+        const half = this._rest.half, x = [Math.min(-half, S.def.box[0] * k), Math.max(half, S.def.box[1] * k)];
+        this._fit = fitScene([...(f_ < 0 ? [-x[1], -x[0]] : x), this._sceneTop], [
+          (Math.max(side ? 0 : -Infinity, r.left - side * r.width) - m.e) / u + 0.05, (Math.min(side ? innerWidth : Infinity, r.right + side * r.width) - m.e) / u - 0.05,
+          (m.f - Math.max(top ? 0 : -Infinity, r.top - top * r.height)) / (m.d * U * s) - 0.05]);
+      }
+    }
+    const [k, dx] = this._fit, w = P.prop, q = 1 + (k - 1) * w;
+    this.parts.stage.setAttribute('transform', `translate(${f(dx * U * s * w)},0) scale(${f(q)})`);
+  }
+
+  /** Keep the prop still while the body leans, and give hands and feet their places. Returns the pose for the arms. */
+  _poseScene(P, y, sx, sy, turn) {
+    const S = this._scene, P_ = this.parts, L = this.L, body = this.avatar.body, s = body.scale, size = S.rider ? 1 : S.size * s, w = P.prop;
+    const put = new DOMMatrix().translate(P.x * U * s, -y * U * s).scale(turn * size, size);
+    const now = new DOMMatrix().translate(P.x * U * s, -(y + P.lift) * U * s).scale(sx * s, sy * s).translate(0, -TILT_PIVOT * U).rotate(P.tilt).translate(0, TILT_PIVOT * U + P.pitch * 0.25);
+    const m = now.inverse().multiply(put), to = `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4))})`;
+    for (const k of ['propBack', 'propFront', 'propTop']) { P_[k].setAttribute('transform', to); P_[k].setAttribute('opacity', f(w)); }
+    // places above the floor -> from the middle of the leaning body
+    const a = P.tilt * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), wide = Math.abs(sx / turn), at = {}, hands = handsAt(S, P, body, true);
+    for (const k of ['R', 'L']) {
+      const x = hands[k][0] / wide, h = (hands[k][1] - P.lift) / sy - TILT_PIVOT;
+      at[k] = [x * c - h * n, x * n + h * c + TILT_PIVOT + P.pitch * 0.25 / U - L.units.cy, L.units.shoulder[2]];
+      for (const el of P_.propTop.querySelectorAll(`[data-on="hand${k}"]`)) el.setAttribute('transform', `translate(${f(hands[k][0] * U / S.size * (S.rider ? s : 1))},${f(-hands[k][1] * U / S.size * (S.rider ? s : 1))})`);
+    }
+    const feet = feetAt(S, P, body, true);
+    if (feet) {
+      P_.limbs.setAttribute('transform', P_.feet.getAttribute('transform')); P_.limbs.setAttribute('opacity', f(w));
+      for (const [k, side] of [['R', 1], ['L', -1]]) {
+        const foot = L.units.foot, dx = (feet[k][0] - side * foot.x) * w * U, dy = -((feet[k][1] - P.lift) / sy - foot.y) * w * U;
+        P_['leg' + k].setAttribute('transform', `translate(${f(dx)},${f(dy)})`);
+        const hip = [side * 0.32 * L.units.rx * U, -(L.units.legH + 0.3) * U], end = [side * foot.x * U + dx, -foot.y * U + dy];
+        for (const el of P_.limbs.querySelectorAll(`[data-limb="${k}"]`)) el.setAttribute('d', `M ${hip.map(f)} Q ${f(end[0] + side * 5)},${f((hip[1] + end[1]) / 2)} ${end.map(f)}`);
+      }
+    }
+    // things that turn, and what has been written
+    const deg = { pedal: P.pedal, roll: P.roll, level: -P.pedal };
+    for (const el of this._turning) el.setAttribute('transform', `rotate(${f(deg[el.dataset.turn] % 360)})`);
+    this._ink.forEach((el, i) => el.setAttribute('stroke-dasharray', `${f(Math.max(0, Math.min(1, P.ink - i)))} 2`));
+    return { ...P, at };
   }
 
   frame(now = performance.now()) {
@@ -360,7 +439,10 @@ export class SvgRenderer {
       return this._air = airRoom(act, this._rest.top, this._limit);
     }, now);
     const wide = Math.min(1 + (1 - sy) * 0.8, Math.max(1, this._halfRoom / this._rest.half)), sx = wide * k * av.facing;
-    P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-y * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
+    const S = this.animator.scene;
+    if (S?.def !== this._scene?.def) this._setScene(S);
+    if (S && !this.host) this._fitStage(P, now);
+    P_.root.setAttribute('transform', `translate(${f(P.x * U * s)},${f(-(y + P.lift) * U * s)}) scale(${f(sx * s)},${f(sy * s)})`);
     if (sx < 0 !== this._mirrored) { // turned to the left the whole drawing is mirrored: letters are turned back
       this._mirrored = sx < 0;
       for (const el of this.svg.querySelectorAll('text[data-fit]')) if (sx < 0) el.setAttribute('transform', `translate(${2 * el.getAttribute('x')},0) scale(-1,1)`); else el.removeAttribute('transform');
@@ -368,10 +450,10 @@ export class SvgRenderer {
     P_.tilt.setAttribute('transform', `rotate(${f(P.tilt)},0,${-TILT_PIVOT * U}) translate(0,${f(P.pitch * 0.25)})`);
     // the feet stay flat on the floor while the body leans: undo the lean for them
     for (const el of [P_.feet, P_.shins]) el.setAttribute('transform', `translate(0,${f(-P.pitch * 0.25)}) rotate(${f(P.tilt * (footLean(P.y) - 1))},0,${-TILT_PIVOT * U})`);
-    P_.shadow.setAttribute('transform', `scale(${f(s / (1 + y * 0.6))},${f(s)})`);
+    const reach = S?.side && !this.host ? [(S.def.box[0] + S.def.box[1]) / 2 * S.size * av.facing * P.prop, 1 + ((S.def.box[1] - S.def.box[0]) / 2 * S.size / L.rx * 0.8 - 1) * P.prop] : [0, 1];
+    P_.shadow.setAttribute('transform', `translate(${f(reach[0] * s)},0) scale(${f(s / (1 + y * 0.6) * reach[1])},${f(s)})`);
 
     const rot = (el, deg) => { if (el) el.setAttribute('transform', `rotate(${f(deg)},${el.dataset.pivot})`); };
-    this._poseArms(P);
     P_.headItem.setAttribute('transform', `rotate(${f(P.sway * HAT_SWAY)},0,${f(L.cy - HAT_PIVOT * L.ry)})`);
     const gx = f(P.lookX * 2.5 * av.facing), gy = -P.lookY * 1.8; // 2D: the face slides over the head
     P_.face.setAttribute('transform', `translate(${gx},${f(L.faceY + gy)})`);
@@ -381,6 +463,8 @@ export class SvgRenderer {
     rot(P_.gillL, -P.gill * 10);
     for (const k of ['L', 'R']) for (const el of [P_['leg' + k], P_['shin' + k]])
       el?.setAttribute('transform', `translate(0,${f(-Math.max(0, P['leg' + k]) * 0.35)})`);
+    this._poseArms(S ? this._poseScene(P, y, sx, sy, k * av.facing) : P);
+    for (const r of this.riders) { r.avatar.actionLoop = av.actionLoop; r.renderer.frame(now); }
 
     // effect bubble floats above the head (not affected by squash/flip)
     const eff = face.effect || '';
@@ -388,7 +472,7 @@ export class SvgRenderer {
     if (eff) {
       const bob = Math.sin(now / 300) * 4;
       const [ex, ey0] = effectAnchor(L.units, av.equipment), ey = Math.min(ey0, this._limit - y - 0.4);
-      P_.effect.setAttribute('transform', `translate(${f(ex * U * s)},${f((bob - ey * U) * s - y * U * s)}) scale(${f(s * 0.75)})`);
+      P_.effect.setAttribute('transform', `translate(${f(ex * U * s)},${f((bob - ey * U) * s - (y + P.lift) * U * s)}) scale(${f(s * 0.75)})`);
     }
   }
 }

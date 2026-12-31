@@ -67,6 +67,7 @@
       "properties": {
         "expressions": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
         "actions": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+        "props": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }], "description": "What actions bring along: desk, bicycles (see docs/EXTENDING.md)" },
         "equipment": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
       }
     },

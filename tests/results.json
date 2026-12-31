@@ -1,50 +1,59 @@
 {
   "web": {
-    "result": "PASS",
-    "time": "2026-12-31T12:15:55",
-    "version": "0.16.0",
+    "result": "FAIL",
+    "why": "結束代碼 1",
+    "time": "2026-12-31T17:24:58",
+    "version": "0.17.0",
     "mode": "eco",
-    "seconds": 179,
-    "files": "5c639eb71a389b6b"
+    "seconds": 344,
+    "files": "1534cf2509f05b0c"
   },
   "unit": {
     "result": "PASS",
-    "time": "2026-12-31T12:35:27",
-    "version": "0.16.0",
+    "time": "2026-12-31T17:24:36",
+    "version": "0.17.0",
     "mode": "eco",
-    "seconds": 5,
-    "files": "535137e2cb47781d"
+    "seconds": 10,
+    "files": "6f728ee05e9f6daa"
   },
   "assistant": {
     "result": "PASS",
-    "time": "2026-12-31T12:32:24",
-    "version": "0.16.0",
+    "time": "2026-12-31T16:38:09",
+    "version": "0.17.0",
     "mode": "eco",
     "seconds": 25,
-    "files": "0cec9ec9eafbd019"
+    "files": "b4ed2eb1f09b8e54"
   },
   "3d": {
     "result": "PASS",
-    "time": "2026-12-31T12:19:47",
-    "version": "0.16.0",
+    "time": "2026-12-31T16:38:46",
+    "version": "0.17.0",
     "mode": "eco",
-    "seconds": 14,
-    "files": "7abda9c42cde990b"
+    "seconds": 13,
+    "files": "04fb7c3329c0d422"
   },
   "bubble": {
     "result": "PASS",
-    "time": "2026-12-31T12:32:50",
-    "version": "0.16.0",
+    "time": "2026-12-31T16:39:01",
+    "version": "0.17.0",
     "mode": "eco",
-    "seconds": 97,
-    "files": "4c66788013c74697"
+    "seconds": 38,
+    "files": "790735536dd4884f"
   },
   "play": {
     "result": "PASS",
-    "time": "2026-12-31T12:20:48",
-    "version": "0.16.0",
+    "time": "2026-12-31T16:40:22",
+    "version": "0.17.0",
     "mode": "eco",
-    "seconds": 62,
-    "files": "bd290d9ed2284ee4"
+    "seconds": 70,
+    "files": "a1a9c6a78b4536db"
+  },
+  "package": {
+    "result": "PASS",
+    "time": "2026-12-31T16:45:18",
+    "version": "0.17.0",
+    "mode": "eco",
+    "seconds": 146,
+    "files": "b4ed2eb1f09b8e54"
   }
 }

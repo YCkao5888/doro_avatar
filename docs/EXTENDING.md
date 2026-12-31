@@ -51,6 +51,33 @@
 - `look: false`（選填）：播放這個動作時不看滑鼠（抱頭、睡覺、轉圈）。
 - 鰓、尾巴、帽子與手持物會跟著身體自動晃動（彈簧），關鍵影格只要寫主要姿勢；`sway` 是帽子與手持物的額外擺角。
 
+### 動作的道具
+
+桌子、車子這類跟著動作出現和消失的東西，寫在 `character/packs/props.*.json`（列在 `character.json` 的 `packs.props`），動作用 `"prop": "id"` 引用。它不是裝備，不會存檔，也不影響穿搭；手持物會先收起。2D 與 3D 讀同一份零件。
+
+```json
+"desk": {
+  "name": "小桌子", "box": [-68, 68, 60], "hands": [[-20, -30, 70], [20, -30, 70]],
+  "parts": [{ "type": "shape", "path": "M -62,-21 L 62,-21 L 62,-12 L -62,-12 Z", "color": "#D9A46C", "depth": 36, "w": 60, "layer": "front" }]
+}
+```
+
+單位是 px（50 = 1 單位），原點在角色腳下的地面，y 向下，`w` 是往觀眾的方向（側面的車則是車的左右）。
+
+| 道具欄位 | 意思 |
+|---|---|
+| `box` | `[左, 右, 高]`，取景用；放不下時整體縮小 |
+| `hands`、`hands3d` | 右手、左手的位置 `[x, y, w]`；3D 不同時才寫 `hands3d` |
+| `view: "side"`、`yaw`、`twist` | 車子畫側面；3D 轉向的角度，以及身體往觀眾轉回來的角度 |
+| `seat`、`roof` | 坐墊高、棚子高；棚子會自動讓開頭和帽子 |
+| `crank` | 踏板 `{ at, r, apart }`：軸心、半徑、左右距離，腳會踩著它 |
+| `riders` | 乘客，各有 `at`、`scale`、`seat`、`hands`、`crank`、`delay`；配色自動選和騎的人不同的 |
+
+- 零件 `type`：`line`、`shape`、`wheel`、`crank`、`group`（`at`、`rot`，`"on": "handR"` 跟著手）、`keys`、`ink`（逐漸寫出的字）、`bar`（只有 3D）。
+- 每個零件都可以寫 `layer`（`back` 身體後、`front` 身體前、`top` 手前面）、`only`（`2d` 或 `3d`）、`w`（可寫多個，各畫一份）、`outline`。`rise`、`grip` 是高度：路徑上高於它的點會跟著棚子或車把升降。
+- 動作欄位：`turns: [踏板, 輪子]` 是一輪動作轉幾圈，要整數才接得起來；`stay` 是桌寵選了之後至少做幾秒。
+- 姿勢參數：`handLX`、`handLY`、`handRX`、`handRY` 是手離開 `hands` 位置的距離（px，y 向下），`ink`（0–行數）是寫到哪裡。`prop`、`lift`、`reachL`、`reachR`、`pedal`、`roll` 由程式算，不用寫。
+
 ## 新增裝備
 
 ```json

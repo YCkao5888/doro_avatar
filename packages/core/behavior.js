@@ -78,6 +78,8 @@ export class PetBrain {
       return;
     }
     if (this.asleep) return;
+    const doing = av.character.actions[av.action]; // asked to ride or write: not over after a few seconds
+    if (doing?.stay && performance.now() - av.actionStartedAt < doing.stay * 1000) { this.lastInteraction = performance.now(); return; }
     let choice = weighted(this.cfg.idleActions);
     if (choice.action === 'walk' && !this.canWalk) choice = { action: 'idle' };
     this._endWalk();

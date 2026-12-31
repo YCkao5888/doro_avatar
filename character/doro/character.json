@@ -73,7 +73,8 @@
   },
   "packs": {
     "expressions": ["../packs/expressions.basic.json"],
-    "actions": ["../packs/actions.basic.json"],
+    "actions": ["../packs/actions.basic.json", "../packs/actions.props.json"],
+    "props": ["../packs/props.basic.json"],
     "equipment": ["../packs/equipment.basic.json", "../packs/equipment.kiosk.json", "../packs/equipment.food.json", "../packs/equipment.toys.json"]
   },
   "behavior": {
