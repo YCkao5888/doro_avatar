@@ -1,24 +1,26 @@
 // The packaged website assistant in a real browser: its own static folder, a deep path, a strict CSP, and real
 // mouse, touch and key events. Then the older embed demo, which must work as before.
 //   node tests/assistant-widget-browser.mjs [folder for screenshots]
-// The groups run at the same time, each in a browser of its own; ONLY=<group> runs one of them.
+// The groups run side by side, each in a browser of its own: half as many as there are cores, or JOBS=<number>. ONLY=<group> runs one of them.
 // Uses Microsoft Edge; BROWSER=<executable> picks another Chromium.
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'near', 'look', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'near', 'look', 'play', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
 if (!only) {
-  const runs = await Promise.all(GROUPS.map(g => new Promise(ok => {
+  const runs = {}, queue = [...GROUPS], jobs = Number(process.env.JOBS) || Math.max(2, availableParallelism() >> 1);
+  const run = g => new Promise(ok => {
     const p = spawn(process.execPath, [import.meta.filename, ...process.argv.slice(2)], { env: { ...process.env, ONLY: g } });
     let out = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
-    p.on('exit', code => { process.stdout.write(out); ok(code); });
-  })));
-  const bad = GROUPS.filter((_, i) => runs[i] !== 0);
+    p.on('exit', code => { process.stdout.write(out); runs[g] = code; ok(); });
+  });
+  await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
+  const bad = GROUPS.filter(g => runs[g] !== 0);
   console.log(bad.length ? `失敗：${bad.join('、')}` : '全部通過');
   process.exit(bad.length ? 1 : 0);
 }
@@ -237,7 +239,7 @@ try {
   await mount('box', 'walk: true, mark: true'); const plain = await picture();
   const all = await ev('pets.box.options()');
   same('可選的部位', all.equip.map(p => p.part), ['head', 'face', 'neck', 'back', 'handR', 'handL']);
-  check('每一項都有代號和名稱，沒有食物和玩具', all.equip.every(p => p.name && p.current === null && p.items.length && p.items.every(i => i.id && i.name)) && !JSON.stringify(all).includes('pudding') && !JSON.stringify(all).includes('"ball"'), all);
+  check('每一項都有代號和名稱，裝備裡沒有食物和玩具', all.equip.every(p => p.name && p.current === null && p.items.length && p.items.every(i => i.id && i.name)) && !/"(pudding|ball)"/.test(JSON.stringify(all.equip)), all);
   same('配色', [all.palettes.map(p => p.id), all.palettes.every(p => p.name && /^#[0-9A-F]{6}$/i.test(p.color)), all.palette], [['milk', 'sky', 'peach'], true, 'milk']);
   const still = async () => ev(`(() => { const c = ${R}.querySelector('svg').cloneNode(true); c.querySelectorAll('[data-part=face],[data-part=effect]').forEach(e => e.remove()); return c.innerHTML.replace(/transform="[^"]*"/g, ''); })()`); // clothes and colors, without motion
   const bare = await still(), size = () => ev(`${R}.querySelector('[data-part=body]').getBoundingClientRect().width`), height = await size();
@@ -276,6 +278,65 @@ try {
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(100);
   await ev(`pets.box.setEquip('head', 'crown')`); check('減少動態效果時也馬上換好', (await still()) !== bare && !(await moves()));
   await ev('pets.box.destroy()'); same('卸載後呼叫沒有作用', [await ev(`[pets.box.setEquip('head', 'crown'), pets.box.setPalette('sky')]`), await ev('__left()')], [[false, false], before]);
+
+  } else if (only === 'play') {
+  console.log('— 餵食');
+  await ev(`window.bodyAt = () => { const r = ${R}.querySelector('[data-part=body]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    window.thing = () => { const t = ${R}.querySelector('.thing'), r = t.getBoundingClientRect(); return getComputedStyle(t).display === 'none' ? null : [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };
+    window.mouth = () => ${R}.querySelector('[data-part=mouthItem] g g, [data-part=mouthItem] path, [data-part=mouthItem] circle') !== null; window.home = () => { const r = box.firstChild.getBoundingClientRect(); return [r.left, r.top]; };
+    window.away = 0; addEventListener('click', () => away++); under.onclick = () => window.through = (window.through || 0) + 1; under.style.cssText = 'left:600px;top:100px;width:200px;height:80px'; 1`);
+  const hover = (x, y) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }), go = (id, more = '') => ev(`window.done = 'open'; pets.box.play(${JSON.stringify(id)}${more}).then(v => { done = v; }); 1`);
+  const over = () => until('結束', async () => await ev('done') !== 'open', 25000).then(() => ev('done')), back = () => until('回家', () => ev(`box.firstChild.style.length === 0`), 9000), say = () => ev(`${R}.querySelector('.say').textContent`);
+  await mount('box', 'walk: true');
+  same('可以玩的項目', (await ev('pets.box.options()')).play, [{ id: 'pudding', name: '布丁', kind: 'food' }, { id: 'driedFish', name: '小魚乾', kind: 'food' }, { id: 'watermelon', name: '西瓜', kind: 'food' }, { id: 'ball', name: '小皮球', kind: 'toy' }]);
+  await go('pudding'); await sleep(80); check('食物先出現在牠旁邊', (await ev('thing()')) !== null, await ev('thing()'));
+  await hover(700, 140); await sleep(80); same('跟著滑鼠', await ev('thing()'), [700, 140]); await shot('play-hand');
+  await mouse(700, 140); same('放下時不會點到頁面的按鈕', [await ev('window.through || 0'), await hits()], [0, 0]);
+  await sleep(150); same('留在放下的地方', await ev('thing()'), [700, 140]); check('走過去', (await ev('home()'))[0] > 360, await ev('home()'));
+  await until('開始吃', () => ev('mouth()'), 6000); await sleep(400); await shot('play-eat'); const near = await ev('bodyAt()'); check('在食物旁邊吃，食物到了嘴裡', Math.abs(near[0] - 700) < 90 && await ev('thing()') === null, near);
+  same('吃完回傳 true', await over(), true); check('說了喜歡吃', (await say()).length > 1, await say()); await back(); same('走回原位，嘴裡沒有東西', [await ev('home()'), await ev('mouth()')], [[360, 300], false]);
+  await mouse(700, 140); same('結束後頁面照常可以點', await ev('through'), 1); await ev(`pets.box.say('')`);
+
+  await go('watermelon'); await hover(200, 200); await key('Escape', 27); same('Esc 收起', [await over(), await ev('thing()')], [false, null]);
+  await go('watermelon'); await hover(200, 200); await sleep(50); await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: 200, y: 200, button: 'right', clickCount: 1 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 200, y: 200, button: 'right', clickCount: 1 }); same('滑鼠右鍵收起', await over(), false);
+  await go('driedFish'); same('play(null) 收起', [await ev('pets.box.play(null)'), await over(), await ev('pets.box.play(null)')], [true, false, false]);
+  await go('driedFish'); await go('pudding'); await sleep(50); const [bx, by] = await ev('bodyAt()'); await mouse(bx, by); await until('開始吃', () => ev('mouth()'), 2000); same('直接放在牠身上就吃，不算點牠', await hits(), 0);
+  await sleep(300); await ev('pets.box.play(null)'); await sleep(80); same('吃到一半收起', [await over(), await ev('mouth()')], [false, false]); await back();
+  await go('pudding', ', { direct: true }'); await until('開始吃', () => ev('mouth()'), 2000); same('不用滑鼠也能餵：在原地吃', [await ev('home()'), await over()], [[360, 300], true]); await back();
+  await ev(`pets.box.setState('thinking')`); await go('pudding', ', { direct: true }'); await over(); await back(); await sleep(200); check('玩完恢復原本的狀態', await ev(`${R}.querySelector('[data-part=effect]').innerHTML.length > 0`)); await ev(`pets.box.setState('idle')`);
+
+  console.log('— 丟球');
+  const drag = async (...p) => { let i = 0; for (const [x, y] of p) { await cdp('Input.dispatchMouseEvent', { type: i++ ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); await sleep(16); } await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.at(-1)[0], y: p.at(-1)[1], button: 'left', clickCount: 1 }); };
+  await go('ball'); await hover(300, 400); await drag([300, 400], [330, 380], [380, 350], [440, 320]);
+  const way = []; for (let i = 0; i < 5; i++) { await sleep(60); way.push(await ev('thing()')); } await shot('play-fly'); check('球往甩的方向飛', way.at(-1)?.[0] > way[0]?.[0] && way[0][0] > 440, way);
+  await until('叼住', () => ev('mouth()'), 12000); await shot('play-mouth'); await until('放下', () => ev('thing() !== null'), 12000); await sleep(100); await shot('play-rest');
+  { const t = await ev('thing()'), b = await ev('bodyAt()'); check('撿回滑鼠旁，球放在腳邊', Math.abs(b[0] - 440) < 130 && Math.abs(t[0] - b[0]) < 90 && !(await ev('mouth()')), { t, b });
+    await drag(t, [t[0] - 30, t[1] - 20], [t[0] - 80, t[1] - 50]); await sleep(150); check('抓起來可以再丟', (await ev('thing()'))?.[0] < t[0] - 80, [t, await ev('thing()')]); same('　不算點牠', await hits(), 0); }
+  await until('再叼住', () => ev('mouth()'), 12000); await ev('pets.box.play(null)'); await sleep(80); same('撿回來過，收起時回傳 true', [await over(), await ev('mouth()'), await ev('thing()')], [true, false, null]); await back();
+  await go('ball'); await hover(500, 300); await drag([500, 300], [500, 300]); await sleep(500); await ev('innerWidth'); check('不甩就掉到底', (await ev('thing()'))?.[1] > 500, await ev('thing()'));
+  await ev(`window.goal = document.body.appendChild(document.createElement('i')); goal.style.cssText = 'position:fixed;left:100px;top:100px;width:80px;height:30px'; 1`);
+  same('帶路時自動收起', [await ev('pets.box.goTo(goal)'), await over(), await ev('thing()')], [true, false, null]); await go('pudding'); await sleep(50); await ev('pets.box.setWalk(false)'); same('關閉走動時收起並回原位', await over(), false); await back();
+  same('不能走動時不能丟球', await ev(`pets.box.play('ball')`), false);
+  await go('pudding'); await hover(700, 500); await mouse(700, 500); same('不能走動時，放在別處就收起', await over(), false); await go('pudding'); await sleep(50); await mouse(...await ev('bodyAt()')); same('　放在牠身上會吃', [await over(), await ev('home()')], [true, [360, 300]]); await back();
+  same('不認得的項目', await ev(`Promise.all([pets.box.play('nope'), pets.box.play('crown'), pets.box.play('constructor'), pets.box.play(), pets.box.play('ball', { direct: true })])`), [false, false, false, false, false]);
+
+  console.log('— 觸控、減少動態效果、卸載');
+  await ev('pets.box.setWalk(true)'); await cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); const touch = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await go('pudding'); await sleep(80); await ev('through = 0'); await touch('touchStart', 640, 120); await touch('touchMove', 680, 130); await touch('touchMove', 700, 140); await sleep(50); same('手指拖著食物', await ev('thing()'), [700, 140]); await touch('touchEnd'); await sleep(400);
+  same('放開後不會點到下面的按鈕', await ev('through'), 0); await until('開始吃', () => ev('mouth()'), 6000); same('　會走過去吃', await over(), true); await back(); await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(100);
+  await go('pudding'); await hover(700, 140); await mouse(700, 140); await sleep(150); same('減少動態效果：直接到食物旁吃', [await ev('mouth()'), Math.abs((await ev('bodyAt()'))[0] - 700) < 90], [true, true]); await shot('play-calm'); same('　吃得完，也回得來', await over(), true); await back();
+  await go('ball'); await hover(200, 300); await drag([200, 300], [300, 280], [420, 260]); await sleep(300); same('　球不飛，直接撿回來', [(await ev('thing()')) !== null, await ev('mouth()'), Math.abs((await ev('bodyAt()'))[0] - 420) < 130], [true, false, true]); await ev('pets.box.play(null)'); same('　', await over(), true); await back();
+  await cdp('Emulation.setEmulatedMedia', { features: [] }); await sleep(100);
+  await go('ball'); await hover(200, 300); await ev(`box.style.display = 'none'`); same('隱藏時收起', await over(), false); await ev(`box.style.display = ''`); await sleep(200); check('　再出現時照常', await moves());
+  const mine = await ev('__left()'); for (const [id, wait] of [['pudding', 60], ['ball', 60]]) { await go(id); await hover(300, 200); await sleep(wait); await ev('pets.box.destroy()'); same(`玩 ${id} 時卸載`, [await over(), await ev('box.childNodes.length'), (({ listeners, ...r }) => [listeners.replace('window:click×1', ''), r])(await ev('__left()'))], [false, 0, ['', { timers: 0, frames: 0, observers: 0 }]]); await mount('box', 'walk: true'); }
+  await go('pudding', ', { direct: true }'); await until('開始吃', () => ev('mouth()'), 2000); await ev('pets.box.destroy()'); await sleep(50); same('吃到一半卸載', (await ev('__left()')).timers, 0);
+
+  console.log('— 深色');
+  const colors = () => ev(`(c => [c.backgroundColor, c.color, getComputedStyle(${R}.querySelector('.say'), '::after').backgroundColor, ${R}.querySelector('[data-part=shadow]').getAttribute('fill')])(getComputedStyle(${R}.querySelector('.say')))`);
+  await ev(`document.body.style.background = '#1b232b'`); await mount('box', `theme: 'dark'`); await ev(`pets.box.say('想問問題，還是看示範？')`); await sleep(300); const dark = await colors(); await shot('dark');
+  same('一開始就是深色，尾巴同色', [dark[0], dark[2], dark[3]], ['rgb(36, 48, 60)', 'rgb(36, 48, 60)', '#05070A']); await ev(`pets.box.setTheme('light')`); await sleep(100); const light = await colors(); same('可以切回淺色', [light[0], light[2], light[3]], ['rgb(255, 255, 255)', 'rgb(255, 255, 255)', '#1d2a33']);
+  await ev(`pets.box.setTheme('nope')`); same('不認得的當作淺色', await colors(), light); await ev('pets.box.destroy()'); await mount(); await ev(`pets.box.say('x')`); await sleep(80); same('不指定就是淺色', await colors(), light);
 
   } else if (only === 'lifecycle') {
   await mount();
@@ -447,6 +508,11 @@ try {
   await ev(`document.getElementById('read').click()`); await until('看這一行', async () => await say() === '現在看這一行', 8000); await sleep(600);
   const row = await ev(`(() => { const m = helper.firstChild.shadowRoot.querySelector('.mark').getBoundingClientRect(), g = document.getElementById('lines').getBoundingClientRect(); return [m.height < 45, Math.abs(m.top + m.height / 2 - g.top - g.height / 2) < 3]; })()`); same('指文字的第二行', row, [true, true]); await shot('demo-read');
   await ev('document.getElementById("home").click()'); await until('回原位', () => ev(`!helper.firstChild.style.length`), 8000);
+  const part = q => `helper.firstChild.shadowRoot.querySelector('${q}')`;
+  await ev(`document.getElementById('dark').click(); document.querySelector('[data-play=pudding]').click()`); await sleep(300);
+  same('示範頁的深色與餵食', await ev(`[${part('.say')}.dataset.theme, document.body.className, ${part('.thing')}.style.display]`), ['dark', 'dark', 'block']); await shot('demo-play');
+  await ev(`document.querySelector('[data-play=null]').click(); document.getElementById('dark').click()`); await sleep(100);
+  same('示範頁的收起', await ev(`[${part('.say')}.dataset.theme, ${part('.thing')}.style.display]`), ['light', 'none']); await until('收起後回原位', () => ev(`!helper.firstChild.style.length`), 8000);
   await ev(`document.getElementById('destroy').click()`); const empty = await ev('helper.childNodes.length');
   await ev(`document.getElementById('mount').click()`); await until('重新掛載', () => ev(`!!helper.firstChild?.shadowRoot.querySelector('button')`));
   await mouse(...at); same('卸載與重新掛載', [empty, await ev(`document.getElementById('count').textContent`)], [0, '2']);

@@ -6,12 +6,14 @@
 //   const pet = await mountAssistant({ container, onActivate: () => openMenu() });
 //   pet.setState('thinking'); pet.say('想問問題，還是看示範？'); pet.destroy();
 // With walk: true it can also show the way: await pet.goTo(element or Range); await pet.goTo(null) brings it back.
-// With mark: true what it points at gets a frame.
+// With mark: true what it points at gets a frame. pet.play('pudding') lets the user feed it, pet.play('ball') throw a ball.
 //
 // Contract v1: keep these names and their meaning; new things are optional additions. Importing this file has no side effects.
 
 import { AvatarView } from '../../packages/ui/view.js';
-import { SLOT_LABELS } from '../../packages/core/character.js';
+import { SLOT_LABELS, applyTemplate, itemVars } from '../../packages/core/character.js';
+import { PetBrain } from '../../packages/core/behavior.js';
+import { throwSpeed, rollBall } from '../../packages/core/ball.js';
 
 export const apiVersion = 1;
 
@@ -39,12 +41,16 @@ button{width:100%;height:100%;margin:0;padding:0;border:0;border-radius:16px;bac
 button:focus{outline:none}
 button:focus-visible{outline:3px solid #1b5fd0;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 .say{position:absolute;left:0;top:0;z-index:1;box-sizing:border-box;width:max-content;pointer-events:none}
-.say.show{max-width:min(17.34em,calc(100vw - 16px));padding:.5em .85em;border:.134em solid #2b3a4a;border-radius:1em;background:#fff;color:#2b3a4a;
+.say.show{max-width:min(17.34em,calc(100vw - 16px));padding:.5em .85em;border:.134em solid var(--line,#2b3a4a);border-radius:1em;background:var(--paper,#fff);color:var(--ink,#2b3a4a);
   font:600 calc(15px * var(--size,1))/1.45 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
   box-shadow:0 .27em .93em rgba(0,0,0,.18);animation:pop .2s ease-out}
-.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-.4em;width:.533em;height:.533em;margin-left:-.334em;background:#fff;
-  border:solid #2b3a4a;border-width:0 .134em .134em 0;transform:rotate(45deg)}
+.say.show::after{content:"";position:absolute;left:var(--tail);bottom:-.4em;width:.533em;height:.533em;margin-left:-.334em;background:var(--paper,#fff);
+  border:solid var(--line,#2b3a4a);border-width:0 .134em .134em 0;transform:rotate(45deg)}
 .say.below.show::after{bottom:auto;top:-.4em;transform:rotate(225deg)}
+[data-theme=dark]{--paper:#24303c;--ink:#f2f6f9;--line:#8da2b5}
+.catch{position:absolute;display:none;z-index:2;cursor:grabbing;touch-action:none;user-select:none;-webkit-user-select:none}
+.thing{position:absolute;display:none;z-index:3;pointer-events:none;touch-action:none;cursor:grab;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.thing svg{display:block;width:100%;height:100%;overflow:visible}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
 @media (prefers-reduced-motion:reduce){.say.show,.mark{animation:none}}`;
 
@@ -58,6 +64,7 @@ const RUN = 400;               // px: it runs when it has further to go than thi
 const FRAME = 5;               // px from the target to the outside of its frame
 const DRAG = 5;                // px the pointer may move between press and release and still click
 const { mouth: _, ...PARTS } = SLOT_LABELS; // what may be dressed; the mouth is for food and toys
+const CARRY_MS = 30000, BALL_MS = 15000; // food, or a ball on its way, is put away after this; a ball that was brought back lies ready this long
 const LEAP = 200;              // px: a target that moves less is followed at once, further away it walks again
 
 /**
@@ -67,11 +74,13 @@ const LEAP = 200;              // px: a target that moves less is followed at on
  * @param {() => void} opts.onActivate  called once per click, tap, Enter or Space; not after a drag
  * @param {boolean} [opts.walk=false]  may leave the container to stand beside an element, only when goTo() asks for it
  * @param {boolean} [opts.mark=false]  draw a frame around what goTo() has reached; it takes no clicks and leaves the page's elements alone
+ * @param {'light'|'dark'} [opts.theme='light']  colors of the bubble and of the shadow on the floor
  * @returns {Promise<{setState(state:string):void, say(text:string):void, setWalk(on:boolean):void, goTo(target:Element|Range|null):Promise<boolean>,
- *   setEquip(part:string, id:string|null):boolean, setPalette(id:string|null):boolean, options():object, destroy():void}>}  resolves when the character is drawn;
+ *   setEquip(part:string, id:string|null):boolean, setPalette(id:string|null):boolean, options():object,
+ *   play(id:string|null, how?:{direct?:boolean}):Promise<boolean>, setTheme(theme:string):void, destroy():void}>}  resolves when the character is drawn;
  *   rejects, with nothing left behind, when it cannot be
  */
-export async function mountAssistant({ container, onActivate, walk = false, mark = false } = {}) {
+export async function mountAssistant({ container, onActivate, walk = false, mark = false, theme = 'light' } = {}) {
   if (!(container instanceof Element)) throw new TypeError('mountAssistant: container must be an element');
   if (typeof onActivate !== 'function') throw new TypeError('mountAssistant: onActivate must be a function');
 
@@ -81,12 +90,12 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let view, av, watch, timer, dead = false, state = 'idle', visible = true;
   // the way: offset from the container, where to, which side of it, and the promise of the current goTo()
-  let pos = { x: 0, y: 0 }, target = null, side, walking = false, arrived = true, speed, gait, aimed, lost, last, raf = 0, answer, bubble, frame, stage;
-  let scale = 1, theme = null, was, room = 0, out = 0, up = 0, press, dragged = false, held, track = 0; // last places of container and target; px from the container's top to the head, and how far a held thing reaches out of its side and top; the pointer; the bubble
+  let trap, girth = 0, pos = { x: 0, y: 0 }, target = null, side, walking = false, arrived = true, speed, gait, aimed, lost, last, raf = 0, answer, bubble, frame, stage;
+  let scale = 1, colors = null, brain, game = null, grab, thing, was, room = 0, out = 0, up = 0, press, dragged = false, held, track = 0; // last places of container and target; px from the container's top to the head, and how far a held thing reaches out of its side and top; the pointer; the bubble
 
   const destroy = () => {
     if (dead) return;
-    dead = true;
+    dead = true; endPlay(false);
     clearTimeout(timer); cancelAnimationFrame(raf); cancelAnimationFrame(track); release(); reply(false); calm.removeEventListener('change', onCalm); watch?.disconnect();
     av?.dispose(); view?.dispose(); host.remove();
   };
@@ -106,7 +115,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     if (now && to !== scale) { // the drawing fits itself into the container; bubble and frame follow here
       scale = to; for (const el of [bubble, frame]) el.style.setProperty('--size', scale);
       if (held) held = { down: held.down };
-      if (target) outline();
+      if (target || game) outline();
     }
     if (now === visible) return;
     visible = now;
@@ -114,7 +123,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     draw();
   };
   const show = () => {
-    const want = STATES[state], { expressions, actions, defaults } = av.character;
+    const want = STATES[game ? 'idle' : state], { expressions, actions, defaults } = av.character;
     av.setExpression(Object.hasOwn(expressions, want.expression ?? '') ? want.expression : defaults.expression);
     const pointing = state === 'guiding' && target && arrived && Object.hasOwn(actions, POINT);
     const action = walking ? gait : pointing ? POINT : want.action, has = (!calm.matches || pointing) && Object.hasOwn(actions, action);
@@ -126,6 +135,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
   const outline = () => {
     const at = host.getBoundingClientRect(), d = view.renderer.extent();
     room = d.rest - at.top; up = Math.max(0, -room); out = Math.max(0, d.half - at.width / 2);
+    girth = Math.min(d.half, at.width * 0.42);
   };
   const reply = ok => { const a = answer; answer = null; a?.(ok); };
   const size = () => [document.documentElement.clientWidth, document.documentElement.clientHeight];
@@ -178,10 +188,11 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     raf = requestAnimationFrame(step);
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now;
     if (!visible) { // the page has hidden the container: back at once
-      const home = !target; if (!home) { reply(false); goHome(); }
+      endPlay(false); const home = !target; if (!home) { reply(false); goHome(); }
       walking = false; arrived = true; move({ x: 0, y: 0 }); av.setFacing(1); show(); cancelAnimationFrame(raf); raf = 0; return reply(home);
     }
     keepPlace();
+    if (game) return playOn(now, dt);
     let to = { x: 0, y: 0, dir: 1 };
     if (target) {
       const s = spot();
@@ -252,9 +263,103 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     if (e.type !== 'pointermove') release();
   };
   const release = () => { press = null; for (const type of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(type, onPointer, true); };
-  const onCalm = () => show();
+
+  // ---------- food and a ball ----------
+  // game.phase: 'hand' on the pointer; food then 'lie's, is eaten ('eat') and it is happy about it ('glad');
+  // a ball 'fly's, is carried back in the 'mouth' and is at 'rest' at its feet, to be thrown again.
+  const put = (x, y, turn = 0) => {
+    const at = host.getBoundingClientRect(), s = game.size;
+    Object.assign(thing.style, { display: 'block', width: `${s}px`, height: `${s}px`, left: `${x - at.left - s / 2}px`, top: `${y - at.top - s / 2}px`, transform: `rotate(${turn}deg)` });
+  };
+  /** Distance from a point to its body. */
+  const apart = (p, at = host.getBoundingClientRect()) => { const x = at.left + at.width / 2; return Math.hypot(Math.max(0, Math.abs(p.x - x) - girth), Math.max(at.top + room - p.y, 0, p.y - at.bottom)); };
+  /** One step to a place beside a point; true when it is there. */
+  const approach = (p, away, dt, hurry) => {
+    const at = host.getBoundingClientRect(), [W, H] = size(), w = at.width, h = at.height, here = at.left + w / 2;
+    const beside = s => { const x = Math.max(EDGE + girth, Math.min(W - EDGE - girth, p.x + s * (girth + away))); return { x, dir: -s, free: Math.abs(x - p.x) - girth >= away - 1.5 }; };
+    const s = here >= p.x ? 1 : -1, first = beside(s), other = beside(-s), to = first.free || !other.free ? first : other;
+    const dx = to.x - here, dy = Math.max(EDGE - Math.max(0, room), Math.min(H - EDGE - h, p.y - h * 0.75)) - at.top, far = Math.hypot(dx, dy);
+    if (far < 2 || calm.matches) {
+      if (far) move({ x: pos.x + dx, y: pos.y + dy });
+      stand(); face(to.dir); return true;
+    }
+    if (!walking) { walking = true; gait = (hurry || far > RUN) && Object.hasOwn(av.character.actions, 'run') ? 'run' : 'walk'; show(); }
+    if (Math.abs(dx) > 4) face(Math.sign(dx));
+    const part = Math.min(1, Math.max(150, Math.min(480, far * 1.4)) * (hurry ? 1.5 : 1) * dt / far);
+    move({ x: pos.x + dx * part, y: pos.y + dy * part });
+    return false;
+  };
+  const stand = () => { if (walking) { walking = false; show(); } };
+  const eat = async g => {
+    g.phase = 'eat'; g.until = Infinity; thing.style.display = 'none'; stand(); view.lookAt(null);
+    const ok = await brain.eat(g.id);
+    if (game === g) { g.phase = 'glad'; g.done = ok; g.until = performance.now() + 1800; }
+  };
+  const playOn = (now, dt) => {
+    const g = game, [W, H] = size();
+    if (now > g.until) return endPlay(g.done);
+    if (g.phase === 'hand') {
+      const at = host.getBoundingClientRect();
+      Object.assign(trap.style, { display: 'block', left: `${-at.left}px`, top: `${-at.top}px`, width: `${W}px`, height: `${H}px` });
+      put(g.at.x, g.at.y); view.lookAt(g.at.x, g.at.y); stand();
+      g.track.push({ ...g.at, t: now }); if (g.track.length > 40) g.track.shift();
+    } else if (g.phase === 'lie') {
+      if (apart(g.at) <= 6 || approach(g.at, 2, dt)) eat(g); else put(g.at.x, g.at.y); // placed after the move: it hangs on the character's own box
+    } else if (g.phase === 'fly') {
+      const b = g.ball, area = { x: 0, y: 0, width: W, height: H };
+      if (calm.matches) { b.y = H - b.r; b.x = Math.max(b.r, Math.min(W - b.r, b.x)); } else rollBall(b, dt, area); // no flight: it lies on the floor
+      const there = (calm.matches || now - g.thrown > 350) && approach({ x: b.x, y: H }, 2, dt, true);
+      put(b.x, b.y, b.turn); view.lookAt(b.x, b.y);
+      if (apart(b) <= b.r + 6 || there && calm.matches) { brain.take(g.id); g.phase = 'mouth'; g.until = now + CARRY_MS; thing.style.display = 'none'; view.lookAt(null); }
+    } else if (g.phase === 'mouth') {
+      if (apart(g.at) > 46 && !approach(g.at, 40, dt)) return;
+      stand(); brain.letGo(true);
+      const at = host.getBoundingClientRect(), mid = at.left + at.width / 2, r = g.ball.r, s = g.at.x < mid ? -1 : 1, x = mid + s * (girth + r + 4);
+      Object.assign(g.ball, { x: Math.max(r, Math.min(W - r, x)), y: Math.min(H - r, at.bottom - r), turn: 0 });
+      Object.assign(g, { phase: 'rest', done: true, until: now + BALL_MS }); thing.style.pointerEvents = 'auto';
+    } else if (g.phase === 'rest') put(g.ball.x, g.ball.y);
+  };
+  /** The user lets go of it. */
+  const letGo = () => {
+    const g = game; grab = null; trap.style.display = 'none';
+    g.until = performance.now() + CARRY_MS;
+    if (g.toy) {
+      g.track.push({ ...g.at, t: performance.now() });
+      g.phase = 'fly'; g.thrown = performance.now(); g.ball = { ...g.at, r: g.r, turn: 0, ...throwSpeed(g.track) };
+    } else if (walk) g.phase = 'lie';
+    else if (apart(g.at) <= 24) return eat(g);
+    else return endPlay(false); // it may not go and get it
+    if (Object.hasOwn(av.character.expressions, 'starry')) av.setExpression('starry', { duration: 2500 });
+  };
+  const onHand = e => {
+    if (!game) return;
+    if (e.type === 'keydown') { if (e.key === 'Escape') endPlay(game.done); return; }
+    if (e.type === 'pointermove') { if (e.isPrimary) game.at = { x: e.clientX, y: e.clientY }; return; }
+    if (e.type === 'contextmenu' || e.type === 'touchend') return e.preventDefault(); // touchend: no click on what lies below
+    if (e.type === 'pointerdown') {
+      if (!e.isPrimary) return;
+      if (e.button) return endPlay(game.done);
+      grab = e.pointerId; game.at = { x: e.clientX, y: e.clientY }; game.track = [{ ...game.at, t: performance.now() }];
+      if (game.phase === 'rest') { game.phase = 'hand'; game.until = performance.now() + CARRY_MS; thing.style.pointerEvents = ''; trap.style.display = 'block'; }
+      try { trap.setPointerCapture(grab); } catch { /* the pointer is gone already */ }
+    } else if (e.pointerId === grab && game.phase === 'hand') {
+      if (e.type === 'pointerup') { game.at = { x: e.clientX, y: e.clientY }; letGo(); } else if (game.toy) letGo(); else grab = null;
+    }
+  };
+  const endPlay = ok => {
+    const g = game; if (!g) return;
+    game = null; grab = null;
+    for (const type of ['pointermove', 'keydown']) removeEventListener(type, onHand, true);
+    trap.style.display = thing.style.display = 'none'; thing.style.pointerEvents = ''; thing.textContent = '';
+    brain.quit(); view.lookAt(null);
+    walking = false; arrived = false; // back to the container, as after goTo()
+    if (!dead) start();
+    g.answer(!!ok);
+  };
+
+  const onCalm = () => { if (game) draw(); else show(); };
   /** After a change of clothes or colors: drawn at once, so that a bubble or a way asked for next is measured on the new look. */
-  const dressed = () => { if (!visible) return; view.renderer.frame(); draw(); if (target) outline(); };
+  const dressed = () => { if (!visible) return; view.renderer.frame(); draw(); if (target || game) outline(); };
 
   try {
     container.append(host);
@@ -278,6 +383,12 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     });
     button.addEventListener('click', e => { if (!dead && e.detail < 2 && !(dragged && e.detail)) onActivate(); }); // detail 0: keyboard
 
+    trap = add('div', { className: 'catch' }); thing = add('div', { className: 'thing' });
+    for (const el of [trap, thing]) for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'touchend']) el.addEventListener(type, onHand, { passive: false });
+    brain = new PetBrain(av, { canWalk: false }); // only what it does with food and a ball; it never acts by itself
+    av.addEventListener('speech', e => { if (game && !bubble.textContent) say(e.detail.text); });
+    av.addEventListener('change', () => { if (calm.matches && game && !dead) draw(); });
+
     calm.addEventListener('change', onCalm);
     watch = new ResizeObserver(measure);
     watch.observe(host);
@@ -285,29 +396,38 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     show();
 
     const hush = () => { bubble.className = 'say'; bubble.textContent = ''; stage.className = 'stage'; held = null; follow(); };
+    const say = text => {
+      clearTimeout(timer); hush();
+      text = String(text ?? '').trim();
+      if (!text) return;
+      bubble.textContent = text;
+      bubble.className = 'say show';
+      measure(); follow();
+      timer = setTimeout(hush, 2500 + text.length * 120);
+    };
+    const setTheme = to => {
+      const dark = to === 'dark';
+      bubble.dataset.theme = dark ? 'dark' : 'light';
+      view.setShadowColor(dark ? '#05070A' : null); if (calm.matches && visible) draw();
+    };
+    setTheme(theme);
     return {
       /** idle | thinking | success | error | guiding; anything else is idle. Stays until the next call. */
       setState(next) {
         if (dead) return;
         const to = typeof next === 'string' && Object.hasOwn(STATES, next) ? next : 'idle';
         if (to === state && !STATES[to].once) return;
-        state = to; show();
+        state = to; if (!game) show(); // after playing
       },
       /** Short plain text; goes away by itself. Replaces the one before; empty text only removes it. */
       say(text) {
-        if (dead) return;
-        clearTimeout(timer); hush();
-        text = String(text ?? '').trim();
-        if (!text) return;
-        bubble.textContent = text;
-        bubble.className = 'say show';
-        measure(); follow();
-        timer = setTimeout(hush, 2500 + text.length * 120);
+        if (!dead) say(text);
       },
       /** Allow or forbid walking at any time; when forbidden it returns to the container. */
       setWalk(on) {
         if (dead) return;
-        walk = !!on;
+        const might = walk; walk = !!on;
+        if (might && !walk) endPlay(false);
         if (!walk && target) { reply(false); goHome(); start(); }
       },
       /**
@@ -318,7 +438,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
       goTo(goal) {
         if (!dead) measure(); // the page may have shown or moved the container just now
         if (dead || (goal !== null && !(walk && visible && (goal instanceof Element || goal instanceof Range)))) return Promise.resolve(false);
-        reply(false);
+        endPlay(false); reply(false);
         goHome(); target = goal; lost = 0; outline();
         const result = new Promise(ok => { answer = ok; });
         start();
@@ -336,18 +456,43 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
       setPalette(id) {
         const { palette, themes } = av.character;
         if (dead || (id !== null && !(typeof id === 'string' && Object.hasOwn(themes, id)))) return false;
-        theme = id; av.setPalette({ ...palette, ...themes[id]?.palette }); dressed();
+        colors = id; av.setPalette({ ...palette, ...themes[id]?.palette }); dressed();
         return true;
       },
-      /** What setEquip() and setPalette() take, with names for a menu, and what is chosen now. A copy: changing it changes nothing. */
+      /** What setEquip(), setPalette() and play() take, with names for a menu, and what is chosen now. A copy: changing it changes nothing. */
       options() {
         const { equipment, themes, palette } = av.character, items = Object.entries(equipment);
         return {
           equip: Object.entries(PARTS).map(([part, name]) => ({ part, name, current: av.equipment[part], items: items.filter(([, it]) => it.slots.includes(part)).map(([id, it]) => ({ id, name: it.name })) })),
+          play: items.filter(([, it]) => it.food || it.toy).map(([id, it]) => ({ id, name: it.name, kind: it.food ? 'food' : 'toy' })),
           palettes: Object.entries(themes).map(([id, t]) => ({ id, name: t.name, color: t.palette.primary })),
-          palette: theme ?? Object.keys(themes).find(id => Object.entries(themes[id].palette).every(([k, v]) => palette[k] === v)) ?? null,
+          palette: colors ?? Object.keys(themes).find(id => Object.entries(themes[id].palette).every(([k, v]) => palette[k] === v)) ?? null,
         };
       },
+      /**
+       * Food or a toy (see options()) hangs on the pointer until the user puts it down or throws it; null puts it away. Resolves when it is over:
+       * true when it has eaten, or brought the ball back at least once. A toy needs walk; without it, food has to be put down on the character.
+       * direct: it eats at once where it is, without a pointer (food only).
+       */
+      play(id, { direct = false } = {}) {
+        if (id === null) { const on = !!game; endPlay(game?.done); return Promise.resolve(on); }
+        const item = !dead && typeof id === 'string' && Object.hasOwn(av.character.equipment, id) && av.character.equipment[id];
+        if (!dead) measure();
+        if (!item || !visible || !(item.food || (item.toy && walk && !direct))) return Promise.resolve(false);
+        endPlay(false); reply(false); goHome();
+        const { unit } = view.renderer.extent(), at = host.getBoundingClientRect(), k = unit * av.body.faceScale;
+        outline();
+        thing.innerHTML = `<svg viewBox="-32 -19 64 64">${applyTemplate(item.svg, itemVars(item, av.palette, {}, { escape: true }))}</svg>`;
+        const result = new Promise(answer => { // 64: the box around every such drawing, 12: the ball in it
+          game = { id, toy: !!item.toy, phase: 'hand', done: false, size: 64 * k, r: 12 * k, at: { x: at.left + at.width * 0.85, y: at.top + at.height * 0.45 }, track: [], until: performance.now() + CARRY_MS, answer };
+        });
+        for (const type of ['pointermove', 'keydown']) addEventListener(type, onHand, true);
+        show(); start();
+        if (direct) eat(game);
+        return result;
+      },
+      /** 'dark' or 'light', for a page that switches. */
+      setTheme(to) { if (!dead) setTheme(to); },
       /** Removes everything this call created. May be called again. */
       destroy,
     };

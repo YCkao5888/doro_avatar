@@ -3,7 +3,6 @@
 // can have its own personality. Apps supply movement through onWalk.
 
 const rand = (a, b) => a + Math.random() * (b - a);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function weighted(list) {
   const total = list.reduce((s, x) => s + (x.weight ?? 1), 0);
@@ -126,13 +125,13 @@ export class PetBrain {
     if (!item?.food || this.eating || this.holding || this.busy) return false;
     this.wake(); this._endWalk(); this.travelling = false;
     const before = av.equipment.mouth === id ? null : av.equipment.mouth;
-    const meal = this.eating = { id };
+    const meal = this.eating = { id, before };
     av.equip('mouth', id, { left: 1 }); av.play('eat');
     for (let n = 1; n <= bites && this.eating === meal; n++) {
-      av.setExpression('bite', { duration: biteMs }); await sleep(biteMs * 0.4);
+      av.setExpression('bite', { duration: biteMs }); await this._pause(biteMs * 0.4);
       if (this.eating !== meal) break;
       if (n < bites) av.setItemParams('mouth', { left: 1 - n / bites }); else av.equip('mouth', before);
-      av.setExpression('chew', { duration: biteMs }); await sleep(biteMs * 0.6);
+      av.setExpression('chew', { duration: biteMs }); await this._pause(biteMs * 0.6);
     }
     if (this.eating && this.eating !== meal) return false; // the next one has begun
     const done = !!this.eating;
@@ -146,6 +145,18 @@ export class PetBrain {
     av.play(love ? 'happyBounce' : 'nod', { then: this._rest });
     if (say?.length) av.say(pick(say));
     return true;
+  }
+
+  _pause(ms) { return new Promise(r => { this._awake = r; this._biteT = setTimeout(r, ms); }); }
+  /** Stops eating or carrying at once, with nothing left in the mouth and no timer running. */
+  quit() {
+    const { eating, avatar: av } = this;
+    this.letGo();
+    if (!eating) return;
+    this.eating = null; clearTimeout(this._biteT);
+    delete av.itemParams.mouth;
+    if (av.equipment.mouth === eating.id) av.equip('mouth', eating.before);
+    this._awake();
   }
 
   /** Something in the mouth for a while; not part of how it is dressed. */

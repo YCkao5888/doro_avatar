@@ -1,7 +1,7 @@
 {
   "name": "avatar-desktop-pet",
   "productName": "Doro Pet",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "嘟嚕 Doro 桌寵（Windows / macOS）",
   "author": "YCKAO & Ellie",
   "private": true,

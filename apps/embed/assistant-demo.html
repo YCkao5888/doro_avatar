@@ -10,6 +10,7 @@
   button{border:1px solid #cfdbe2;background:#fff;border-radius:8px;padding:6px 12px;margin:2px;cursor:pointer;font:inherit}
   code{background:#eef4f7;border-radius:6px;padding:2px 6px}
   pre{font:inherit;white-space:pre-wrap;background:#fff;border:1px solid #cfdbe2;border-radius:8px;padding:10px 14px;max-width:420px}
+  body.dark{background:#1b232b;color:#dfe7ee} body.dark button,body.dark pre{background:#24303c;border-color:#465768;color:inherit} body.dark code{background:#2c3a47}
   #helper{position:fixed;right:24px;bottom:16px;width:132px;height:144px;z-index:10}
 </style>
 </head>
@@ -33,6 +34,10 @@
   <h3>大小、裝備與配色 <code>options()</code></h3>
   <p><label>大小 <input type="range" id="size" min="0.6" max="2" step="0.1" value="1"></label></p>
   <p id="wear"></p>
+  <p><label><input type="checkbox" id="dark"> 深色模式 <code>setTheme()</code></label></p>
+  <h3>餵食與丟球 <code>play()</code></h3>
+  <p id="games"></p>
+  <p>食物：在頁面上點一下放著，牠會走過去吃。球：按住甩一下再放開。按 Esc、滑鼠右鍵或「收起」隨時結束。</p>
   <h3>掛載</h3>
   <button id="destroy">卸載</button> <button id="mount">重新掛載</button>
   <p>啟動次數：<b id="count">0</b>　狀態：<b id="status">載入中</b></p>
@@ -48,17 +53,20 @@
     s.onchange = () => set(s.value || null); l.append(`${label} `, s, ' '); $('wear').append(l);
   };
   function menus() {
-    const { equip, palettes, palette } = pet.options();
+    const { equip, palettes, palette, play } = pet.options();
+    $('games').textContent = '';
+    for (const { id, name } of [...play, { id: null, name: '收起' }]) { const b = document.createElement('button'); b.textContent = name; b.dataset.play = id; b.onclick = () => pet?.play(id); $('games').append(b); }
     $('wear').textContent = '';
     for (const { part, name, current, items } of equip) pick(name, [['', '（無）'], ...items.map(i => [i.id, i.name])], current, id => pet?.setEquip(part, id));
     pick('配色', palettes.map(p => [p.id, p.name]), palette, id => pet?.setPalette(id));
   }
+  $('dark').onchange = () => { document.body.classList.toggle('dark', $('dark').checked); pet?.setTheme($('dark').checked ? 'dark' : 'light'); };
   $('size').oninput = () => Object.assign($('helper').style, { width: `${132 * $('size').value}px`, height: `${144 * $('size').value}px` });
   async function mount() {
     if (pet || busy) return;
     busy = true;
     try {
-      pet = await mountAssistant({ container: $('helper'), walk: $('walk').checked, mark: true, onActivate: () => { $('count').textContent = ++count; } });
+      pet = await mountAssistant({ container: $('helper'), walk: $('walk').checked, mark: true, theme: $('dark').checked ? 'dark' : 'light', onActivate: () => { $('count').textContent = ++count; } });
       menus(); status(`已掛載（apiVersion ${apiVersion}）`);
     } catch (e) { status(`掛載失敗：${e.message}`); }
     busy = false;

@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.15.0
+- 版本：0.16.0
 - 更新日期：2026-12-31
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -11,7 +11,7 @@
 | 部分 | 狀態 |
 |---|---|
 | 角色（2D／3D）、工作室、圖鑑、看板、嵌入 | 完成，穩定 |
-| 網站小幫手（`apps/embed/assistant-widget.js`，介面 v1） | 完成，能打包成獨立資料夾，可固定或走動指引（跑、走、指著目標、標示框、指某一行文字）；使用中可以移動容器或搬進 `<dialog>`，拖移後不算點擊；可以縮放、換裝、換配色。想做但還沒做：餵食、丟球、深色的說話框；在 Edge 實測過，**Firefox、Safari、實體手機、報讀軟體還沒測**，也還沒接到真的網站 |
+| 網站小幫手（`apps/embed/assistant-widget.js`，介面 v1） | 完成，能打包成獨立資料夾，可固定或走動指引（跑、走、指著目標、標示框、指某一行文字）；使用中可以移動容器或搬進 `<dialog>`，拖移後不算點擊；可以縮放、換裝、換配色、餵食、丟球，說話框有深色版；在 Edge 實測過，**Firefox、Safari、實體手機、報讀軟體還沒測**，也還沒接到真的網站 |
 | Windows 桌寵：代辦、筆記、行事曆、專注計時 | 完成；免安裝版實際執行測過，安裝版只確認能產出 |
 | 互動：摸頭、餵食、跟著滑鼠走、丟球 | 完成；以模擬的滑鼠在三個螢幕測過 |
 | Outlook 行事曆 | 完成，以真實的 Outlook 測過（只限傳統版） |
@@ -44,7 +44,7 @@
 | 某個功能的行為 | `features/<名稱>/model.js` | ASSISTANT.md |
 | 給網站用的小幫手 | `apps/embed/assistant-widget.js`；打包在 `tools/package-assistant.mjs`。介面 v1 的名稱與意義不能改，只能加選用的功能；不要加入任何網站專屬的內容 | [ASSISTANT-WIDGET.md](ASSISTANT-WIDGET.md) |
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
-| 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
+| 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js`。網頁版在 `assistant-widget.js` 與 `packages/core/ball.js`，球的算法要和 `lib.js` 相同（有測試比對） | [DESKTOP-PET.md](DESKTOP-PET.md) |
 | 食物、玩具 | `character/packs/equipment.food.json`、`equipment.toys.json` | EXTENDING.md |
 | 視窗、快捷鍵、通知、存檔 | `apps/desktop-pet/assistant-host.js`、`main.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 
@@ -74,7 +74,7 @@ python ../../tools/frames-to-gif.py <暫存資料夾>
 | `npm.cmd run smoke` | 3D 真的有畫出來 | 改到繪製或外殼 |
 | `npm.cmd run smoke:bubble` | 泡泡在各種大小、位置都完整，約半分鐘 | 改到泡泡、視窗大小或說的話變長 |
 | `npm.cmd run smoke:play` | 跟隨、餵食、丟球、摸頭，用假的滑鼠座標，約一分鐘 | 改到互動、走動或外殼 |
-| `node ../../tests/assistant-widget-browser.mjs` | 網站小幫手與嵌入寵物，用真的瀏覽器，約半分鐘 | 改到 `apps/embed/`、`packages/ui/`、2D 繪製、`Avatar` 或走路、跑步、指物的動作 |
+| `node ../../tests/assistant-widget-browser.mjs` | 網站小幫手與嵌入寵物，用真的瀏覽器，約一分鐘；電腦忙時加 `JOBS=2` | 改到 `apps/embed/`、`packages/ui/`、2D 繪製、`Avatar` 或走路、跑步、指物的動作 |
 | `node test/assistant.mjs "<打包後的 exe>"` | 打包後仍正常 | 每個版本 |
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。金鑰放 `MODEL_API_KEY`，免費服務加 `EVAL_ROUNDS=1`、`EVAL_PARALLEL=1`（見 ASSISTANT.md） | 改到提示詞或工具說明 |
 
@@ -110,6 +110,7 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 - **Outlook 只能在它開著時讀**，不會替使用者啟動。測試時不要印出會議內容。
 - **`smoke:assistant` 在快到午夜時會失敗**（23:58 在 `#badge` 那行失敗，0.10.2 也一樣，過了午夜就通過；確切原因還沒查）。遇到時換個時間再跑。
 - **小幫手的尺寸**：間距、字級、框線都以 132×144 的容器為基準乘上倍率（`scale`），最小 0.8。手上的東西會超出容器，站到目標旁時由 `outline()` 多留寬度。
+- **小幫手的食物和球**：掛在角色的外框上定位，所以每一格都要先移動角色再擺放（`put()`），順序反了會抖動。
 - **說話框的位置**：小幫手量的是畫出來的輪廓（`svg-renderer.js` 的 `extent()`），不是容器。放上面還是下面看站定時的頭頂（`rest`），否則跳動時會來回換邊。
 - **指物的手臂**：角度與長度在 `packages/core/body-shape.js` 的 `solveArm`，目標方向在 `animation.js` 的 `Aim`。`shoulder()` 刻意用靜止時的肩膀位置；用會跟著動作起伏的位置，牠站定後會一直抖。
 - **`smoke:bubble` 偶爾會隨機失敗一兩種**，每次是不同的情況（0.13.0 就有，四次中一次）。看起來是視窗大小還沒改完就量，還沒查證。再跑一次會過就不是真的切到；同一種情況一直失敗才是。

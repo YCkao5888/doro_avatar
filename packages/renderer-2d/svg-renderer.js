@@ -95,7 +95,8 @@ export class SvgRenderer {
 
   /**
    * What is drawn right now, in page coordinates: top of the head, its hat or what the hands hold up,
-   * middle of the head, lowest point of body and feet; rest: that top when standing still, half: how far it then reaches to a side.
+   * middle of the head, lowest point of body and feet; rest: that top when standing still, half: how far it then reaches to a side;
+   * unit: px on the page of one px of the drawing.
    * Read from the outlines themselves: the box around a leaning shape would be too large.
    */
   extent() {
@@ -118,7 +119,7 @@ export class SvgRenderer {
     return {
       top: r.top + top * k, bottom: r.top + bottom * k, middle: r.left + (tilt.c * this.L.top + tilt.e) * k,
       rest: r.top + r.height / 2 + (-(this._rest.top * U + 1.5) * this.avatar.body.scale - vy - vh / 2) * unit,
-      half: this._rest.half * U * this.avatar.body.scale * unit,
+      half: this._rest.half * U * this.avatar.body.scale * unit, unit: unit * this.avatar.body.scale,
     };
   }
 
