@@ -96,6 +96,9 @@ export function surfacePoint(L, theta, phi) {
   return [x, y, z];
 }
 
+/** Where a small mark sits on the head: polar angle from the top, towards a side. */
+export const MARK_THETA = 0.8;
+
 /** Outward unit normal of the surface. */
 export function surfaceNormal(L, theta, phi) {
   if (theta < 1e-3) return [0, 1, 0];

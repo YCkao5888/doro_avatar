@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('petHost', {
   setBody: box => ipcRenderer.send('pet:body', box),
   setIgnoreMouse: ignore => ipcRenderer.send('pet:set-ignore', ignore),
   setAsleep: asleep => ipcRenderer.send('pet:asleep', asleep),
-  walkBy: dx => ipcRenderer.send('pet:walk-by', dx),
+  walkBy: (dx, reach) => ipcRenderer.send('pet:walk-by', dx, reach),
   dragStart: () => ipcRenderer.send('pet:drag-start'),
   dragEnd: () => ipcRenderer.send('pet:drag-end'),
   setMenuModel: model => ipcRenderer.send('pet:menu-model', model),

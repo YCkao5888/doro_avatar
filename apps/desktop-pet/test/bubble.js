@@ -20,8 +20,8 @@ window.petHost = { settings: () => ipcRenderer.invoke('settings', location.searc
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const origin = `http://127.0.0.1:${await startServer(path.resolve(__dirname, '../../..'))}`, area = screen.getPrimaryDisplay().workArea;
-  let bad = 0;
-  ipcMain.handle('settings', (_e, q) => ({ mode: new URLSearchParams(q).get('mode'), size: 1, walk: false, snapshot: null, stage: STAGE, margin: MARGIN, below: BUBBLE.below }));
+  let bad = 0, cases = 0;
+  ipcMain.handle('settings', (_e, q) => ({ mode: new URLSearchParams(q).get('mode'), size: 1, walk: false, hobbies: false, snapshot: null, stage: STAGE, margin: MARGIN, below: BUBBLE.below }));
   const one = async mode => {
     const win = new BrowserWindow({ ...windowRect(300, 300, 1), show: false, frame: false, transparent: true, resizable: false, webPreferences: { preload, contextIsolation: false, sandbox: false, offscreen: true, backgroundThrottling: false } });
     const run = js => win.webContents.executeJavaScript(js, true);
@@ -37,17 +37,20 @@ app.whenReady().then(async () => {
           // an offscreen window does not know its place or the screen: tell it
           await run(`for (const [k, v] of [['screenX', ${to.x}], ['screenY', ${to.y}]]) Object.defineProperty(window, k, { configurable: true, value: v });
             for (const [k, v] of Object.entries(${JSON.stringify({ availLeft: area.x, availTop: area.y, availWidth: area.width, availHeight: area.height })})) Object.defineProperty(screen, k, { configurable: true, value: v }); __cmd({ type: 'size', size: ${size} })`);; await wait(120);
-          await run(`__cmd({ type: 'mood', mood: 'tell', say: ${JSON.stringify(TEXT)} })`); await wait(450);
+          for (const mood of !hat && [0.6, 1, 2].includes(size) ? ['tell', 'noted'] : ['tell']) {
+          cases++;
+          await run(`__cmd({ type: 'mood', mood: '${mood}', say: ${JSON.stringify(TEXT)} })`); await wait(450);
           const r = await run(`(() => { const e = document.querySelector('.avatar-speech'), r = e.getBoundingClientRect(), p = document.getElementById('pet').getBoundingClientRect();
             return { l: r.left, t: r.top, r: innerWidth - r.right, b: innerHeight - r.bottom, sb: ${area.y + area.height} - screenY - r.bottom, sl: screenX + r.left - ${area.x}, st: screenY + r.top - ${area.y}, sr: ${area.x + area.width} - screenX - r.right, iw: innerWidth,
-              gap: e.classList.contains('below') ? r.top - p.y - __body.bottom * p.height : p.y + __body.top * p.height - r.bottom, w: p.width, h: innerHeight - p.bottom - ${BUBBLE.below} }; })()`);
-          const out = Math.min(r.l, r.t, r.r, r.b, r.sb, r.sl, r.st, r.sr), name = `${mode} ${hat ? '帽子' : '空手'} ${size * 100}% ${where}`;
-          const ok = out >= 0 && Math.abs(r.iw - to.width) <= 2 && Math.abs(r.w - STAGE.width * size) < 1.5 && Math.abs(r.h) < 1.5 && r.gap > -6;
+              gap: e.classList.contains('below') ? r.top - p.y - __body.bottom * p.height : p.y + __body.top * p.height - r.bottom, desk: document.querySelector('[data-part=propFront]')?.childNodes.length, w: p.width, h: innerHeight - p.bottom - ${BUBBLE.below} }; })()`);
+          const out = Math.min(r.l, r.t, r.r, r.b, r.sb, r.sl, r.st, r.sr), name = `${mode} ${hat ? '帽子' : '空手'} ${size * 100}% ${where}${mood === 'noted' ? ' 寫字' : ''}`;
+          const ok = out >= 0 && Math.abs(r.iw - to.width) <= 2 && Math.abs(r.w - STAGE.width * size) < 1.5 && Math.abs(r.h) < 1.5 && r.gap > -6 && (mode === '3d' || !!r.desk === (mood === 'noted'));
           if (!ok) { bad++; console.log('失敗', name, JSON.stringify(r, (_k, v) => (typeof v === 'number' ? Math.round(v) : v))); }
-          if (shots && !hat && (size === 0.6 || size === 1)) {
+          if (shots && mood === 'tell' && !hat && (size === 0.6 || size === 1)) {
             fs.mkdirSync(shots, { recursive: true });
             const img = await new Promise(done => { win.webContents.once('paint', (_e, _d, i) => done(i)); win.webContents.invalidate(); });
             fs.writeFileSync(path.join(shots, `${mode}-${size * 100}-${['中間', '左邊', '右邊', '上面'].indexOf(where)}.png`), img.toPNG());
+          }
           }
         }
       }
@@ -55,6 +58,6 @@ app.whenReady().then(async () => {
     win.destroy();
   };
   await Promise.all(['2d', '3d'].map(one));
-  console.log(bad ? `失敗 ${bad} 種` : 'OK：96 種情況的泡泡都完整');
+  console.log(bad ? `失敗 ${bad} 種` : `OK：${cases} 種情況的泡泡都完整`);
   app.exit(bad ? 1 : 0);
 }).catch(e => { console.error('失敗：', e); app.exit(1); });

@@ -15,7 +15,7 @@ import { handsAt, feetAt, riseOf, fitScene, passengerPalette } from '../core/sce
 import { propSVG } from './prop-svg.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
-  bodyLayout, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
+  bodyLayout, MARK_THETA, surfacePoint, outlinePoints, smoothPath, bodyWidth, NECK_YN, gillProfile, gillFingers, armProfile, tailRings,
   solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, headSink, HOLD_MIN, HAT_SWAY, HAT_PIVOT, itemSway,
 } from '../core/body-shape.js';
 
@@ -391,6 +391,20 @@ export class SvgRenderer {
     }
     const [k, dx] = this._fit, w = P.prop, q = 1 + (k - 1) * w;
     this.parts.stage.setAttribute('transform', `translate(${f(dx * U * s * w)},0) scale(${f(q)})`);
+  }
+
+  /** Page position of the upper right edge of the head as drawn right now; null when not shown. */
+  headEdge() {
+    const m = this.parts?.tilt?.getScreenCTM(); if (!m || !this.L) return null;
+    const [x, y] = surfacePoint(this.L.units, MARK_THETA, Math.PI / 2), X = x * U * Math.sign(m.a || 1), Y = -(this.L.units.cy + y) * U;
+    return [m.a * X + m.c * Y + m.e, m.b * X + m.d * Y + m.f];
+  }
+
+  /** On a vehicle: page px of one unit of the way (the wheels turn for it) and how far it reaches to a side; else null. */
+  rideSpan() {
+    const S = this._scene, m = S?.side && this.svg.getScreenCTM(); if (!m?.a) return null;
+    const px = m.a * U * this.avatar.body.scale, [k, dx] = this._fit || [1, 0], unit = px * S.size * k;
+    return { unit, half: Math.max(-S.def.box[0], S.def.box[1]) / U * unit + Math.abs(dx) * px };
   }
 
   /** Keep the prop still while the body leans, and give hands and feet their places. Returns the pose for the arms. */

@@ -172,7 +172,7 @@ export function createTodoFeature(o = {}) {
     const again = store.items.filter(i => i.from && say.done.includes(i.from) && !before.has(i.id));
     if (again.length) lines.push(...again.map(i => `下一次：${describe(i, now)}`));
     lines.push(...problems);
-    return { text: lines.join('\n') || '沒有需要更動的地方。', changed: ops.length > 0, mood: say.done.length ? 'cheer' : problems.length ? 'confused' : ops.length ? 'happy' : undefined };
+    return { text: lines.join('\n') || '沒有需要更動的地方。', changed: ops.length > 0, mood: say.done.length ? 'cheer' : problems.length ? 'confused' : say.add ? 'noted' : ops.length ? 'happy' : undefined };
   }
 
   function context(now) {
@@ -211,7 +211,7 @@ export function createTodoFeature(o = {}) {
       return { type: 'add', item: { title, due, remindAt: at && toDate(at) > now ? at : null } };
     });
     try { store.dispatch(ops); } catch (e) { return { text: `${e.message}。`, mood: 'confused' }; }
-    return { changed: true, text: `先照原文記下 ${ops.length} 件，放在「${INBOX}」。` };
+    return { changed: true, mood: 'noted', text: `先照原文記下 ${ops.length} 件，放在「${INBOX}」。` };
   }
 
   return { id: 'todo', name: '代辦', store, guide, tools, context, run, quick, offline };

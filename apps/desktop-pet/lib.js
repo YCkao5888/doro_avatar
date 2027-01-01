@@ -93,6 +93,17 @@ function clampToDisplays(x, y, size, body, workAreas) {
   return [lim(x, a.x - left, a.x + a.width - w - left), lim(y, a.y - top, a.y + a.height - h - top)];
 }
 
+/**
+ * One step to the side. On a vehicle `reach` { left, right } (share of the stage) is wider than the body: its front stops at the edge,
+ * but a tail that is still outside after turning round is not pushed back in. -> { x, y, edge }
+ */
+function walkStep(x, y, dx, size, body, reach, workAreas) {
+  const ok = isObj(reach) && [reach.left, reach.right].every(v => Number.isFinite(v) && v > -2 && v < 3) && reach.right > reach.left;
+  const to = x + dx, [cx, cy] = clampToDisplays(to, y, size, ok ? { ...body, left: reach.left, right: reach.right } : body, workAreas);
+  const nx = !ok ? cx : Math.round(dx > 0 ? Math.max(x, Math.min(to, cx)) : Math.min(x, Math.max(to, cx)));
+  return { x: nx, y: cy, edge: nx !== Math.round(to) };
+}
+
 /** The character's body on the screen, for a pet { x, y, size, body }. */
 function bodyRect({ x, y, size, body }) {
   const W = STAGE.width * size, H = STAGE.height * size;
@@ -168,6 +179,7 @@ function cleanSettings(raw) {
     mode: s.mode === '3d' ? '3d' : '2d',
     size: Number.isFinite(s.size) ? Math.max(0.5, Math.min(2.5, s.size)) : 1,
     walk: s.walk !== false,
+    hobbies: s.hobbies !== false,
     gaze: s.gaze !== false,
     passThrough: s.passThrough === true,
     x: num(s.x), y: num(s.y),
@@ -226,4 +238,4 @@ async function cleanOldUnpacks({ tmp, exec, now = Date.now(), fs: f = fs.promise
   return gone;
 }
 
-module.exports = { cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, bodyRect, besideGap, goalBeside, throwSpeed, rollBall, STAGE, MARGIN, BUBBLE };
+module.exports = { walkStep, cleanOldUnpacks, isLoginItemOn, resolvePublic, pagePolicy, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, windowRect, bodyRect, besideGap, goalBeside, throwSpeed, rollBall, STAGE, MARGIN, BUBBLE };

@@ -65,3 +65,9 @@ test('a wide prop shrinks into the room there is, a small one stays', () => {
   assert.deepEqual(fitScene([-1, 1, 2], [-2, 2, 3]), [1, 0]);
   const [k, dx] = fitScene([-4, 2, 2], [-2, 2, 3]); assert.ok(-4 * k + dx >= -2 - 1e-9 && 2 * k + dx <= 2 + 1e-9);
 });
+test('wheels turn as fast as the vehicle moves', () => {
+  for (const a of users.filter(a => a.startsWith('ride'))) {
+    const { turns, duration, move, prop } = actions[a], r = props[prop].parts.find(p => p.type === 'wheel' && p.only !== '2d').r, way = turns[1] * 2 * Math.PI * r / 50 / duration;
+    assert.ok(Math.abs(way / move - 1) < 0.02, `${a}: ${way} / ${move}`);
+  }
+});

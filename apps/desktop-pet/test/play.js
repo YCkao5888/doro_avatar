@@ -21,7 +21,7 @@ app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const origin = `http://127.0.0.1:${await startServer(path.resolve(__dirname, '../../..'))}`, areas = screen.getAllDisplays().map(d => d.workArea), A = screen.getPrimaryDisplay().workArea;
   const prefs = { preload, contextIsolation: false, sandbox: false, backgroundThrottling: false };
-  ipcMain.handle('settings', () => ({ mode: '2d', size: 0.6, walk: false, snapshot: null, stage: STAGE, margin: MARGIN, below: BUBBLE.below }));
+  ipcMain.handle('settings', () => ({ mode: '2d', size: 0.6, walk: false, hobbies: false, snapshot: null, stage: STAGE, margin: MARGIN, below: BUBBLE.below }));
   const s = { x: A.x + 200, y: A.y + 200, size: 0.6, body: { left: 0.07, right: 0.93, top: 0.29, bottom: 0.96 } };
   const win = new BrowserWindow({ ...windowRect(s.x, s.y, s.size), show: false, frame: false, transparent: true, resizable: false, webPreferences: prefs });
   const run = js => win.webContents.executeJavaScript(js, true), sent = [];

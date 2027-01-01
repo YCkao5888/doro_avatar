@@ -15,11 +15,11 @@ const answer = { commands: [{ tool: 'todo.add', title: '給王經理報價', pro
 // a private iCal address with one meeting, from now until just before midnight
 const utc = d => d.toISOString().replace(/[-:]|\.\d+/g, ''), night = new Date(); night.setHours(23, 59, 0, 0);
 const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:1', `DTSTART:${utc(new Date(Date.now() - 60000))}`, `DTEND:${utc(night)}`, 'SUMMARY:測試會議', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-const fake = createServer((q, r) => { q.resume(); if (q.url.endsWith('.ics')) return r.end(ics); r.end(JSON.stringify(q.url.endsWith('/models') ? { data: [{ id: 'stand-in' }] } : { choices: [{ message: { content: JSON.stringify(answer) } }] })); });
+const fake = createServer((q, r) => { q.resume(); if (q.url.endsWith('.ics')) return r.end(ics); if (q.url.endsWith('/models')) return r.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); setTimeout(() => r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] })), 2500); }); // slow enough to see it type
 await new Promise(r => fake.listen(0, '127.0.0.1', r));
 const baseUrl = real ?? `http://127.0.0.1:${fake.address().port}/v1`;
 
-writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '2d', walk: false }));
+writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '2d', walk: false, hobbies: false }));
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const child = spawn(exe ?? createRequire(import.meta.url)('electron'), [...(exe ? [] : [path.resolve(import.meta.dirname, '..')]), ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'inherit' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -76,8 +76,12 @@ try {
   // talk
   await p.run(`${$('#text')}.focus()`);
   await p.type('明天下午三點要給王經理報價，這個很重要，還有官網首頁的圖要換，另外要買貓砂'); await p.key('Enter', 13);
+  const desk = ink => pet.run(`(d => d.childNodes.length > 0 && !!d.querySelector('[data-ink]') === ${ink})(document.querySelector('[data-part=propFront]'))`);
+  if (!real) await until('等回答時打字', () => desk(false), 8000);
   await until('三件代辦', () => p.run(`document.querySelectorAll('.todo-row').length === 3 && !${$('#send')}.disabled`), 40000);
   await until('嘟嚕的回覆', () => p.run(`${$('.msg.pet')}.textContent.includes('記下 3 件')`));
+  await until('記好後寫字', () => desk(true), 4000);
+  await until('寫完收起來', () => pet.run(`!document.querySelector('[data-part=propFront]').childNodes.length`), 9000);
   await p.shot('list.png');
 
   // rename by clicking the title, then tick, then undo
@@ -151,6 +155,7 @@ try {
   await card.run(`${$('.glance-row .go')}.click()`);
   await until('專注計時', () => card.run(`!${$('#focus')}.hidden && ${$('#focus')}.textContent.includes('專注中')`));
   await until('頭上的分鐘', () => pet.run(`document.querySelector('#badge.calm')?.textContent.includes('25')`));
+  await until('坐著時分鐘貼著頭', () => pet.run(`(() => { const n = document.querySelector('#badge').getBoundingClientRect(), h = document.querySelector('[data-part=body]').getBoundingClientRect(), y = n.y + n.height / 2 - h.y; return y > 0 && y < h.height * 0.35 && n.x + n.width / 2 < h.right; })()`));
   await card.shot('focus.png'); await sleep(600); await pet.shot('focus-pet.png');
   await card.run(`${$('#focus button')}.click()`);
   await until('結束專注', () => card.run(`${$('#focus')}.hidden`));

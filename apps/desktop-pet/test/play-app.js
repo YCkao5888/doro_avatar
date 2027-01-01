@@ -10,7 +10,7 @@ const path = require('path');
 const out = process.argv.find(a => a.endsWith('.png'));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'doro-play-app-'));
 app.setPath('userData', profile);
-fs.writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '2d', walk: false, size: 0.8 }));
+fs.writeFileSync(path.join(profile, 'pet-settings.json'), JSON.stringify({ mode: '2d', walk: false, hobbies: false, size: 0.8 }));
 let template = [];
 const build = Menu.buildFromTemplate; Menu.buildFromTemplate = t => { template = t; return build.call(Menu, t); };
 const wait = ms => new Promise(r => setTimeout(r, ms));

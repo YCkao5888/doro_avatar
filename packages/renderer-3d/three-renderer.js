@@ -18,7 +18,7 @@ import { handsAt, feetAt, riseOf, passengerPalette } from '../core/scene.js';
 import { propModel } from './prop-mesh.js';
 import { FrameLoop } from '../core/frame-loop.js';
 import {
-  bodyLayout, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
+  bodyLayout, MARK_THETA, surfacePoint, surfaceNormal, surfaceAt, bodyWidth, bodyDepth, NECK_YN,
   gillProfile, gillFingers, armProfile, tailRings, solveArm, effectAnchor, GLASSES_X, SPOTS, SHINE, TOES, TILT_PIVOT, footLean, headScale, headSink, HOLD_MIN, HAT_SWAY, HAT_PIVOT, itemSway, smoothstep,
 } from '../core/body-shape.js';
 
@@ -725,7 +725,7 @@ export class ThreeRenderer {
     for (const [id, act] of Object.entries(av.character.actions)) {
       if (act.prop) continue; // both hands are on the prop, the items put away
       const low = airRoom(act, 0, -Infinity); let top = 0; // highest point apart from the jump itself
-      for (let i = 0; i < 12; i++) for (const yaw of act.move ? [-WALK_YAW, WALK_YAW] : [0]) {
+      for (let i = 0; i < 12; i++) for (const yaw of act.move && !act.prop ? [-WALK_YAW, WALK_YAW] : [0]) {
         const P = samplePose(act, i / 12 * act.duration);
         this._placeBody(P, P.y * low, P.squash > 1 ? 1 + (P.squash - 1) * low : P.squash, yaw);
         this.parts.root.updateMatrixWorld(true);
@@ -1259,6 +1259,24 @@ export class ThreeRenderer {
     for (const r of this.riders) { r.renderer._yaw = -S.twist * dir * (this.host ? 1 : Math.abs(course) / (S.yaw * DEG || 1)); r.renderer.frame(now); }
   }
 
+  /** Page position of the upper right edge of the head as drawn right now, whichever way it is turned; null when not shown. */
+  headEdge() {
+    const c = this.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); if (!this.parts?.tilt || !c.width) return null;
+    let best = null;
+    for (let i = 0; i < 24; i++) {
+      v.set(...surfacePoint(this.L, MARK_THETA, i / 12 * Math.PI)).applyMatrix4(this.parts.tilt.matrixWorld).project(this.camera);
+      if (!best || v.x > best[0]) best = [v.x, v.y];
+    }
+    return [c.x + (best[0] + 1) / 2 * c.width, c.y + (1 - best[1]) / 2 * c.height];
+  }
+
+  /** On a vehicle: page px of one unit of the way (the wheels turn for it) and how far it reaches to a side; else null. */
+  rideSpan() {
+    const S = this._scene, h = this.container.clientHeight; if (!S?.side || !this._view || !h) return null;
+    const px = h / (2 * Math.tan(this.camera.fov * DEG / 2) * this._view.pos.z), [k, dx] = this._fit || [1, 0], unit = px * this.avatar.body.scale * S.size * k * Math.sin(S.yaw * DEG);
+    return { unit, half: (Math.max(-S.def.box[0], S.def.box[1]) / U + 0.35) * unit + Math.abs(dx) * px };
+  }
+
   /** Size and sideways shift that keep prop and character inside the canvas; asked once per action and size. */
   _fitRig() {
     const av = this.avatar, S = this._scene, key = `${av.actionStartedAt},${av.facing}`;
@@ -1313,7 +1331,7 @@ export class ThreeRenderer {
     const S = this.animator.scene;
     if (S?.def !== this._sceneDef) this._setScene(S);
     if (S) this._scene = S;
-    const wantYaw = av.character.actions[av.action]?.move ? av.facing * WALK_YAW : S ? av.facing * (S.yaw - S.twist) : 0;
+    const act = av.character.actions[av.action], wantYaw = act?.move && !act.prop ? av.facing * WALK_YAW : S ? av.facing * (S.yaw - S.twist) : 0;
     if (!this.host) this._yaw += (wantYaw - this._yaw) * follow(0.12); // passengers are turned with the vehicle
     this._placeBody(P, y, sy, this._yaw);
     // a lifted foot also moves forward, so it stays visible under the belly

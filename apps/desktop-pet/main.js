@@ -6,7 +6,7 @@ const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, dialog, se
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN, BUBBLE } = require('./lib.js');
+const { startServer, clampToDisplays, walkStep, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, STAGE, MARGIN, BUBBLE } = require('./lib.js');
 const { createPlay } = require('./play.js');
 const { createAssistantHost } = require('./assistant-host.js');
 
@@ -183,6 +183,7 @@ function buildMenu() {
       })),
     },
     { label: '會走動', type: 'checkbox', checked: settings.walk, click: i => { settings.walk = i.checked; save(); send({ type: 'walk', enabled: i.checked }); } },
+    { label: '自己找事做', toolTip: '平常偶爾騎車、打字、寫字', type: 'checkbox', checked: settings.hobbies, click: i => { settings.hobbies = i.checked; save(); send({ type: 'hobbies', enabled: i.checked }); } },
     { label: '看著滑鼠', type: 'checkbox', checked: settings.gaze, click: i => { settings.gaze = i.checked; save(); updateGaze(); } },
     {
       label: `滑鼠完全穿透（只能從${MAC ? '選單列' : '系統匣'}操作）`, type: 'checkbox', checked: settings.passThrough,
@@ -223,7 +224,7 @@ function stopDrag() { clearInterval(dragTimer); dragTimer = null; updateGaze(); 
 function setupIPC() {
   const trusted = e => !!win && e.senderFrame === win.webContents.mainFrame && e.senderFrame.origin === origin;
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (trusted(e)) fn(...a); });
-  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, snapshot: settings.snapshot, stage: STAGE, margin: MARGIN, below: BUBBLE.below } : null));
+  ipcMain.handle('pet:settings', e => (trusted(e) ? { mode: settings.mode, size: settings.size, walk: settings.walk, hobbies: settings.hobbies, snapshot: settings.snapshot, stage: STAGE, margin: MARGIN, below: BUBBLE.below } : null));
   on('pet:save-snapshot', snap => { const s = cleanSnapshot(snap); if (s) { settings.snapshot = s; save(); } });
   on('pet:body', raw => {
     const body = cleanBody(raw);
@@ -232,11 +233,11 @@ function setupIPC() {
     if (!dragTimer) moveTo(...clamp(settings.x, settings.y));
   });
   on('pet:set-ignore', ignore => win.setIgnoreMouseEvents(settings.passThrough || !!ignore, { forward: true }));
-  on('pet:walk-by', dx => {
+  on('pet:walk-by', (dx, reach) => {
     if (dragTimer || play.moving || !Number.isFinite(dx) || Math.abs(dx) > 200) return;
-    const x = settings.x + dx, to = clamp(x, settings.y);
-    moveTo(...to);
-    if (to[0] !== Math.round(x)) send({ type: 'edge', dir: Math.sign(dx) });
+    const to = walkStep(settings.x, settings.y, dx, settings.size, settings.body, reach, screen.getAllDisplays().map(d => d.workArea));
+    moveTo(to.x, to.y);
+    if (to.edge) send({ type: 'edge', dir: Math.sign(dx) });
   });
   on('pet:stop-play', () => play.stop());
   const fromThing = (ch, fn) => ipcMain.on(ch, (e, a) => { if (foodWin && e.senderFrame === foodWin.webContents.mainFrame && e.senderFrame.origin === origin) fn(a); });

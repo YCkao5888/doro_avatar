@@ -89,8 +89,17 @@
       { "action": "zoneOut", "weight": 2 },
       { "action": "headache", "weight": 1, "say": "嗯……我剛剛要做什麼？" },
       { "action": "sit", "weight": 1 },
-      { "action": "dance", "weight": 1, "expression": "happy" }
+      { "action": "dance", "weight": 1, "expression": "happy" },
+      { "action": "type", "weight": 0.5, "forMs": [12000, 20000] },
+      { "action": "write", "weight": 0.5, "forMs": [12000, 20000] }
     ],
+    "rides": {
+      "chance": 0.25, "forMs": [4000, 8000],
+      "actions": [
+        { "action": "rideBike", "weight": 6 }, { "action": "rideEbike", "weight": 4 },
+        { "action": "rideEbikeDuo", "weight": 1 }, { "action": "rideQuad", "weight": 1 }
+      ]
+    },
     "pokeReactions": [
       { "action": "jump", "expression": "surprised", "say": "嚇我一跳！" },
       { "action": "happyBounce", "expression": "happy", "say": "嘿嘿～" },

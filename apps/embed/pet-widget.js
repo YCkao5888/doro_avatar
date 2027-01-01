@@ -3,7 +3,7 @@
 //   <script type="module" src="https://YOUR_HOST/apps/embed/pet-widget.js"
 //           data-size="160" data-mode="2d" data-side="right"></script>
 //
-// Optional attributes: data-character (URL of character.json), data-walk="false",
+// Optional attributes: data-character (URL of character.json), data-walk="false", data-hobbies="false" (does not ride, type or write by itself),
 // data-greeting="text". For data-mode="3d" the page also needs an import map for
 // "three" (see apps/embed/demo.html); without it the pet falls back to 2D.
 //
@@ -32,16 +32,17 @@ export async function mountPet(opts = {}) {
   av.applySnapshot(loadSnapshot(av.character.id));
 
   // walking: body radius on screen ~ size * 0.2px
-  let walkDir = 0, walkSpeed = 0, last = performance.now(), raf;
+  let walkDir = 0, walkSpeed = 0, last = performance.now(), raf, ride = null; // ride: on a vehicle, moves as fast as the wheels turn
   const brain = new PetBrain(av, {
-    canWalk: opts.walk !== 'false' && opts.walk !== false,
-    onWalkStart: (dir, speed) => { walkDir = dir; walkSpeed = speed * size * 0.2; },
-    onWalkEnd: () => { walkDir = 0; },
+    canWalk: opts.walk !== 'false' && opts.walk !== false, hobbies: opts.hobbies !== 'false' && opts.hobbies !== false,
+    onWalkStart: (dir, speed, riding) => { walkDir = dir; walkSpeed = speed * size * 0.2; ride = riding ? ride || { speed, from: performance.now() + 300 } : null; },
+    onWalkEnd: () => { walkDir = 0; ride = null; },
   });
   const tick = now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (walkDir) {
-      x += walkDir * walkSpeed * dt;
+    if (ride && !ride.px && now > ride.from) ride.px = view.renderer?.rideSpan?.()?.unit;
+    if (walkDir && (!ride || ride.px)) {
+      x += walkDir * (ride ? ride.speed * ride.px : walkSpeed) * dt;
       const max = window.innerWidth - size;
       if (x < 0 || x > max) { x = Math.max(0, Math.min(max, x)); brain.bounce(); }
       place();

@@ -228,6 +228,9 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     onMood(work ? 'cheer' : 'remind', line);
     notify('嘟嚕', line);
   }
+  /** Something was written down by hand. A note is saved again and again while it is being typed. */
+  let notedAt = 0;
+  const noted = () => { const t = Date.now(); if (t - notedAt < 20000 || t < quiet) return; notedAt = t; onMood('noted'); };
   const loop = setInterval(() => { checkFocus(); checkReminders(); badge(); if (!timer.working) { daily(); lookBack(); } }, 5000);
   const calendarTimer = setInterval(refreshCalendar, 10 * 60000);
   refreshCalendar();
@@ -243,7 +246,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
   handle('dispatch', ops => {
     const list = [ops].flat();
     try { todo.store.dispatch(list); } catch (e) { return e.message; }
-    if (list.some(o => o?.type === 'done' && o.done)) onMood('cheer');
+    if (list.some(o => o?.type === 'done' && o.done)) onMood('cheer'); else if (list.some(o => o?.type === 'add')) noted();
     return null;
   });
   handle('undo', () => { todo.store.undo(); });
@@ -256,7 +259,7 @@ async function createAssistantHost({ root, origin, dir, icon, anchor, onMood, on
     return r;
   });
   const attempt = fn => { try { fn(); return null; } catch (e) { return e.message; } };
-  handle('put-note', (id, t) => attempt(() => notes.put(id, t)));
+  handle('put-note', (id, t) => { const e = attempt(() => notes.put(id, t)); if (!e && String(t ?? '').trim()) noted(); return e; });
   handle('remove-note', id => notes.remove(id));
   handle('restore-note', () => notes.restore());
   handle('open-panel', () => open());

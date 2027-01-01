@@ -35,11 +35,13 @@ export class PetBrain {
   /**
    * @param {Avatar} avatar
    * @param {object} opts
-   * @param {(dir:number, speed:number)=>void} [opts.onWalkStart]  called when walking starts (dir ±1, speed in body radii / s)
+   * @param {(dir:number, speed:number, riding:boolean)=>void} [opts.onWalkStart]  called when walking starts (dir ±1, speed in body radii / s);
+   *   riding: on a vehicle, whose wheels turn at that speed (see rideSpan() of the renderers)
    * @param {()=>void} [opts.onWalkEnd]
    * @param {boolean} [opts.canWalk=true]
+   * @param {boolean} [opts.hobbies=true]  now and then rides, types or writes by itself
    */
-  constructor(avatar, { onWalkStart, onWalkEnd, canWalk = true } = {}) {
+  constructor(avatar, { onWalkStart, onWalkEnd, canWalk = true, hobbies = true } = {}) {
     this.avatar = avatar;
     this.cfg = {
       sleepAfterMs: 60000, idleEveryMs: [4000, 9000],
@@ -47,7 +49,8 @@ export class PetBrain {
       pokeReactions: [{ action: 'jump', expression: 'surprised' }],
       lines: [], ...avatar.character.behavior,
     };
-    this.onWalkStart = onWalkStart; this.onWalkEnd = onWalkEnd; this.canWalk = canWalk;
+    this.onWalkStart = onWalkStart; this.onWalkEnd = onWalkEnd; this.canWalk = canWalk; this.hobbies = hobbies;
+    this.own = null; // what it does for a while by itself: { action, timer }; anything else ends it
     this.lastInteraction = performance.now();
     this.asleep = false;
     this.quiet = false; // true: stays in place, says nothing by itself and does not fall asleep
@@ -59,7 +62,7 @@ export class PetBrain {
   }
 
   start() { this._loop(); }
-  stop() { clearTimeout(this._t); this._endWalk(); }
+  stop() { clearTimeout(this._t); this._endOwn(); this._endWalk(); }
 
   _loop() {
     clearTimeout(this._t);
@@ -70,6 +73,7 @@ export class PetBrain {
     if (this.busy || this.eating || this.holding || this.travelling) return;
     if (this.following) { this.lastInteraction = performance.now(); if (this.avatar.action === 'idle') this.avatar.play('sit'); return; }
     if (this.quiet) { this.lastInteraction = performance.now(); return; }
+    if (this.own) return; // no interaction either: it still falls asleep in time
     const av = this.avatar;
     if (!this.asleep && performance.now() - this.lastInteraction > this.cfg.sleepAfterMs && av.character.actions.sleep) {
       this.asleep = true;
@@ -80,7 +84,7 @@ export class PetBrain {
     if (this.asleep) return;
     const doing = av.character.actions[av.action]; // asked to ride or write: not over after a few seconds
     if (doing?.stay && performance.now() - av.actionStartedAt < doing.stay * 1000) { this.lastInteraction = performance.now(); return; }
-    let choice = weighted(this.cfg.idleActions);
+    let choice = weighted(this.cfg.idleActions.filter(c => this.hobbies || !av.character.actions[c.action]?.prop));
     if (choice.action === 'walk' && !this.canWalk) choice = { action: 'idle' };
     this._endWalk();
     if (choice.expression) av.setExpression(choice.expression, { duration: 3000 });
@@ -89,13 +93,29 @@ export class PetBrain {
     if (choice.action === 'walk') {
       const dir = Math.random() < 0.5 ? -1 : 1;
       av.setFacing(dir);
-      av.play('walk');
+      const { chance = 0, forMs = [4000, 8000], actions = [] } = (this.hobbies && this.cfg.rides) || {}, rides = actions.filter(r => av.character.actions[r.action]?.move);
+      const ride = rides.length && Math.random() < chance ? weighted(rides).action : null;
       this.walking = true;
-      this.onWalkStart?.(dir, av.character.actions.walk?.move ?? 0.8);
-      this._walkT = setTimeout(() => { this._endWalk(); av.play('idle'); }, rand(...(choice.walkMs || [1500, 3500])));
-    } else {
-      av.play(choice.action);
-    }
+      if (ride) this._begin(ride, rand(...forMs)); else av.play('walk');
+      this.onWalkStart?.(dir, this._speed, !!ride);
+      if (!ride) this._walkT = setTimeout(() => { this._endWalk(); av.play('idle'); }, rand(...(choice.walkMs || [1500, 3500])));
+    } else if (choice.forMs) this._begin(choice.action, rand(...choice.forMs));
+    else av.play(choice.action);
+  }
+
+  get _speed() { return this.avatar.character.actions[this.avatar.action]?.move ?? 0.8; }
+
+  _begin(action, ms) { this._endOwn(); this.avatar.play(action, { loop: true }); this.own = { action, timer: setTimeout(() => this._endOwn(), ms) }; }
+  _endOwn() {
+    const { own, avatar: av } = this; if (!own) return;
+    clearTimeout(own.timer); this.own = null; this._endWalk();
+    if (av.action === own.action) av.play(this._rest);
+  }
+  /** Keeps it busy with an action for a while, until something else happens. False when it has better things to do. */
+  occupy(action, ms) {
+    if (this.quiet || this.busy || this.mouthful || this.travelling || this.following || !this.avatar.character.actions[action]) return false;
+    this.wake(); this._endWalk(); this._begin(action, ms);
+    return true;
   }
 
   _endWalk() {
@@ -200,11 +220,11 @@ export class PetBrain {
   bounce() {
     if (!this.walking) return;
     this.avatar.setFacing(-this.avatar.facing);
-    this.onWalkStart?.(this.avatar.facing, this.avatar.character.actions.walk?.move ?? 0.8);
+    this.onWalkStart?.(this.avatar.facing, this._speed, !!this.own);
   }
 
   wake() {
-    this.lastInteraction = performance.now();
+    this.lastInteraction = performance.now(); this._endOwn();
     if (this.asleep) { this.asleep = false; this.avatar.play('idle'); return true; }
     return false;
   }

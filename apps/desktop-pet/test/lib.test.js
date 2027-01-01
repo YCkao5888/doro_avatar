@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const Module = require('module');
 const { spawn } = require('child_process');
-const { resolvePublic, startServer, clampToDisplays, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, bodyRect, besideGap, goalBeside, throwSpeed, rollBall, MARGIN, BUBBLE } = require('../lib.js');
+const { resolvePublic, startServer, clampToDisplays, walkStep, cleanSnapshot, cleanSettings, cleanBody, cleanOldUnpacks, isLoginItemOn, windowRect, bodyRect, besideGap, goalBeside, throwSpeed, rollBall, MARGIN, BUBBLE } = require('../lib.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
@@ -140,7 +140,7 @@ test('every file of the main process can be parsed', () => { // a mistake there 
 });
 
 test('settings and snapshots are sanitized', () => {
-  assert.deepStrictEqual(cleanSettings('junk'), { mode: '2d', size: 1, walk: true, gaze: true, passThrough: false, x: null, y: null, body: cleanBody(null), snapshot: null });
+  assert.deepStrictEqual(cleanSettings('junk'), { mode: '2d', size: 1, walk: true, hobbies: true, gaze: true, passThrough: false, x: null, y: null, body: cleanBody(null), snapshot: null });
   assert.strictEqual(cleanSettings({ size: 99 }).size, 2.5);
   assert.strictEqual(cleanSnapshot({ hello: 1 }), null);
   const s = cleanSnapshot({ character: 'doro', body: { scale: 1, bad: 'x' }, palette: { primary: '#fff3de', eye: '"/><script>' }, features: { mud: false }, equipment: { head: null }, itemParams: {}, expression: 'happy' });
@@ -154,4 +154,16 @@ test('launch at login state', () => {
   assert.strictEqual(isLoginItemOn({ openAtLogin: false, launchItems: [{ ...item, name: 'Other' }] }, 'DoroPet'), false);
   assert.strictEqual(isLoginItemOn({ openAtLogin: false, launchItems: [] }, 'DoroPet'), false);
   assert.strictEqual(isLoginItemOn({ openAtLogin: true }, null), true); // macOS
+});
+
+test('a vehicle stops with its front at the edge and is not pushed when it turns round', () => {
+  const body = { left: 0.1, right: 0.9, top: 0.4, bottom: 0.96 }, A = [{ x: 0, y: 0, width: 1920, height: 1040 }], wide = { left: -0.2, right: 1.2 }, W = 220;
+  const go = (x, dx, reach) => { const r = walkStep(x, 500, dx, 1, body, reach, A); return [r.x, r.edge]; };
+  assert.deepStrictEqual(go(500, -5, wide), [495, false]);
+  assert.deepStrictEqual(go(46, -5, wide), [44, true]); // 0.2 of the stage is in front
+  assert.deepStrictEqual(go(10, -5, wide), [10, true]); // got on too near to the edge: no jump
+  assert.deepStrictEqual(go(10, 5, wide), [15, false]);
+  assert.deepStrictEqual(go(1920 - W * 1.2 - 2, 5, wide), [1920 - W * 1.2, true]);
+  assert.deepStrictEqual(go(-20, -5), [-22, true]); // on foot
+  assert.deepStrictEqual(go(-20, -5, { left: NaN, right: 1 }), [-22, true]);
 });

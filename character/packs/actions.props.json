@@ -65,7 +65,7 @@
     ]
   },
   "rideBike": {
-    "name":"騎腳踏車","duration":1,"loop":true,"look":false,"stay":60,"prop":"bike","turns":[1,1.5],
+    "name":"騎腳踏車","duration":1.6,"loop":true,"look":false,"stay":60,"prop":"bike","turns":[1,1.098],"move":2.5,
     "keys": [
       {"t":0,"tilt":-3,"squash":1,"gill":-0.2,"tail":-6},
       {"t":0.25,"squash":1.012},
@@ -75,7 +75,7 @@
     ]
   },
   "rideEbike": {
-    "name":"騎電動腳踏車","duration":1.5,"loop":true,"look":false,"stay":60,"prop":"ebike","turns":[1,3],
+    "name":"騎電動腳踏車","duration":1.8,"loop":true,"look":false,"stay":60,"prop":"ebike","turns":[1,1.637],"move":3.2,
     "keys": [
       {"t":0,"tilt":-1.4,"squash":1,"gill":-0.2,"tail":-6},
       {"t":0.25,"squash":1.012},
@@ -85,7 +85,7 @@
     ]
   },
   "rideEbikeDuo": {
-    "name":"騎雙人電動腳踏車","duration":1.5,"loop":true,"look":false,"stay":60,"prop":"ebikeDuo","turns":[1,2.8],
+    "name":"騎雙人電動腳踏車","duration":1.8,"loop":true,"look":false,"stay":60,"prop":"ebikeDuo","turns":[1,1.535],"move":3.0,
     "keys": [
       {"t":0,"tilt":-1.4,"squash":1,"gill":-0.2,"tail":-6},
       {"t":0.25,"squash":1.012},
@@ -95,7 +95,7 @@
     ]
   },
   "rideQuad": {
-    "name":"騎遮陽四輪車","duration":1.6,"loop":true,"look":false,"stay":60,"prop":"quad","turns":[1,2.4],
+    "name":"騎遮陽四輪車","duration":2,"loop":true,"look":false,"stay":60,"prop":"quad","turns":[1,1.384],"move":2.0,
     "keys": [
       {"t":0,"tilt":-1.2,"squash":1,"gill":-0.2,"tail":-6},
       {"t":0.25,"squash":1.012},

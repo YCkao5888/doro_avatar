@@ -6,6 +6,7 @@ import { PetBrain, StrokeSensor } from '../../packages/core/behavior.js';
 import { SLOTS, SLOT_LABELS } from '../../packages/core/character.js';
 import { bodyLayout, gillFingers } from '../../packages/core/body-shape.js';
 import { U } from '../../packages/core/face.js';
+import { sceneOf } from '../../packages/core/scene.js';
 
 const host = window.petHost || {
   settings: async () => ({ mode: new URLSearchParams(location.search).get('mode') || '2d', size: 1 }),
@@ -33,18 +34,24 @@ const C = av.character;
 
 // ---------- walking ----------
 let walkDir = 0, walkSpeed = 0, last = 0, carry = 0, raf = 0;
+let ride = null; // on a vehicle: { speed, from: when it sets off, px: page px per unit, reach: share of the stage }
 const brain = new PetBrain(av, {
-  canWalk: settings.walk !== false,
-  onWalkStart: (dir, speed) => { walkDir = dir; walkSpeed = speed * 45; carry = 0; last = performance.now(); raf ||= requestAnimationFrame(tick); },
-  onWalkEnd: () => { walkDir = 0; },
+  canWalk: settings.walk !== false, hobbies: settings.hobbies !== false,
+  onWalkStart: (dir, speed, riding) => { ride = riding ? ride || { speed, from: performance.now() + 300 } : null; walkDir = dir; walkSpeed = speed * 45; carry = 0; last = performance.now(); raf ||= requestAnimationFrame(tick); },
+  onWalkEnd: () => { walkDir = 0; ride = null; },
 });
 function tick(now) {
   raf = 0;
   if (!walkDir) return; // nothing to do until the next walk
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-  carry += walkDir * walkSpeed * size * dt;
+  if (ride && !ride.px) {
+    const span = now > ride.from && view.renderer?.rideSpan?.();
+    if (!span) { raf = requestAnimationFrame(tick); return; } // it gets on first
+    const half = span.half / box.getBoundingClientRect().width; ride.px = span.unit; ride.reach = { left: 0.5 - half, right: 0.5 + half };
+  }
+  carry += walkDir * (ride ? ride.speed * ride.px : walkSpeed * size) * dt;
   const step = Math.trunc(carry);
-  if (step) { host.walkBy(step); carry -= step; }
+  if (step) { host.walkBy(step, ride?.reach); carry -= step; }
   raf = requestAnimationFrame(tick);
 }
 brain.start();
@@ -118,30 +125,40 @@ function measureBody() {
   const [l, t] = at(-half, top), [r, b] = at(half, 0), lim = v => Math.max(0, Math.min(1, v));
   body = { left: lim((l - st.x) / st.width), right: lim((r - st.x) / st.width), top: lim((t - st.y) / st.height), bottom: lim((b - st.y) / st.height) };
   host.setBody(body);
-  placeBadge();
+  followHead(); // the 3D loop starts later than the page
 }
-/** A number at the top of the head, given by the shell. */
-const badge = document.getElementById('badge');
+/** A number on the edge of the head, given by the shell. It follows the head: sitting and sleeping are lower, a vehicle is higher. */
+const badge = document.getElementById('badge'); badge.style.visibility = 'hidden'; // until its place is known
 function placeBadge() {
-  const st = box.getBoundingClientRect(), mid = (body.left + body.right) / 2;
-  badge.style.left = st.x + st.width * (mid + (body.right - mid) * 0.55) + 'px'; badge.style.top = st.y + st.height * (body.top + 0.03) + 'px';
+  const at = !badge.hidden && view.renderer?.headEdge?.(); if (!at) return;
+  badge.style.left = at[0].toFixed(1) + 'px'; badge.style.top = at[1].toFixed(1) + 'px'; badge.style.visibility = '';
 }
-placeBadge();
+const followHead = () => { if (view.renderer?.loop) view.renderer.loop.after = placeBadge; placeBadge(); };
+followHead();
 let bodyTimer;
 const measureSoon = () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(measureBody, 1500); }; // the 3D camera eases to its new place first
 
+/** px by which a desk or a vehicle lifts the head, or a roof goes above it. */
+function raised(st) {
+  const S = sceneOf(C, av.action, av.body); if (!S) return 0;
+  const { top } = bodyLayout(av.body), up = S.def.roof ? Math.max(S.lift, S.def.box[2] * S.size / U - top) : S.lift;
+  return up / top * (body.bottom - body.top) * st.height;
+}
+
 // ---------- speech bubble: stay on the screen when the pet is near an edge ----------
-av.addEventListener('speech', () => {
+function placeSpeech() {
   const el = view.speech, st = box.getBoundingClientRect(), pad = 6;
   // over the head, which a held item may push aside; higher above a hat
-  const dx = ((body.left + body.right) / 2 - 0.5) * st.width, dy = (body.top - 0.07 - (av.equipment.head ? 0.12 : 0) - 0.22) * st.height;
+  const dx = ((body.left + body.right) / 2 - 0.5) * st.width, dy = (body.top - 0.07 - (av.equipment.head ? 0.12 : 0) - 0.22) * st.height - raised(st);
   const half = el.offsetWidth / 2 + pad, center = screenX + st.x + st.width / 2, top = st.y + st.height * 0.22 + dy - el.offsetHeight;
   el.style.marginLeft = Math.max(screen.availLeft + half, Math.min(screen.availLeft + screen.availWidth - half, center + dx)) - center + 'px';
   // no room above on this screen: under the feet; if there is no room at all, over the face rather than cut off
   const under = below > el.offsetHeight + 12 && screenY + top < screen.availTop + pad;
   el.classList.toggle('below', under);
   el.style.marginTop = (under ? (body.bottom - 0.22) * st.height + 14 : Math.max(0, screen.availTop + pad - screenY - top, 2 - top) + dy) + 'px';
-});
+}
+av.addEventListener('speech', placeSpeech);
+av.addEventListener('action', placeSpeech); // it may sit higher now
 
 // ---------- looking at the mouse: main.js polls it, except while asleep ----------
 let asleep = false;
@@ -192,7 +209,8 @@ measureSoon();
 
 // How the pet shows the moods it is told about. It does not know what they are about.
 const MOODS = {
-  think: { expression: 'confused', ms: 60000 },
+  think: { expression: 'confused', ms: 60000, own: 'type', after: 1000 }, // answered at once: no desk for a blink
+  noted: { expression: 'happy', own: 'write', ownMs: 4500, action: 'nod' }, // the action when it cannot sit down for it
   calm: {},
   happy: { expression: 'happy', action: 'nod' },
   cheer: { expression: 'starry', action: 'cheer' },
@@ -200,20 +218,23 @@ const MOODS = {
   tell: { ms: 7000 },
   remind: { expression: 'surprised', action: 'wave', ms: 8000 },
 };
+let moodTimer;
 function showMood({ mood, say }) {
   const m = MOODS[mood];
   if (!m) return;
+  clearTimeout(moodTimer);
+  const busy = m.own && (m.after ? (moodTimer = setTimeout(() => brain.occupy(m.own, m.ms), m.after)) : brain.occupy(m.own, m.ownMs));
   av.setExpression(m.expression ?? av.expression, m.expression ? { duration: m.ms ?? 3000 } : undefined);
-  if (m.action) av.play(m.action);
+  if (m.action && !busy) av.play(m.action);
   if (say) av.say(say, Math.max(m.ms ?? 0, 6000));
 }
 
 host.onCommand(async cmd => {
   if (cmd.type === 'edge') { if (cmd.dir === walkDir) brain.bounce(); return; } // ignore edges reported before we already turned
   if (cmd.type === 'look') { if (cmd.at) view.lookAt(...cmd.at); else view.lookAt(null); return; }
-  if (cmd.type === 'size') { size = cmd.size; placeStage(); placeBadge(); return; }
+  if (cmd.type === 'size') { size = cmd.size; placeStage(); return; }
   if (cmd.type === 'visible') { view.setPaused(!cmd.on); if (cmd.on) brain.start(); else brain.stop(); return; } // nothing runs while hidden
-  if (cmd.type === 'badge') { badge.hidden = !cmd.text; badge.textContent = cmd.text; badge.classList.toggle('calm', !!cmd.calm); return; }
+  if (cmd.type === 'badge') { badge.hidden = !cmd.text; badge.textContent = cmd.text; badge.classList.toggle('calm', !!cmd.calm); placeBadge(); return; }
   if (cmd.type === 'follow') {
     brain.following = cmd.on; brain.wake();
     if (cmd.on) av.say('要去哪裡？我跟著你'); else if (av.action === 'sit' && !brain.quiet) av.play('idle');
@@ -239,8 +260,9 @@ host.onCommand(async cmd => {
     case 'action': brain._endWalk(); av.play(cmd.id); break; // or the end of the walk would end it
     case 'equip': av.equip(cmd.slot, cmd.id); break;
     case 'theme': if (C.themes[cmd.id]) av.setPalette(themeColors(cmd.id)); break;
-    case 'mode': await view.setMode(cmd.mode); sendMenuModel(); measureSoon(); break;
+    case 'mode': await view.setMode(cmd.mode); followHead(); sendMenuModel(); measureSoon(); break;
     case 'walk': brain.canWalk = cmd.enabled; break;
+    case 'hobbies': brain.hobbies = cmd.enabled; break;
     case 'snapshot': av.applySnapshot(cmd.snapshot); break;
     case 'talk': {
       const lines = C.behavior.lines || [];

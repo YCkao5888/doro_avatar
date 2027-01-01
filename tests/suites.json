@@ -9,7 +9,7 @@
       "covers": ["apps/desktop-pet", "packages", "character"] },
     { "id": "bubble", "name": "泡泡在各種大小、位置都完整", "kind": "回歸", "when": "改到泡泡、視窗大小或說的話變長", "cwd": "apps/desktop-pet", "run": ["npm run smoke:bubble"], "timeout": 240,
       "covers": ["apps/desktop-pet", "packages/core", "packages/ui", "packages/renderer-2d", "packages/renderer-3d", "character"] },
-    { "id": "play", "name": "跟隨、餵食、丟球、摸頭（假的滑鼠座標）", "kind": "整合", "when": "改到互動、走動或外殼", "cwd": "apps/desktop-pet", "run": ["npm run smoke:play"], "timeout": 300,
+    { "id": "play", "name": "跟隨、餵食、丟球、摸頭（假的滑鼠座標）、自己騎車", "kind": "整合", "when": "改到互動、走動或外殼", "cwd": "apps/desktop-pet", "run": ["npm run smoke:play"], "timeout": 300,
       "covers": ["apps/desktop-pet", "packages/core", "packages/ui", "packages/renderer-2d", "character"] },
     { "id": "web", "name": "網站小幫手與嵌入寵物（真的 Edge）", "kind": "整合", "when": "改到嵌入、介面、2D 繪製、角色狀態或走跑指的動作", "cwd": ".", "run": ["node tests/assistant-widget-browser.mjs"], "timeout": 900,
       "covers": ["apps/embed", "packages/core", "packages/ui", "packages/renderer-2d", "character", "tools/package-assistant.mjs", "tests/assistant-widget-browser.mjs"] },

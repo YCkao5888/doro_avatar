@@ -40,7 +40,7 @@
 ```
 
 - `t` 是 0–1 的進度；每個參數各自在有定義的影格之間平滑插值，不必每格都寫。
-- `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒），有寫的動作在 3D 會轉向前進的方向。
+- `loop`: 循環；`repeat`: 非循環時重複次數；`expression`: 播放時強制表情；`move`: 走路速度（身體半徑／秒），有寫的動作在 3D 會轉向前進的方向（車子除外，它有自己的角度）。
 - 姿勢參數：`x, y, squash, tilt, turn, pitch, lean, spin, pointL, pointR, aim, armL, armR, legL, legR, tail, gill, holdL, holdR, sway`（說明見 `animation.js` 開頭）。
 - `holdL` / `holdR`（0–1，預設 0）：把手貼到頭側。位置由 `core/body-shape.js` 依身形計算，任何胖瘦、手長都會貼住且不遮眼；該手拿著物品時自動忽略。
 - `lean`：往面對的方向前傾（2D 傾斜、3D 前彎），走路或跑步用這個，不要用 `tilt`。
@@ -76,7 +76,7 @@
 
 - 零件 `type`：`line`、`shape`、`wheel`、`crank`、`group`（`at`、`rot`，`"on": "handR"` 跟著手）、`keys`、`ink`（逐漸寫出的字）、`bar`（只有 3D）。
 - 每個零件都可以寫 `layer`（`back` 身體後、`front` 身體前、`top` 手前面）、`only`（`2d` 或 `3d`）、`w`（可寫多個，各畫一份）、`outline`。`rise`、`grip` 是高度：路徑上高於它的點會跟著棚子或車把升降。
-- 動作欄位：`turns: [踏板, 輪子]` 是一輪動作轉幾圈，要整數才接得起來；`stay` 是桌寵選了之後至少做幾秒。
+- 動作欄位：`turns: [踏板, 輪子]` 是一輪動作轉幾圈，會一直累加，不必是整數；`move` 是前進速度，要和輪子一致才不像打滑：`輪子圈數 × 2π × 輪子半徑(px) ÷ 50 ÷ duration`（有測試檢查）；`stay` 是桌寵選了之後至少做幾秒。
 - 姿勢參數：`handLX`、`handLY`、`handRX`、`handRY` 是手離開 `hands` 位置的距離（px，y 向下），`handLZ`、`handRZ` 是沿桌面往觀眾的距離，`ink`（0–行數）是寫到哪裡。`prop`、`lift`、`reachL`、`reachR`、`pedal`、`roll` 由程式算，不用寫。
 
 ## 新增裝備
@@ -162,13 +162,14 @@
 ## 個性（桌寵／平台寵物行為）
 
 `character.json` 的 `behavior`：
-- `idleActions`: 閒置時隨機挑選（`weight` 權重、`say` 台詞、`walkMs` 走路時間）
+- `idleActions`: 閒置時隨機挑選（`weight` 權重、`say` 台詞、`walkMs` 走路時間、`forMs` 做多久，用在打字這類會持續的動作）
+- `rides`: 要走動時改成騎車：`chance` 機率、`forMs` 騎多久、`actions` 可選的車與權重。動作要有 `move`
 - `pokeReactions`: 被點擊時的反應
 - `sleepAfterMs`: 多久沒互動會睡著
 - `lines`: 隨機台詞
 - `strokeLines`: 被摸頭時說的話
 
-程式要帶著牠移動時用 `PetBrain` 的 `go(方向)`、`arrive()`；摸頭用 `StrokeSensor` 判斷、`stroke()` 反應。例子見 `apps/desktop-pet/pet.js` 與 `index.html`。
+程式要帶著牠移動時用 `PetBrain` 的 `go(方向)`、`arrive()`；摸頭用 `StrokeSensor` 判斷、`stroke()` 反應；`occupy(動作, 毫秒)` 讓牠忙一陣子，任何互動都會中斷。`hobbies: false` 關掉自己打字、寫字與騎車（嵌入寵物是 `data-hobbies="false"`）。例子見 `apps/desktop-pet/pet.js` 與 `index.html`。
 
 ## 看板劇本
 

@@ -78,4 +78,30 @@ test('every food can be eaten: drawn in 2D and 3D', () => {
   assert.ok(food.length >= 3);
   for (const [id, i] of food) assert.ok(i.slots.includes('mouth') && i.svg && i.mesh?.length && i.food.say?.length, id);
 });
+const always = (v, f) => { const r = Math.random; Math.random = () => v; try { return f(); } finally { Math.random = r; } };
+test('rides now and then instead of walking, and only when it may', () => {
+  const starts = [], { av } = pet(), brain = new PetBrain(av, { onWalkStart: (...a) => starts.push(a), onWalkEnd: () => starts.push('end') });
+  brain.cfg = { ...brain.cfg, idleActions: [{ action: 'walk' }] };
+  always(0.1, () => brain._tick()); assert.equal(av.action, 'rideBike'); assert.deepEqual(starts, [[-1, av.character.actions.rideBike.move, true]]);
+  brain._tick(); assert.equal(av.action, 'rideBike', '不被下一步打斷'); brain.bounce(); assert.equal(av.facing, 1); assert.equal(starts.at(-1)[2], true);
+  brain.wake(); assert.equal(av.action, 'idle'); assert.equal(starts.at(-1), 'end'); assert.equal(brain.own, null);
+  always(0.9, () => brain._tick()); assert.equal(av.action, 'walk', '多半還是用走的');
+  brain._endWalk(); brain.hobbies = false; always(0.1, () => brain._tick()); assert.equal(av.action, 'walk');
+  brain.hobbies = true; brain.canWalk = false; av.play('idle'); brain._endWalk(); always(0.1, () => brain._tick()); assert.equal(av.action, 'idle'); brain.stop();
+});
+test('a hobby does not keep it awake, and every touch ends it', () => {
+  const { av, brain } = pet(), before = JSON.stringify(av.snapshot());
+  brain.cfg = { ...brain.cfg, idleActions: [{ action: 'type', forMs: [9000, 9000] }, { action: 'idle', weight: 0 }] };
+  brain.lastInteraction = performance.now() - 50000; const since = brain.lastInteraction;
+  brain._tick(); assert.equal(av.action, 'type'); brain._tick(); assert.equal(brain.lastInteraction, since);
+  brain._endOwn(); brain.lastInteraction = -1e9; brain._tick(); assert.equal(av.action, 'sleep'); brain.wake();
+  for (const touch of ['poke', 'dragStart', 'stroke', 'stop']) { brain.busy = false; brain._tick(); assert.equal(av.action, 'type'); brain[touch](); assert.equal(brain.own, null, touch); assert.notEqual(av.action, 'type', touch); }
+  brain.busy = false; brain.hobbies = false; brain._tick(); assert.equal(av.action, 'idle'); assert.equal(JSON.stringify(av.snapshot()), before); brain.stop();
+});
+test('writes something down when told, but not while it has to be quiet or is on its way', async () => {
+  const { av, brain } = pet();
+  assert.equal(brain.occupy('write', 30), true); assert.equal(av.action, 'write'); await new Promise(r => setTimeout(r, 60)); assert.equal(av.action, 'idle');
+  for (const k of ['quiet', 'following', 'travelling', 'busy']) { brain[k] = true; assert.equal(brain.occupy('write', 30), false, k); brain[k] = false; }
+  assert.equal(brain.occupy('nothing', 30), false); brain.stop();
+});
 setTimeout(() => process.exit(), 4000).unref();

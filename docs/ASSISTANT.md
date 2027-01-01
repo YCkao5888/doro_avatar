@@ -126,7 +126,7 @@ apps/desktop-pet/card.*、panel.*        小卡、大視窗
 
 規則：
 
-1. 本體不出現代辦的字眼。功能只回報心情（`happy`、`cheer`、`confused`、`remind`、`tell`）、要說的話與頭上的數字，由 `apps/desktop-pet/pet.js` 的 `MOODS` 決定表情和動作。
+1. 本體不出現代辦的字眼。功能只回報心情（`happy`、`cheer`、`confused`、`remind`、`tell`、`think` 正在想、`noted` 記好了）、要說的話與頭上的數字，由 `apps/desktop-pet/pet.js` 的 `MOODS` 決定表情和動作。
 2. 功能之間不互相引用。
 3. 模型只能提出指令，由功能檢查後執行；一句話的所有更動是一個復原步驟。回報給使用者的結果由程式產生。
 

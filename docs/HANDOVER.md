@@ -2,7 +2,7 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.17.1
+- 版本：0.18.0
 - 更新日期：2027-01-01
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
@@ -20,6 +20,7 @@
 | 給網站用的小幫手 | `apps/embed/assistant-widget.js`；打包在 `tools/package-assistant.mjs`。介面 v1 的名稱與意義不能改，只能加選用的功能；不要加入任何網站專屬的內容 | [ASSISTANT-WIDGET.md](ASSISTANT-WIDGET.md) |
 | 行事曆來源 | `apps/desktop-pet/calendar-source.js` | ASSISTANT.md |
 | 跟隨、餵食、丟球的走位 | `apps/desktop-pet/play.js`、`lib.js` 的 `goalBeside`、`rollBall`；反應在 `packages/core/behavior.js`。網頁版在 `assistant-widget.js` 與 `packages/core/ball.js`，球的算法要和 `lib.js` 相同（有測試比對） | [DESKTOP-PET.md](DESKTOP-PET.md) |
+| 自己找事做：打字、寫字、騎車的時機 | `character.json` 的 `behavior`（頻率）、`packages/core/behavior.js` 的 `own` 與 `occupy()`；移動在 `pet.js` 的 `tick()` 與 `lib.js` 的 `walkStep` | EXTENDING.md 的「個性」 |
 | 食物、玩具 | `character/packs/equipment.food.json`、`equipment.toys.json` | EXTENDING.md |
 | 視窗、快捷鍵、通知、存檔 | `apps/desktop-pet/assistant-host.js`、`main.js` | [DESKTOP-PET.md](DESKTOP-PET.md) |
 
@@ -95,6 +96,11 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 - **說話框的位置**：小幫手量的是畫出來的輪廓（`svg-renderer.js` 的 `extent()`），不是容器。放上面還是下面看站定時的頭頂（`rest`），否則跳動時會來回換邊。
 - **指物的手臂**：角度與長度在 `packages/core/body-shape.js` 的 `solveArm`，目標方向在 `animation.js` 的 `Aim`。`shoulder()` 刻意用靜止時的肩膀位置；用會跟著動作起伏的位置，牠站定後會一直抖。
 - **動作的道具**：手腳的位置只在 `scene.js` 算，兩個 renderer 共用。改車把或桌子後要看最胖最矮、最瘦最高的身形：車把（`grip`）跟著肩膀，桌子（`push`）讓開肚子，遮陽棚（`rise`）讓開帽子。乘客是另一個 renderer 畫的，沒有自己的車，所以道具的程式都要先看是不是乘客（`host`）。視角要一致：桌面上的東西平放（`flat`、`tip`），騎車時 2D 的身體也轉成斜側面（`svg-renderer.js` 的 `SIDE`），遠側的手腳畫在身體和車架後面。改完要放大逐格看，縮圖看不出手臂穿模。
+- **自己做的動作（`own`）**：不算互動，所以照樣 60 秒後睡著；任何指令都先 `wake()`，它會把車子和桌子收起來。新的指令不要繞過 `wake()`。
+- **騎車的速度與寬度**：由 renderer 的 `rideSpan()` 量實際畫出來的大小，因為雙人車會縮小。上車後 0.3 秒才量、才出發；太早量會拿到縮放途中的數字。
+- **坐上桌子或車子時頭會變高**：說話框在 `action` 事件時重新擺放（`pet.js` 的 `raised()`），只在說話時擺會蓋到頭。
+- **頭上的數字**：每畫一格就照頭的輪廓重新擺（兩個 renderer 的 `headEdge()`，由 `FrameLoop` 的 `after` 呼叫）。3D 的迴圈比頁面晚開始，也會在切換 2D／3D 時換新，所以要用 `followHead()` 重新接上。
+- **測試要關掉 `hobbies`**：不然牠會在量位置時自己騎走。
 - **`smoke:bubble` 偶爾會隨機失敗一兩種**，每次是不同的情況（0.13.0 就有，四次中一次）。看起來是視窗大小還沒改完就量，還沒查證（B-06）。再跑一次會過就不是真的切到；同一種情況一直失敗才是。
 - **大型 iCal** 在主程序解析，計算途中要定期讓出（`breathe()`），不然嘟嚕會卡住。
 - **電腦很忙時，走位與畫面的測試會失敗**：處理器接近滿載時，瀏覽器測試出現過逾時與位置不對，單獨重跑就通過。先看負載，再判斷是不是真的壞了。

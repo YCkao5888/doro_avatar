@@ -16,6 +16,7 @@ export class FrameLoop {
         this._next = Math.max(this._next + step, now + step / 2); // keeps the average rate, never catches up in a burst
         this.frames++;
         this.draw(now);
+        this.after?.(); // for what has to follow the drawing
       }
       this._schedule();
     };
