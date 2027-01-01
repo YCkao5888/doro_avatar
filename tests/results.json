@@ -40,12 +40,11 @@
     "files": "560d7c62f8bac158"
   },
   "play": {
-    "result": "FAIL",
-    "why": "結束代碼 1",
-    "time": "2027-01-02T00:35:14",
+    "result": "PASS",
+    "time": "2027-01-02T00:40:14",
     "version": "0.18.1",
     "mode": "eco",
-    "seconds": 73,
+    "seconds": 104,
     "files": "a59fd878dd582a64"
   },
   "package": {
