@@ -32,6 +32,13 @@ test('hands and feet have a place for every body, below the eyes', () => {
     assert.equal(!!feet, !!S.def.crank);
   }
 });
+test('at a desk the arms come down in front of the body and never cross', () => {
+  for (const a of ['type', 'write']) for (const flat of [true, false]) for (let t = 0; t < 1; t += 0.02) {
+    const body = character.body, S = sceneOf(character, a, body), L = bodyLayout(body), h = handsAt(S, samplePose(actions[a], t * actions[a].duration, true), body, flat);
+    assert.ok(h.L[0] < h.R[0], `${a} ${t}: 手交叉`);
+    for (const k of ['R', 'L']) assert.ok(h[k][1] < S.lift + L.cy + L.shoulder[1], `${a} ${t}: 手要低於肩膀`);
+  }
+});
 test('the loops close and the wheels turn evenly', () => {
   for (const a of users) {
     const d = actions[a], from = samplePose(d, 0, true), end = samplePose(d, d.duration * 0.999999, true);

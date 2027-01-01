@@ -226,7 +226,7 @@ function holdContact(L, body) {
  * Returns values for the right side; mirror x and angle for the left:
  *   shoulder [x, y, z], angle (deg from hanging, outwards), lean (deg towards viewer), len
  */
-export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0, aim = 90, pointL = 0, pointR = 0, reachL = 0, reachR = 0, at } = {}) {
+export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch = 0, aim = 90, pointL = 0, pointR = 0, reachL = 0, reachR = 0, at, near } = {}) {
   const base = body.armLength, up = item?.orient === 'upright', point = side > 0 ? pointR : pointL;
   if (up) raise = lerp(raise, 100, point); // a sign or umbrella is held out, it does not aim
   let angle, len, lean;
@@ -246,8 +246,9 @@ export function solveArm(L, body, raise, hold, item, side = 1, { tilt = 0, pitch
   }
   const h = item ? 0 : clamp(hold || 0, 0, 1), c = L.contact, r = at ? clamp(side > 0 ? reachR : reachL, 0, 1) : 0;
   if (r > 0) { // however short the arm is: it is always long enough for its own prop
-    const to = at[side > 0 ? 'R' : 'L'], d = [side * to[0] - L.shoulder[0], to[1] - L.shoulder[1], to[2] - L.shoulder[2]], dist = Math.max(0.05, Math.hypot(...d));
-    return { angle: lerp(angle, Math.atan2(d[0], -d[1]) / RAD, r), lean: lerp(lean, Math.asin(d[2] / dist) / RAD, r), len: lerp(len, dist, r), shoulder: [...L.shoulder] };
+    const from = [L.shoulder[0] + (near?.[side > 0 ? 'R' : 'L'] || 0) * r, L.shoulder[1], L.shoulder[2]]; // 2D, turned to the side: the shoulder is elsewhere
+    const to = at[side > 0 ? 'R' : 'L'], d = [side * to[0] - from[0], to[1] - L.shoulder[1], to[2] - L.shoulder[2]], dist = Math.max(0.05, Math.hypot(...d));
+    return { angle: lerp(angle, Math.atan2(d[0], -d[1]) / RAD, r), lean: lerp(lean, Math.asin(d[2] / dist) / RAD, r), len: lerp(len, dist, r), shoulder: from };
   }
   return {
     angle: lerp(angle, c.angle, h), lean: lerp(lean, c.lean, h), len: lerp(len, c.len, h),

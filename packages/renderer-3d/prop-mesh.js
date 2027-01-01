@@ -42,7 +42,7 @@ export function propModel(def, kit, vars, rise = 0, grip = 0) {
         g.position.set(u(p.at[0]), -u(p.at[1]), 0);
         g.add(solid({ type: 'torus', args: [r, t, 12, 40], color: p.tire }), solid({ type: 'torus', args: [r - t - 0.01, 0.026, 8, 36], color: p.color }, 0));
         for (let i = 0; i < 4; i++) spin.add(solid({ type: 'cylinder', args: [0.017, 0.017, 2 * (r - t), 6], color: p.color, rot: [0, 0, i * 45] }, 0));
-        g.add(across(0, 0, -5, 5, 4, p.color, 0.022), spin); turning.push({ g: spin, by: 'roll' });
+        g.add(across(0, 0, -3.4, 3.4, 4, p.color, 0), spin); turning.push({ g: spin, by: 'roll' });
         return g;
       }); break;
       case 'crank': {

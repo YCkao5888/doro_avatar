@@ -13,20 +13,24 @@ export const scribble = (x0, x1, y) => {
 /** SVG of the parts in one layer: 'back' (behind the body), 'front', 'top' (in front of the hands). `outline`: color or null. */
 export function propSVG(def, layer, vars, outline, rise = 0, grip = 0) {
   const color = c => applyTemplate(c || '#cccccc', vars);
-  const draw = q => {
+  /** `flat`: lying on a desk and seen from above, further away = narrower. */
+  const lay = (x, y, k) => [x * (1 + 0.004 * y), y * k];
+  const laid = (d, k) => (k ? d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => lay(+x, +y, k).map(f).join()) : d);
+  const draw = (q, flat) => {
     if (q.only === '3d') return '';
     const p = fitted(q, rise, grip);
     const line = outline && p.outline !== 0, ink = w => (line ? `stroke="${outline}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"` : '');
-    const d = p.path;
+    const d = p.path && laid(p.path, flat);
     switch (p.type) {
       case 'line': return `${line ? `<path d="${d}" fill="none" ${ink(p.width + 4.6)}/>` : ''}<path d="${d}" fill="none" stroke="${color(p.color)}" stroke-width="${p.width}" stroke-linejoin="round" stroke-linecap="round"/>`;
       case 'shape': return `<path d="${d}" fill="${color(p.color)}" ${ink(2.6)}/>`;
-      case 'group': return `<g ${p.on ? `data-on="${p.on}"` : `transform="translate(${p.at})"`}>${p.parts.map(draw).join('')}</g>`;
+      case 'group': return `<g ${p.on ? `data-on="${p.on}"` : `transform="translate(${p.at})"`}>${p.parts.map(c => draw(c, p.rot ? def.flat : 0)).join('')}</g>`;
       case 'keys': {
         const [w, h] = p.size, x0 = p.at[0] - (p.cols * (w + p.gap) - p.gap) / 2, y0 = p.at[1] - (p.rows * (h + p.gap) - p.gap) / 2;
+        if (flat) return `<path d="${Array.from({ length: p.cols * p.rows }, (_, i) => { const x = x0 + i % p.cols * (w + p.gap), y = y0 + Math.floor(i / p.cols) * (h + p.gap); return `M ${[[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(c => lay(...c, flat).map(f)).join(' L ')} Z`; }).join(' ')}" fill="${color(p.color)}"/>`;
         return Array.from({ length: p.cols * p.rows }, (_, i) => `<rect x="${f(x0 + i % p.cols * (w + p.gap))}" y="${f(y0 + Math.floor(i / p.cols) * (h + p.gap))}" width="${w}" height="${h}" rx="1.2" fill="${color(p.color)}"/>`).join('');
       }
-      case 'ink': return p.lines.map(l => `<path data-ink d="${scribble(...l)}" pathLength="1" stroke-dasharray="0 2" fill="none" stroke="${color(p.color)}" stroke-width="1.8" stroke-linecap="butt"/>`).join('');
+      case 'ink': return p.lines.map(l => `<path data-ink d="${laid(scribble(...l), flat)}" pathLength="1" stroke-dasharray="0 2" fill="none" stroke="${color(p.color)}" stroke-width="1.8" stroke-linecap="butt"/>`).join('');
       case 'wheel': {
         const [x, y] = p.at, t = p.fat ? 8 : 5.5, r = p.r - t / 2, spokes = [0, 1, 2, 3].map(i => { const a = i * Math.PI / 4, c = f(Math.cos(a) * r), s = f(Math.sin(a) * r); return `M ${-c},${-s} L ${c},${s}`; }).join(' ');
         return `<g transform="translate(${x},${y})"><g data-turn="roll"><path d="${spokes}" stroke="${color(p.color)}" stroke-width="1.8"/></g>${line ? `<circle r="${r}" fill="none" stroke="${outline}" stroke-width="${t + 4.6}"/>` : ''}` +
@@ -40,5 +44,5 @@ export function propSVG(def, layer, vars, outline, rise = 0, grip = 0) {
       default: return '';
     }
   };
-  return def.parts.filter(p => (p.layer || 'back') === layer).map(draw).join('');
+  return def.parts.filter(p => (p.layer || 'back') === layer).map(p => draw(p)).join('');
 }

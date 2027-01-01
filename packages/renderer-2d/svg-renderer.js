@@ -39,6 +39,9 @@ export function layout2D(body) {
 /** Both sides of a [distance, radius] profile as one outline, along +y in SVG. */
 const profileOutline = pts => [...pts.map(([s, r]) => [-r, -s]), ...pts.slice(0, -1).reverse().map(([s, r]) => [r, -s])];
 /** Arm outline: filled shape, and the stroke that leaves the shoulder open. */
+/** On a vehicle the character is seen half from the side, like in 3D: how far things move over the body, in body radii. */
+const SIDE = { face: 0.24, belly: 0.22, near: -0.62, far: -0.12, gill: 0.22, hip: 0.06 };
+
 const armPaths = len => {
   const p = armProfile(len);
   return [smoothPath(profileOutline(p)), smoothPath(profileOutline(p.slice(6)))];
@@ -296,11 +299,11 @@ export class SvgRenderer {
 
     this.svg.innerHTML = `${defs}
       <g data-part="stage"><ellipse data-part="shadow"${this.host ? ' display="none"' : ''} cx="0" cy="0" rx="${f(L.rx * 1.0)}" ry="9" fill="${this.shadowColor || '#1d2a33'}" opacity="0.16"/>
-      <g data-part="root"><g data-part="tilt"><g data-part="propBack"></g>
+      <g data-part="root"><g data-part="tilt"><g data-part="farLeg"></g><g data-part="propBack"></g>
         <g transform="translate(0,${f(L.cy)})">${itemSvg('back')}</g>
-        ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g><g data-part="limbs"></g>
+        ${tail}${gill(-1)}${gill(1)}<g data-part="shins">${shin(-1)}${shin(1)}</g><g data-part="limbs"></g><g data-part="farArm"></g>
         <path transform="translate(0,${f(L.cy)})" d="${body}" fill="url(#${id}-skin)"/>
-        <g clip-path="url(#${id}-clip)">${chin}${belly}${spots}${shine}</g>
+        <g clip-path="url(#${id}-clip)">${chin}<g data-part="belly">${belly}</g>${spots}${shine}</g>
         <path data-part="body" transform="translate(0,${f(L.cy)})" d="${body}" fill="none" ${stroke(3)}/>
         <g data-part="tuft">${tuft}</g>
         <g data-part="feet">${foot(-1)}${foot(1)}</g>
@@ -351,7 +354,12 @@ export class SvgRenderer {
     const av = this.avatar, P_ = this.parts, line = av.features.outline ? av.palette.outline : null, rise = S ? riseOf(S, this._rest.top) : 0;
     for (const [k, layer] of [['propBack', 'back'], ['propFront', 'front'], ['propTop', 'top']]) P_[k].innerHTML = S ? propSVG(S.def, layer, av.palette, line, rise, S.grip) : '';
     for (const k of ['handLItem', 'handRItem']) if (P_[k]) P_[k].style.display = S ? 'none' : '';
+    P_.feet.append(P_.legR); P_.farLeg.textContent = '';
     P_.limbs.innerHTML = S?.def.crank ? ['L', 'R'].map(k => `<path data-limb="${k}" fill="none" stroke="${av.palette.outline}" stroke-width="${line ? 19 : 0}" stroke-linecap="round"/><path data-limb="${k}" fill="none" stroke="${shade(av.palette.primary, -0.06)}" stroke-width="13.4" stroke-linecap="round"/>`).join('') : '';
+    // the arm and the leg on the far side go behind the body and the frame
+    const far = !!S?.side;
+    if (far) { P_.farArm.append(P_.armR); if (S.def.crank) { P_.farLeg.append(...P_.limbs.querySelectorAll('[data-limb="R"]'), P_.legR); } }
+    else P_.propTop.before(P_.armR);
     this._turning = [...P_.propBack.querySelectorAll('[data-turn]')]; this._ink = [...P_.propFront.querySelectorAll('[data-ink]')]; // without those of the passengers
     this._fitKey = null;
     if (!S) { P_.stage.removeAttribute('transform'); return; }
@@ -401,19 +409,19 @@ export class SvgRenderer {
     }
     const feet = feetAt(S, P, body, true);
     if (feet) {
-      P_.limbs.setAttribute('transform', P_.feet.getAttribute('transform')); P_.limbs.setAttribute('opacity', f(w));
+      for (const g of [P_.limbs, P_.farLeg]) { g.setAttribute('transform', P_.feet.getAttribute('transform')); g.setAttribute('opacity', f(w)); }
       for (const [k, side] of [['R', 1], ['L', -1]]) {
         const foot = L.units.foot, dx = (feet[k][0] - side * foot.x) * w * U, dy = -((feet[k][1] - P.lift) / sy - foot.y) * w * U;
         P_['leg' + k].setAttribute('transform', `translate(${f(dx)},${f(dy)})`);
-        const hip = [side * 0.32 * L.units.rx * U, -(L.units.legH + 0.3) * U], end = [side * foot.x * U + dx, -foot.y * U + dy];
-        for (const el of P_.limbs.querySelectorAll(`[data-limb="${k}"]`)) el.setAttribute('d', `M ${hip.map(f)} Q ${f(end[0] + side * 5)},${f((hip[1] + end[1]) / 2)} ${end.map(f)}`);
+        const hip = [side * (S.side ? SIDE.hip : 0.32) * L.units.rx * U, -(L.units.legH + 0.3) * U], end = [side * foot.x * U + dx, -foot.y * U + dy];
+        for (const el of [...P_.limbs.children, ...P_.farLeg.children]) if (el.dataset.limb === k) el.setAttribute('d', `M ${hip.map(f)} Q ${f(Math.max(hip[0], end[0]) + (S.side ? 6 : side * 5))},${f((hip[1] + end[1]) / 2)} ${end.map(f)}`);
       }
     }
     // things that turn, and what has been written
     const deg = { pedal: P.pedal, roll: P.roll, level: -P.pedal };
     for (const el of this._turning) el.setAttribute('transform', `rotate(${f(deg[el.dataset.turn] % 360)})`);
     this._ink.forEach((el, i) => el.setAttribute('stroke-dasharray', `${f(Math.max(0, Math.min(1, P.ink - i)))} 2`));
-    return { ...P, at };
+    return { ...P, at, near: S.side ? { L: SIDE.near * L.units.rx, R: SIDE.far * L.units.rx } : null };
   }
 
   frame(now = performance.now()) {
@@ -455,11 +463,14 @@ export class SvgRenderer {
 
     const rot = (el, deg) => { if (el) el.setAttribute('transform', `rotate(${f(deg)},${el.dataset.pivot})`); };
     P_.headItem.setAttribute('transform', `rotate(${f(P.sway * HAT_SWAY)},0,${f(L.cy - HAT_PIVOT * L.ry)})`);
-    const gx = f(P.lookX * 2.5 * av.facing), gy = -P.lookY * 1.8; // 2D: the face slides over the head
-    P_.face.setAttribute('transform', `translate(${gx},${f(L.faceY + gy)})`);
-    for (const k of ['faceItem', 'mouthItem']) P_[k].setAttribute('transform', `translate(${gx},${f(gy)})`);
+    const half = S?.side ? P.prop : 0, turned = half ? ` scale(${f(1 - 0.08 * half)},1)` : '';
+    const gx = f(P.lookX * 2.5 * av.facing + SIDE.face * L.rx * half), gy = -P.lookY * 1.8; // 2D: the face slides over the head
+    P_.face.setAttribute('transform', `translate(${gx},${f(L.faceY + gy)})${turned}`);
+    for (const k of ['faceItem', 'mouthItem']) P_[k].setAttribute('transform', `translate(${gx},${f(gy)})${turned}`);
+    P_.belly.setAttribute('transform', `translate(${f(SIDE.belly * L.rx * half)},0)`);
     rot(P_.tail, P.tail);
     rot(P_.gillR, P.gill * 10);
+    if (half && P_.gillR) P_.gillR.setAttribute('transform', `translate(${f(-SIDE.gill * L.rx * half)},0) ${P_.gillR.getAttribute('transform')}`);
     rot(P_.gillL, -P.gill * 10);
     for (const k of ['L', 'R']) for (const el of [P_['leg' + k], P_['shin' + k]])
       el?.setAttribute('transform', `translate(0,${f(-Math.max(0, P['leg' + k]) * 0.35)})`);

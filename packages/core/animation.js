@@ -22,6 +22,7 @@
 // Only while an action brings a prop (core/scene.js):
 //   prop     0..1, how much of it is there (set by itself)      lift  height of the seat, units (set by itself)
 //   reachL/R 0..1, hand on its place on the prop (1 by itself)  handLX, handLY, handRX, handRY  px away from that place, y down
+//   handLZ, handRZ  px over the desk towards the viewer
 //   ink      lines written so far       pedal, roll  degrees of the crank and the wheels (from the action's "turns")
 //
 // gill, tail and sway also swing on springs, driven by the body's own movement,
@@ -32,7 +33,7 @@ import { sceneOf } from './scene.js';
 export const POSE_DEFAULTS = {
   x: 0, y: 0, squash: 1, tilt: 0, turn: 0, pitch: 0, lean: 0, spin: 0, pointL: 0, pointR: 0, aim: 90,
   armL: 0, armR: 0, legL: 0, legR: 0, tail: 0, gill: 0, holdL: 0, holdR: 0, sway: 0, lookX: 0, lookY: 0,
-  prop: 0, lift: 0, reachL: 0, reachR: 0, handLX: 0, handLY: 0, handRX: 0, handRY: 0, ink: 0, pedal: 0, roll: 0,
+  prop: 0, lift: 0, reachL: 0, reachR: 0, handLX: 0, handLY: 0, handRX: 0, handRY: 0, handLZ: 0, handRZ: 0, ink: 0, pedal: 0, roll: 0,
 };
 const PARAMS = Object.keys(POSE_DEFAULTS);
 

@@ -1,58 +1,58 @@
 {
   "web": {
     "result": "PASS",
-    "time": "2026-12-31T17:40:50",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:48:16",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 242,
-    "files": "1534cf2509f05b0c"
+    "seconds": 140,
+    "files": "e60853a5df2381a1"
   },
   "unit": {
     "result": "PASS",
-    "time": "2026-12-31T17:24:36",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:46:08",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 10,
-    "files": "6f728ee05e9f6daa"
+    "seconds": 4,
+    "files": "ed799865ed3a9e3d"
   },
   "assistant": {
     "result": "PASS",
-    "time": "2026-12-31T16:38:09",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:46:14",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 25,
-    "files": "b4ed2eb1f09b8e54"
+    "seconds": 22,
+    "files": "85b4526c8e82c89d"
   },
   "3d": {
     "result": "PASS",
-    "time": "2026-12-31T16:38:46",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:46:37",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 13,
-    "files": "04fb7c3329c0d422"
+    "seconds": 10,
+    "files": "8929de3bec98cbea"
   },
   "bubble": {
     "result": "PASS",
-    "time": "2026-12-31T16:39:01",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:46:49",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 38,
-    "files": "790735536dd4884f"
+    "seconds": 33,
+    "files": "1654403d18e14b98"
   },
   "play": {
     "result": "PASS",
-    "time": "2026-12-31T16:40:22",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:47:24",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 70,
-    "files": "a1a9c6a78b4536db"
+    "seconds": 49,
+    "files": "5f7362c799b12445"
   },
   "package": {
     "result": "PASS",
-    "time": "2026-12-31T16:45:18",
-    "version": "0.17.0",
+    "time": "2027-01-01T12:50:37",
+    "version": "0.17.1",
     "mode": "eco",
-    "seconds": 146,
-    "files": "b4ed2eb1f09b8e54"
+    "seconds": 45,
+    "files": "85b4526c8e82c89d"
   }
 }

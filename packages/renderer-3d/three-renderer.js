@@ -1204,7 +1204,7 @@ export class ThreeRenderer {
     this._dropScene(); this._scene = S; this._sceneDef = S?.def; this._fitKey = null;
     const av = this.avatar, p = av.palette, ol = av.features.outline ? p.outline : null;
     for (const k of ['limbL', 'limbR']) this.parts[k].visible = !!S?.def.crank;
-    if (!S) { this.rig.scale.setScalar(1); this.rig.position.set(0, 0, 0); return; }
+    if (!S) { this.rig.scale.setScalar(1); this.rig.position.set(0, 0, 0); this.rig.rotation.x = 0; return; }
     const kit = { build: pr => buildPrimitive(pr, p), outline: (m, w = LOOK.outline.item) => (ol && w ? addOutline(m, ol, w) : m) };
     const node = new THREE.Group(), side = new THREE.Group(), prop = propModel(S.def, kit, p, riseOf(S, this._bounds.max.y), S.grip);
     if (S.side) side.rotation.y = -Math.PI / 2;
@@ -1268,9 +1268,9 @@ export class ThreeRenderer {
         const { node } = this.prop, was = [node.rotation.y, node.scale.x, this._yaw], pts = [], box = new THREE.Box3(), v = new THREE.Vector3(), up = this.rig, s = av.body.scale;
         const corners = (b, m) => { for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z); if (m) v.applyMatrix4(m); pts.push(v.toArray()); } };
         node.rotation.y = av.facing * S.yaw * DEG; node.scale.setScalar(S.size * s); node.position.z = S.push / U * s;
-        up.scale.setScalar(1); up.position.set(0, 0, 0); up.updateMatrixWorld(true);
+        up.scale.setScalar(1); up.position.set(0, 0, 0); up.rotation.x = S.tip * DEG; up.updateMatrixWorld(true);
         node.traverse(m => { if (!m.isMesh || m.userData.outline) return; m.geometry.computeBoundingBox(); corners(m.geometry.boundingBox, m.matrixWorld); });
-        box.copy(this._bounds); for (const e of [box.min, box.max]) { e.y += S.lift; e.z = Math.max(-0.5, Math.min(0.5, e.z)); e.multiplyScalar(s); } corners(box);
+        box.copy(this._bounds); for (const e of [box.min, box.max]) { e.y += S.lift; e.z = Math.max(-0.5, Math.min(0.5, e.z)); e.multiplyScalar(s); } corners(box, up.matrixWorld);
         node.rotation.y = was[0]; node.scale.setScalar(was[1]);
         const { pos } = this._view, t = Math.tan(this.camera.fov * DEG / 2), { top = 0, side = 0 } = this.bleed.hold === false ? {} : this.bleed, n = Math.hypot(1, 0.12);
         const tx = t * this.camera.aspect * (1 + 2 * side) * 0.97, ty = t * (1 + 2 * top) * 0.96;
@@ -1324,7 +1324,7 @@ export class ThreeRenderer {
     if (Pt.gillL) Pt.gillL.rotation.z = P.gill * 10 * DEG;
 
     if (this.host) return;
-    if (S) { const [k, dx, dy] = this._fitRig(); this.rig.scale.setScalar(1 + (k - 1) * P.prop); this.rig.position.set(dx * P.prop, dy * P.prop, 0); }
+    if (S) { const [k, dx, dy] = this._fitRig(); this.rig.scale.setScalar(1 + (k - 1) * P.prop); this.rig.position.set(dx * P.prop, dy * P.prop, 0); this.rig.rotation.x = S.tip * DEG * P.prop; }
 
     const L = this.L;
     const D = LOOK.shadow, air = Math.max(0.15, 1 - y / 1.2);

@@ -69,6 +69,7 @@
 | `box` | `[左, 右, 高]`，取景用；放不下時整體縮小 |
 | `hands`、`hands3d` | 右手、左手的位置 `[x, y, w]`；3D 不同時才寫 `hands3d` |
 | `view: "side"`、`yaw`、`twist` | 車子畫側面；3D 轉向的角度，以及身體往觀眾轉回來的角度 |
+| `flat`、`tip` | 桌面用：2D 由上往下看時的壓扁比例；3D 整組往前傾的角度，讓桌面看得見。平放的零件放進 `"rot": 90` 的 `group`，兩邊共用 |
 | `seat`、`roof` | 坐墊高、棚子高；棚子會自動讓開頭和帽子 |
 | `crank` | 踏板 `{ at, r, apart }`：軸心、半徑、左右距離，腳會踩著它 |
 | `riders` | 乘客，各有 `at`、`scale`、`seat`、`hands`、`crank`、`delay`；配色自動選和騎的人不同的 |
@@ -76,7 +77,7 @@
 - 零件 `type`：`line`、`shape`、`wheel`、`crank`、`group`（`at`、`rot`，`"on": "handR"` 跟著手）、`keys`、`ink`（逐漸寫出的字）、`bar`（只有 3D）。
 - 每個零件都可以寫 `layer`（`back` 身體後、`front` 身體前、`top` 手前面）、`only`（`2d` 或 `3d`）、`w`（可寫多個，各畫一份）、`outline`。`rise`、`grip` 是高度：路徑上高於它的點會跟著棚子或車把升降。
 - 動作欄位：`turns: [踏板, 輪子]` 是一輪動作轉幾圈，要整數才接得起來；`stay` 是桌寵選了之後至少做幾秒。
-- 姿勢參數：`handLX`、`handLY`、`handRX`、`handRY` 是手離開 `hands` 位置的距離（px，y 向下），`ink`（0–行數）是寫到哪裡。`prop`、`lift`、`reachL`、`reachR`、`pedal`、`roll` 由程式算，不用寫。
+- 姿勢參數：`handLX`、`handLY`、`handRX`、`handRY` 是手離開 `hands` 位置的距離（px，y 向下），`handLZ`、`handRZ` 是沿桌面往觀眾的距離，`ink`（0–行數）是寫到哪裡。`prop`、`lift`、`reachL`、`reachR`、`pedal`、`roll` 由程式算，不用寫。
 
 ## 新增裝備
 

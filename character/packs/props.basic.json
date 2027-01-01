@@ -1,25 +1,31 @@
 {
   "keyboard": {
-    "name":"鍵盤","box":[-68,68,60],"hands":[[18,-39,70],[-18,-39,70]],
+    "name":"鍵盤","box":[-70,70,60],"seat":24,"flat":0.43,"tip":14,"hands":[[17,-33],[-17,-33]],"hands3d":[[17,-45,70],[-17,-45,70]],
     "parts": [
-      {"type":"line","path":"M -54,-14 L -56,-3","width":6,"color":"#B98352","layer":"front","w":[48,72]},
-      {"type":"line","path":"M 54,-14 L 56,-3","width":6,"color":"#B98352","layer":"front","w":[48,72]},
-      {"type":"shape","path":"M -62,-21 L 62,-21 Q 66,-21 66,-17 L 66,-16 Q 66,-12 62,-12 L -62,-12 Q -66,-12 -66,-16 L -66,-17 Q -66,-21 -62,-21 Z","color":"#D9A46C","depth":36,"layer":"front","w":60},
-      {"type":"group","at":[0,-31],"w":60,"rot":32,"layer":"front","parts":[{"type":"shape","path":"M -40,-14 L 40,-14 Q 44,-14 44,-10 L 44,9 Q 44,13 40,13 L -40,13 Q -44,13 -44,9 L -44,-10 Q -44,-14 -40,-14 Z","color":"#59626D","depth":6},{"type":"keys","at":[0,-4.5],"cols":10,"rows":3,"size":[6.4,4.3],"gap":1.7,"color":"#F4F1EA","w":4},{"type":"shape","path":"M -18.5,6 L 18.5,6 Q 20,6 20,7.5 L 20,9 Q 20,10.5 18.5,10.5 L -18.5,10.5 Q -20,10.5 -20,9 L -20,7.5 Q -20,6 -18.5,6 Z","color":"#F4F1EA","depth":3,"w":4,"outline":0}]}
+      {"type":"shape","path":"M -28,-17 L 28,-17 Q 36,-17 36,-9 L 36,-9 Q 36,-1 28,-1 L -28,-1 Q -36,-1 -36,-9 L -36,-9 Q -36,-17 -28,-17 Z","color":"#7FB7A6","depth":60},
+      {"type":"line","path":"M -52,-12 L -53,2","width":6,"color":"#B98352","layer":"front","only":"2d"},
+      {"type":"line","path":"M 52,-12 L 53,2","width":6,"color":"#B98352","layer":"front","only":"2d"},
+      {"type":"shape","path":"M -63,-17 L 63,-17 Q 67,-17 67,-13 L 67,-12 Q 67,-8 63,-8 L -63,-8 Q -67,-8 -67,-12 L -67,-13 Q -67,-17 -63,-17 Z","color":"#B98352","layer":"front","only":"2d"},
+      {"type":"line","path":"M -52,-17 L -53,-3","width":6,"color":"#B98352","only":"3d","w":[56,92]},
+      {"type":"line","path":"M 52,-17 L 53,-3","width":6,"color":"#B98352","only":"3d","w":[56,92]},
+      {"type":"group","at":[0,-24],"w":74,"rot":90,"layer":"front","parts":[{"type":"shape","path":"M -56,-25 L 56,-25 Q 62,-25 62,-19 L 62,19 Q 62,25 56,25 L -56,25 Q -62,25 -62,19 L -62,-19 Q -62,-25 -56,-25 Z","color":"#D9A46C","depth":5},{"type":"shape","path":"M -38,-17 L 38,-17 Q 42,-17 42,-13 L 42,13 Q 42,17 38,17 L -38,17 Q -42,17 -42,13 L -42,-13 Q -42,-17 -38,-17 Z","color":"#59626D","depth":4,"w":4},{"type":"keys","at":[0,-4.5],"cols":9,"rows":3,"size":[7,5.6],"gap":1.7,"color":"#F4F1EA","w":6.4},{"type":"shape","path":"M -18.5,8 L 18.5,8 Q 20,8 20,9.5 L 20,12.0 Q 20,13.5 18.5,13.5 L -18.5,13.5 Q -20,13.5 -20,12.0 L -20,9.5 Q -20,8 -18.5,8 Z","color":"#F4F1EA","depth":2.5,"w":6.4,"outline":0}]}
     ]
   },
   "paper": {
-    "name":"紙和筆","box":[-68,68,60],"hands":[[-20,-42,72],[-40,-29,70]],
+    "name":"紙和筆","box":[-70,70,60],"seat":24,"flat":0.43,"tip":14,"hands":[[-5,-31],[-20,-28]],"hands3d":[[-5,-37.5,68],[-20,-39,74]],
     "parts": [
-      {"type":"line","path":"M -54,-14 L -56,-3","width":6,"color":"#B98352","layer":"front","w":[48,72]},
-      {"type":"line","path":"M 54,-14 L 56,-3","width":6,"color":"#B98352","layer":"front","w":[48,72]},
-      {"type":"shape","path":"M -62,-21 L 62,-21 Q 66,-21 66,-17 L 66,-16 Q 66,-12 62,-12 L -62,-12 Q -66,-12 -66,-16 L -66,-17 Q -66,-21 -62,-21 Z","color":"#D9A46C","depth":36,"layer":"front","w":60},
-      {"type":"group","at":[0,-28],"w":60,"rot":36,"layer":"front","parts":[{"type":"shape","path":"M -37,-15 L 37,-15 Q 39,-15 39,-13 L 39,11 Q 39,13 37,13 L -37,13 Q -39,13 -39,11 L -39,-13 Q -39,-15 -37,-15 Z","color":"#FFFDF6","depth":3},{"type":"ink","lines":[[-28,28,-8],[-28,28,-1],[-28,28,6]],"color":"#4A5A78","w":3}]},
+      {"type":"shape","path":"M -28,-17 L 28,-17 Q 36,-17 36,-9 L 36,-9 Q 36,-1 28,-1 L -28,-1 Q -36,-1 -36,-9 L -36,-9 Q -36,-17 -28,-17 Z","color":"#7FB7A6","depth":60},
+      {"type":"line","path":"M -52,-12 L -53,2","width":6,"color":"#B98352","layer":"front","only":"2d"},
+      {"type":"line","path":"M 52,-12 L 53,2","width":6,"color":"#B98352","layer":"front","only":"2d"},
+      {"type":"shape","path":"M -63,-17 L 63,-17 Q 67,-17 67,-13 L 67,-12 Q 67,-8 63,-8 L -63,-8 Q -67,-8 -67,-12 L -67,-13 Q -67,-17 -63,-17 Z","color":"#B98352","layer":"front","only":"2d"},
+      {"type":"line","path":"M -52,-17 L -53,-3","width":6,"color":"#B98352","only":"3d","w":[56,92]},
+      {"type":"line","path":"M 52,-17 L 53,-3","width":6,"color":"#B98352","only":"3d","w":[56,92]},
+      {"type":"group","at":[0,-24],"w":74,"rot":90,"layer":"front","parts":[{"type":"shape","path":"M -56,-25 L 56,-25 Q 62,-25 62,-19 L 62,19 Q 62,25 56,25 L -56,25 Q -62,25 -62,19 L -62,-19 Q -62,-25 -56,-25 Z","color":"#D9A46C","depth":5},{"type":"shape","path":"M -20.5,-19 L 32.5,-19 Q 34,-19 34,-17.5 L 34,17.5 Q 34,19 32.5,19 L -20.5,19 Q -22,19 -22,17.5 L -22,-17.5 Q -22,-19 -20.5,-19 Z","color":"#FFFDF6","depth":1.6,"w":3.2},{"type":"ink","lines":[[-13,25,-11],[-13,25,-1],[-13,25,9]],"color":"#4A5A78","w":4.2}]},
       {"type":"group","at":[0,0],"on":"handR","w":6,"layer":"top","parts":[{"type":"line","path":"M -6,4 L 4,-13","width":4.4,"color":"#F2B33D"},{"type":"line","path":"M -8,7 L -6.4,4.6","width":2.4,"color":"#3A3F47","outline":0},{"type":"line","path":"M 4,-13 L 5.4,-15.4","width":4.4,"color":"#F2705A"}]}
     ]
   },
   "bike": {
-    "name":"腳踏車","view":"side","yaw":58,"twist":22,"seat":50,"box":[-94,98,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[62,-87],[-4,-83]],"hands3d":[[58,-88,25],[58,-88,-25]],
+    "name":"腳踏車","view":"side","yaw":72,"twist":36,"seat":50,"box":[-94,98,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[60,-89],[55,-87]],"hands3d":[[58,-88,25],[58,-88,-25]],
     "parts": [
       {"type":"wheel","at":[-60,-30],"r":29,"tire":"#3A3F47","color":"#D9DEE3"},
       {"type":"wheel","at":[64,-30],"r":29,"tire":"#3A3F47","color":"#D9DEE3"},
@@ -32,16 +38,14 @@
       {"type":"line","path":"M 46,-74 L 56,-86","width":4,"color":"#59626D","grip":80},
       {"type":"crank","color":"#59626D"},
       {"type":"shape","path":"M -24,-50 Q -22,-56 -6,-54 L 18,-54 Q 26,-53 22,-48 Q 0,-45 -20,-43 Q -26,-44 -24,-50 Z","color":"#6B4A3A","depth":26},
-      {"type":"line","path":"M -2,-84 Q 28,-96 56,-89 L 62,-87","width":4,"color":"#59626D","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M -6,-83 L 4,-86","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M 54,-89 L 65,-87","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
+      {"type":"line","path":"M 51,-87 L 69,-88","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-25,25],"r":2.2,"color":"#59626D","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[16,30],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-30,-16],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
     ]
   },
   "ebike": {
-    "name":"電動腳踏車","view":"side","yaw":58,"twist":22,"seat":50,"box":[-98,102,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[62,-87],[-4,-83]],"hands3d":[[58,-88,25],[58,-88,-25]],
+    "name":"電動腳踏車","view":"side","yaw":72,"twist":36,"seat":50,"box":[-98,102,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[60,-89],[55,-87]],"hands3d":[[58,-88,25],[58,-88,-25]],
     "parts": [
       {"type":"wheel","at":[-60,-30],"r":28,"tire":"#3A3F47","color":"#D9DEE3","fat":1},
       {"type":"wheel","at":[64,-30],"r":28,"tire":"#3A3F47","color":"#D9DEE3","fat":1},
@@ -63,16 +67,14 @@
       {"type":"shape","path":"M 58,-74 Q 58,-81 65,-81 L 69,-83 L 69,-65 L 65,-67 Q 58,-67 58,-74 Z","color":"#59626D","depth":11},
       {"type":"shape","path":"M 69,-83 Q 74,-74 69,-65 Z","color":"#FFE27A","depth":12},
       {"type":"shape","path":"M -24,-50 Q -22,-56 -6,-54 L 18,-54 Q 26,-53 22,-48 Q 0,-45 -20,-43 Q -26,-44 -24,-50 Z","color":"#6B4A3A","depth":26},
-      {"type":"line","path":"M -2,-84 Q 28,-96 56,-89 L 62,-87","width":4,"color":"#59626D","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M -6,-83 L 4,-86","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M 54,-89 L 65,-87","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
+      {"type":"line","path":"M 51,-87 L 69,-88","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-25,25],"r":2.2,"color":"#59626D","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[16,30],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-30,-16],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
     ]
   },
   "ebikeDuo": {
-    "name":"雙人電動腳踏車","view":"side","yaw":70,"twist":34,"seat":50,"box":[-282,102,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[62,-87],[-4,-83]],"hands3d":[[58,-88,25],[58,-88,-25]],
+    "name":"雙人電動腳踏車","view":"side","yaw":70,"twist":34,"seat":50,"box":[-282,102,60],"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[60,-89],[55,-87]],"hands3d":[[58,-88,25],[58,-88,-25]],
     "parts": [
       {"type":"wheel","at":[-216,-30],"r":28,"tire":"#3A3F47","color":"#D9DEE3","fat":1},
       {"type":"wheel","at":[64,-30],"r":28,"tire":"#3A3F47","color":"#D9DEE3","fat":1},
@@ -98,24 +100,20 @@
       {"type":"shape","path":"M -214,-50 Q -212,-56 -196,-54 L -172,-54 Q -164,-53 -168,-48 Q -190,-45 -210,-43 Q -216,-44 -214,-50 Z","color":"#6B4A3A","depth":26},
       {"type":"shape","path":"M -112,-62 L -82,-62 Q -79,-62 -79,-59 L -79,-58 Q -79,-55 -82,-55 L -112,-55 Q -115,-55 -115,-58 L -115,-59 Q -115,-62 -112,-62 Z","color":"#F2705A","depth":34},
       {"type":"shape","path":"M -118,-92 L -117,-92 Q -114,-92 -114,-89 L -114,-58 Q -114,-55 -117,-55 L -118,-55 Q -121,-55 -121,-58 L -121,-89 Q -121,-92 -118,-92 Z","color":"#F2705A","depth":34},
-      {"type":"line","path":"M -2,-84 Q 28,-96 56,-89 L 62,-87","width":4,"color":"#59626D","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M -6,-83 L 4,-86","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M 54,-89 L 65,-87","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
+      {"type":"line","path":"M 51,-87 L 69,-88","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-25,25],"r":2.2,"color":"#59626D","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[16,30],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
       {"type":"bar","at":[56,-87],"w":[-30,-16],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
     ],
     "riders": [
-      { "at":-190,"scale":0.94,"delay":0.12,"seat":50,"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[50,-83],[-4,-79]],"hands3d":[[52,-84,22],[52,-84,-22]], "parts": [
-        {"type":"line","path":"M -14,-80 Q 16,-92 44,-85 L 50,-83","width":4,"color":"#59626D","layer":"front","only":"2d","grip":1},
-        {"type":"line","path":"M -18,-79 L -8,-82","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
-        {"type":"line","path":"M 42,-85 L 53,-83","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
+      { "at":-190,"scale":0.94,"delay":0.12,"seat":50,"crank":{"at":[8,-26],"r":9,"apart":23},"hands":[[50,-85],[45,-83]],"hands3d":[[52,-84,22],[52,-84,-22]], "parts": [
+        {"type":"line","path":"M 39,-83 L 57,-84","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
         {"type":"bar","at":[50,-83],"w":[-22,22],"r":2.2,"color":"#59626D","only":"3d","grip":1},
         {"type":"bar","at":[50,-83],"w":[13,27],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
         {"type":"bar","at":[50,-83],"w":[-27,-13],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
       ] },
-      { "at":-97,"scale":0.6,"delay":0.3,"seat":62,"hands":[[26,-84],[-14,-81]],"hands3d":[[31,-84,13],[31,-84,-13]], "parts": [
-        {"type":"line","path":"M -18,-80 Q 6,-88 30,-84","width":5,"color":"#59626D","layer":"front","only":"2d"},
+      { "at":-97,"scale":0.6,"delay":0.3,"seat":62,"hands":[[29,-85],[26,-83]],"hands3d":[[31,-84,13],[31,-84,-13]], "parts": [
+        {"type":"line","path":"M 20,-82 L 30,-84","width":7,"color":"#59626D","layer":"front","only":"2d"},
         {"type":"bar","at":[29,-83],"w":[-13,13],"r":2.2,"color":"#59626D","only":"3d","grip":1},
         {"type":"bar","at":[29,-83],"w":[4,18],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
         {"type":"bar","at":[29,-83],"w":[-18,-4],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
@@ -123,7 +121,7 @@
     ]
   },
   "quad": {
-    "name":"遮陽四輪車","view":"side","yaw":66,"twist":30,"seat":46,"roof":188,"box":[-104,108,222],"crank":{"at":[26,-22],"r":7,"apart":23},"hands":[[54,-83],[-8,-80]],"hands3d":[[54,-84,22],[54,-84,-22]],
+    "name":"遮陽四輪車","view":"side","yaw":66,"twist":30,"seat":46,"roof":188,"box":[-104,108,222],"crank":{"at":[26,-22],"r":7,"apart":23},"hands":[[53,-85],[48,-83]],"hands3d":[[54,-84,22],[54,-84,-22]],
     "parts": [
       {"type":"wheel","at":[-56,-30],"r":23,"tire":"#3A3F47","color":"#D9DEE3","only":"2d"},
       {"type":"wheel","at":[84,-30],"r":23,"tire":"#3A3F47","color":"#D9DEE3","only":"2d"},
@@ -156,9 +154,7 @@
       {"type":"wheel","at":[-68,-24],"r":23,"tire":"#3A3F47","color":"#D9DEE3","w":[-56,56]},
       {"type":"wheel","at":[70,-24],"r":23,"tire":"#3A3F47","color":"#D9DEE3","w":[-56,56]},
       {"type":"crank","color":"#59626D"},
-      {"type":"line","path":"M -10,-80 Q 20,-92 48,-85 L 54,-83","width":4,"color":"#59626D","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M -14,-79 L -4,-82","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
-      {"type":"line","path":"M 46,-85 L 57,-83","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
+      {"type":"line","path":"M 43,-83 L 61,-84","width":8,"color":"#3A3F47","layer":"front","only":"2d","grip":1},
       {"type":"bar","at":[53,-83],"w":[-22,22],"r":2.2,"color":"#59626D","only":"3d","grip":1},
       {"type":"bar","at":[53,-83],"w":[13,27],"r":3.8,"color":"#3A3F47","only":"3d","grip":1},
       {"type":"bar","at":[53,-83],"w":[-27,-13],"r":3.8,"color":"#3A3F47","only":"3d","grip":1}
