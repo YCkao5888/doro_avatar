@@ -8,7 +8,7 @@ Avatar project: one original character (嘟嚕 Doro) rendered in 2D (SVG) and 3D
 
 - No build step, no npm for the web parts. Serve the repo root: `powershell -ExecutionPolicy Bypass -File serve.ps1` → http://localhost:5173/
 - The desktop pet (`apps/desktop-pet`, Electron) needs Node.js 22.12 or later: `npm.cmd ci`, `npm.cmd start`, `npm.cmd test`. The user's own pet may be running from `node_modules`: never stop it, and use `npm install` instead of `npm ci` while it runs.
-- Visual check without a browser tool: `powershell -File tools/screenshot.ps1 -Url "http://localhost:5173/apps/studio/?view=3d" -Out shot.png -Wait 25` (headless Edge driven over DevTools, SwiftShader WebGL, console messages printed). Plain `msedge --screenshot` ignores `--timeout` here and captures before WebGL is ready, and `--virtual-time-budget` hangs with the 3D renderer. Under software WebGL the 3D renderer picks `quality=low` automatically (no clearcoat/environment); `?quality=high|low` forces a mode. The studio accepts `?expr=&action=&equip=slot:id,...&say=&view=2d|3d|both` for screenshot setups.
+- Visual check without a browser tool: `node tools/screenshot.mjs "http://localhost:5173/apps/studio/?view=3d" shot.png --wait 8` (headless Edge driven over DevTools, console messages printed; `--soft` for software WebGL). Plain `msedge --screenshot` ignores `--timeout` here and captures before WebGL is ready, and `--virtual-time-budget` hangs with the 3D renderer. Under software WebGL the 3D renderer picks `quality=low` automatically (no clearcoat/environment); `?quality=high|low` forces a mode. The studio accepts `?expr=&action=&equip=slot:id,...&say=&view=2d|3d|both` for screenshot setups.
 
 ## Architecture rules
 

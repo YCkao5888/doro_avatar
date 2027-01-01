@@ -74,6 +74,7 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 
 ## 踩過的坑
 
+- **不要用 PowerShell 遙控瀏覽器**：防毒軟體（Kaspersky）會當成木馬刪掉，截圖用 `node tools/screenshot.mjs`。檔案無故消失時先看防毒紀錄。
 - **使用者的嘟嚕可能正開著**：它從 `node_modules` 執行，不要結束它，也不要在這時跑 `npm ci`（會刪到一半）；用 `npm install`。測試用獨立的設定資料夾，可以同時跑。
 - **開發版直接執行工作目錄的檔案**：改到一半時使用者若重開嘟嚕，會看到半成品的錯誤（0.4 開發途中發生過）。改主程序的檔案要一次改完，並馬上跑 `npm.cmd test`（會檢查語法）。
 - **隱藏的視窗每秒只收到一次滑鼠移動**：測試要在頁面裡 `dispatchEvent`，不要用 `sendInputEvent`。
