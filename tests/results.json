@@ -1,58 +1,59 @@
 {
   "web": {
     "result": "PASS",
-    "time": "2027-01-01T13:37:45",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:05:35",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 139,
-    "files": "267b006bddc0f883"
+    "seconds": 260,
+    "files": "1e84be580bd690db"
   },
   "unit": {
     "result": "PASS",
-    "time": "2027-01-01T13:34:43",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:33:21",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 4,
-    "files": "ce6b32934e60e505"
+    "seconds": 13,
+    "files": "0ceaa4598dcef930"
   },
   "assistant": {
     "result": "PASS",
-    "time": "2027-01-01T13:34:49",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:33:47",
+    "version": "0.18.1",
     "mode": "eco",
     "seconds": 29,
-    "files": "f828ec509313c641"
+    "files": "9d5f3c8f8b894a9c"
   },
   "3d": {
     "result": "PASS",
-    "time": "2027-01-01T13:35:19",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:34:18",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 10,
-    "files": "8c8465cde7c4a9dc"
+    "seconds": 12,
+    "files": "949727f0b4c63813"
   },
   "bubble": {
     "result": "PASS",
-    "time": "2027-01-01T13:35:31",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:34:32",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 38,
-    "files": "eb746068c04a6ad0"
+    "seconds": 39,
+    "files": "560d7c62f8bac158"
   },
   "play": {
-    "result": "PASS",
-    "time": "2027-01-01T13:36:11",
-    "version": "0.18.0",
+    "result": "FAIL",
+    "why": "結束代碼 1",
+    "time": "2027-01-02T00:35:14",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 92,
-    "files": "bab271fcd88f8086"
+    "seconds": 73,
+    "files": "a59fd878dd582a64"
   },
   "package": {
     "result": "PASS",
-    "time": "2027-01-01T13:40:05",
-    "version": "0.18.0",
+    "time": "2027-01-02T00:36:44",
+    "version": "0.18.1",
     "mode": "eco",
-    "seconds": 45,
-    "files": "f828ec509313c641"
+    "seconds": 68,
+    "files": "9d5f3c8f8b894a9c"
   }
 }

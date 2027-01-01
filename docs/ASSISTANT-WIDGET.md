@@ -167,6 +167,7 @@ node tools/package-assistant.mjs
 
 - 示範頁：`apps/embed/assistant-demo.html`，用 `serve.ps1` 開 http://localhost:5173/apps/embed/assistant-demo.html。
 - `node --test tests/assistant-widget.test.mjs`：套件內容、雜湊、匯入沒有副作用（包含在 `npm test`）。
-- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示與它的位置、深色、縮放、換裝與配色、餵食與丟球、走動指引、跑步與指物、移動容器與搬進對話框、拖移、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約兩分鐘。同時開兩個瀏覽器，電腦閒著時用 `JOBS=4` 比較快；太忙時會逾時。預設用 Edge，`BROWSER` 可換成其他 Chromium。
+- `node tests/assistant-widget-browser.mjs [截圖資料夾]`：把套件搬到獨立的靜態網站，用真的瀏覽器測點擊、觸控、鍵盤、狀態、提示與它的位置、深色、縮放、換裝與配色、餵食與丟球、走動指引、跑步與指物、移動容器與搬進對話框、拖移、反覆掛載與卸載、缺檔、網路請求，以及原有的嵌入寵物，約兩分鐘。同時開兩個瀏覽器，電腦閒著時用 `JOBS=4` 比較快；太忙時會逾時。預設用 Edge；`BROWSER=<firefox.exe 的路徑>` 用真的 Firefox 跑同一套，不用安裝別的東西；`BROWSER=webkit:<裝了 playwright-core 的資料夾>` 用 WebKit（Safari 的核心）。
+- 手機檢查頁：`apps/embed/phone-check.html`，用手機打開 https://yckao5888.github.io/doro_avatar/apps/embed/phone-check.html ，照指示點、滑、餵食、丟球、轉向，約兩分鐘，最後複製結果。不會傳送任何資料。上面的測試也會用模擬的觸控跑這一頁。
 
-還沒驗證：Firefox、Safari、實體手機、螢幕報讀軟體。
+驗證到哪裡見 [STATUS.md](STATUS.md) 的「實機驗證」。還沒驗證：真的 Safari、實體手機、螢幕報讀軟體。

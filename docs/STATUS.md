@@ -13,7 +13,7 @@
 | F-01 | 角色：表情、動作、裝備、配色（2D 與 3D） | `character/`、`packages/core`、`packages/renderer-2d`、`packages/renderer-3d` | 已實作 | 穩定 |
 | F-02 | 工作室、圖鑑、看板 | `apps/studio`、`apps/gallery`、`apps/kiosk` | 已實作 | 穩定 |
 | F-03 | 嵌入網站的寵物 | `apps/embed` | 已實作 | 在 Edge 測過 |
-| F-04 | 網站小幫手（介面 v1）：走動指引、縮放、換裝、餵食、丟球、深色說話框 | `apps/embed` | 已實作 | 在 Edge 測過；還沒接到真的網站，見 B-01、B-02 |
+| F-04 | 網站小幫手（介面 v1）：走動指引、縮放、換裝、餵食、丟球、深色說話框 | `apps/embed` | 已實作 | 在 Edge 與 Firefox 測過；還沒接到真的網站，見 B-01、B-02 |
 | F-05 | 代辦：一句話拆成多件、期限、提醒、重複、下班回顧 | `features/todo`、`packages/assistant` | 已實作 | Windows 實際使用過 |
 | F-06 | 筆記 | `features/notes` | 已實作 | Windows 實際使用過 |
 | F-07 | 專注計時 | `features/focus` | 已實作 | Windows 實際使用過 |
@@ -31,7 +31,7 @@
 | 編號 | 類型 | 優先 | 狀態 | 內容 | 影響範圍 | 驗收條件 |
 |---|---|---|---|---|---|---|
 | B-01 | 待確認 | 高 | 待確認 | 小幫手的使用範圍：LICENSE 不允許商用與對外架設，放進任何營運中的網站前，要先由著作權人書面同意 | F-04、LICENSE | 著作權人決定並寫進授權 |
-| B-02 | 測試 | 中 | 已規劃 | 小幫手在 Firefox、Safari、實體手機、報讀軟體上測試 | F-04 | 各平台能點擊、指路、關閉，結果記到下面的「實機驗證」 |
+| B-02 | 測試 | 中 | 開發中 | 小幫手在實體手機、真的 Safari、報讀軟體上測試。手機用[檢查頁](../apps/embed/phone-check.html)；Firefox 已測完 | F-04 | 各平台能點擊、指路、關閉，結果記到下面的「實機驗證」 |
 | B-03 | 測試 | 中 | 已規劃 | 用真正的 Google 私人 iCal 網址測試（要使用者自己的網址，不可寫進檔案） | F-09 | 今天的會議與空檔回答正確 |
 | B-04 | 測試 | 中 | 已規劃 | Windows 安裝版實際安裝、更新與移除 | F-11 | 三個動作都正常，個人資料還在 |
 | B-05 | 測試 | 中 | 暫緩 | 在真的 Mac 上確認，清單在 [DESKTOP-PET.md](DESKTOP-PET.md) 的「macOS」。使用者說要做時才開始 | F-12 | 清單逐項通過 |
@@ -76,7 +76,9 @@
 | Outlook 傳統版 | F-08 | PASS | 新版 Outlook 不支援 |
 | Google 私人 iCal 網址 | F-09 | NOT TESTED | 見 B-03 |
 | 小幫手在 Edge | F-04 | PASS | 自動測試 |
-| 小幫手在 Firefox、Safari、手機、報讀軟體 | F-04 | NOT TESTED | 見 B-02 |
+| 小幫手在 Firefox 162（Windows） | F-04 | PASS | 和 Edge 同一套測試，加上模擬的手機尺寸 |
+| 小幫手在 Safari | F-04 | PARTIAL | 只用 Safari 的核心 WebKit 在 Windows 上跑過同一套測試，不是真的 Safari；觸控拖曳是模擬的 |
+| 小幫手在實體手機、報讀軟體 | F-04 | NOT TESTED | 模擬的 360×640、320×568 觸控在 Edge、Firefox、WebKit 都通過；真的手機見 B-02 |
 | 效能 | F-01 | NOT TESTED | 有量測頁 `tests/visual/perf.html`，沒有訂標準 |
 
 ## 外部系統

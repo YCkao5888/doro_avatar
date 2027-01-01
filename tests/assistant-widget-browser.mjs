@@ -2,16 +2,18 @@
 // mouse, touch and key events. Then the older embed demo, which must work as before.
 //   node tests/assistant-widget-browser.mjs [folder for screenshots]
 // The groups run side by side, each in a browser of its own: two at a time, or JOBS=<number>. ONLY=<group> runs one of them.
-// Uses Microsoft Edge; BROWSER=<executable> picks another Chromium.
+// Uses Microsoft Edge; BROWSER=<executable> picks another Chromium, or Firefox (any path ending in firefox.exe or firefox).
+// BROWSER=webkit:<folder with playwright-core> runs the engine of Safari (see browsers.mjs).
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { connect, sleep, until } from '../apps/desktop-pet/test/release/cdp.mjs';
+import { firefox, webkit } from './browsers.mjs';
 import { packageAssistant } from '../tools/package-assistant.mjs';
 
-const GROUPS = ['start', 'states', 'near', 'look', 'play', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages'], only = process.env.ONLY;
+const GROUPS = ['start', 'states', 'near', 'look', 'play', 'lifecycle', 'walk', 'moved', 'point', 'calm', 'pages', 'phone'], only = process.env.ONLY;
 if (!only) {
   const runs = {}, queue = [...GROUPS], jobs = Number(process.env.JOBS) || 2;
   const run = g => new Promise(ok => {
@@ -52,9 +54,10 @@ const serve = (root, csp) => new Promise(ok => {
 const web = await serve(site, true), old = await serve(REPO, false), url = s => `http://127.0.0.1:${s.address().port}`;
 
 const profile = path.join(tmp, 'profile'), exe = process.env.BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const child = spawn(exe, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
+const other = exe.startsWith('webkit:') ? () => webkit(exe.slice(7)) : /firefox(\.exe)?$/i.test(exe) ? () => firefox(exe, profile) : null;
+let child = other ? null : spawn(exe, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
 
-setTimeout(() => { console.log(`失敗  ${only} 超過 180 秒沒有做完`); child.kill(); process.exit(1); }, 180000).unref(); // e.g. a goTo() that never answers
+setTimeout(() => { console.log(`失敗  ${only} 超過 180 秒沒有做完`); child?.kill(); process.exit(1); }, 180000).unref(); // e.g. a goTo() that never answers
 
 // counts what a page leaves running
 const SPY = `(() => {
@@ -79,9 +82,11 @@ const check = (what, ok, detail) => { console.log(`${ok ? '通過' : '失敗'}  
 const same = (what, got, want) => check(what, JSON.stringify(got) === JSON.stringify(want), { got, want });
 let c;
 try {
-  const port = await until('瀏覽器', () => readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-  const page = await until('分頁', async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'));
-  c = await connect(page.webSocketDebuggerUrl);
+  if (other) { c = await other(); child = c.child; } else {
+    const port = await until('瀏覽器', () => readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+    const page = await until('分頁', async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'));
+    c = await connect(page.webSocketDebuggerUrl);
+  }
   const { cdp, ev } = c;
   for (const d of ['Page', 'Runtime', 'Network']) await cdp(`${d}.enable`);
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: SPY });
@@ -122,7 +127,7 @@ try {
 
   console.log('— 啟動');
   await mouse(426, 372); same('滑鼠點一下', await hits(), 1);
-  await mouse(426, 372, 1); await mouse(426, 372, 2); same('連點兩下只算一次', await hits(), 1);
+  if (c.double) await c.double(426, 372); else { await mouse(426, 372, 1); await mouse(426, 372, 2); } same('連點兩下只算一次', await hits(), 1);
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 426, y: 372 }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(500); same('觸控點一下', await hits(), 1);
@@ -306,7 +311,7 @@ try {
   await ev(`pets.box.setState('thinking')`); await go('pudding', ', { direct: true }'); await over(); await back(); await sleep(200); check('玩完恢復原本的狀態', await ev(`${R}.querySelector('[data-part=effect]').innerHTML.length > 0`)); await ev(`pets.box.setState('idle')`);
 
   console.log('— 丟球');
-  const drag = async (...p) => { let i = 0; for (const [x, y] of p) { await cdp('Input.dispatchMouseEvent', { type: i++ ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); await sleep(16); } await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.at(-1)[0], y: p.at(-1)[1], button: 'left', clickCount: 1 }); };
+  const drag = c.drag ?? (async (...p) => { let i = 0; for (const [x, y] of p) { await cdp('Input.dispatchMouseEvent', { type: i++ ? 'mouseMoved' : 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); await sleep(16); } await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.at(-1)[0], y: p.at(-1)[1], button: 'left', clickCount: 1 }); });
   await go('ball'); await hover(300, 400); await drag([300, 400], [330, 380], [380, 350], [440, 320]);
   const way = []; for (let i = 0; i < 5; i++) { await sleep(60); way.push(await ev('thing()')); } await shot('play-fly'); check('球往甩的方向飛', way.at(-1)?.[0] > way[0]?.[0] && way[0][0] > 440, way);
   await until('叼住', () => ev('mouth()'), 12000); await shot('play-mouth'); await until('放下', () => ev('thing() !== null'), 12000); await sleep(100); await shot('play-rest');
@@ -489,7 +494,7 @@ try {
   for (missing of ['character.json', 'actions.basic.json']) same(`缺少 ${missing}`, [await reject('{ container: box, onActivate() {} }'), await ev('box.childNodes.length'), await ev('__left()')], ['Error', 0, before]);
   missing = ''; await mount(); check('補上後可以重新掛載', await ev(`!!${R}.querySelector('button')`)); await ev('pets.box.destroy()');
   same('整段沒有頁面錯誤', await ev('__live.errors'), []);
-  const blocked = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));
+  const blocked = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')).filter(e => !e.params.text?.includes('/favicon.ico')); // Firefox reports the icon it looks for by itself
   same('主控台沒有錯誤', blocked, []);
 
   } else if (only === 'pages') {
@@ -535,11 +540,28 @@ try {
   const count = () => ev(`(__live.listeners.get('window:resize')?.size || 0)`), had = await count();
   await ev('AvatarPet.destroy()'); same('卸載後不留 resize 監聽', [had, await count(), await ev(`document.querySelectorAll('.avatar-pet').length`)], [1, 0, 0]);
   }
+  if (only === 'phone') { // the page for real phones, done here by a made-up finger
+    console.log('— 手機檢查頁');
+    const size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    const touch = async (...p) => { for (const [i, [x, y]] of p.entries()) { await cdp('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] }); await sleep(20); } await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    const step = t => until(t, () => ev(`document.getElementById('title').textContent.startsWith('${t}')`), 25000), press = v => ev(`document.querySelector('#buttons [data-value=${v}]').click()`);
+    for (const [w, h] of [[360, 640], [320, 568]]) {
+      await cdp('Emulation.setTouchEmulationEnabled', { enabled: true }); await size(w, h); await open(`${url(old)}/apps/embed/phone-check.html?${w}`);
+      await step('1.'); await sleep(200); await touch([w - 78, h - 70]);
+      await step('2.'); await sleep(200); await touch([w - 78, h - 70], [w - 78, h - 120], [w - 78, h - 190], [w - 78, h - 260]); await sleep(300);
+      if (await ev('scrollY') < 60) await ev('scrollTo(0, 200)'); // where a made-up finger does not scroll
+      await step('3. 看'); await shot(`phone-${w}`); await press('yes');
+      await step('4.'); await press('go'); await sleep(400); await touch([150, h - 200], [120, h - 160], [90, h - 90]);
+      await step('5.'); await press('go'); await sleep(400); await touch([w - 120, h - 200], [w - 160, h - 215], [w - 210, h - 240]); await sleep(300); await shot(`phone-${w}-ball`);
+      await step('6.'); await size(h, w); await until('做完', () => ev('window.checkDone === true'), 10000); await shot(`phone-${w}-wide`);
+      const lines = (await ev(`document.getElementById('report').value`)).split('\n').slice(3); same(`${w}×${h} 全部通過`, lines.filter(l => !l.startsWith('PASS')), []); check(`　檢查了 ${lines.length} 項`, lines.length >= 17, lines);
+    }
+  }
   same('沒有頁面錯誤', await ev('__live.errors'), []);
 } catch (e) { check('測試中斷', false, e.message); }
 if (c) { await Promise.race([c.cdp('Browser.close'), sleep(3000)]); c.close(); }
-await Promise.race([new Promise(r => (child.exitCode !== null ? r() : child.on('exit', r))), sleep(5000)]);
-if (child.exitCode === null) child.kill();
+if (child) await Promise.race([new Promise(r => (child.exitCode !== null ? r() : child.on('exit', r))), sleep(5000)]);
+if (child?.exitCode === null) child.kill();
 web.closeAllConnections(); web.close(); old.closeAllConnections(); old.close();
 try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* still in use */ }
 process.exit(failed ? 1 : 0);

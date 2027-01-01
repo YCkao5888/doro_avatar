@@ -2,8 +2,8 @@
 
 給接手的人或新的 agent：先讀這份，再依要做的事打開對應文件。這裡只寫**現在**的狀況；過去改了什麼看 [CHANGELOG.md](../CHANGELOG.md) 與 `git log`。
 
-- 版本：0.18.0
-- 更新日期：2027-01-01
+- 版本：0.18.1
+- 更新日期：2027-01-02
 - 分支：只有 `main`，版本標籤 `vX.Y.Z`
 
 功能現況、下一步、等使用者決定的事都在 [STATUS.md](STATUS.md)；`node tools/dashboard.mjs` 會產生圖像化的總覽頁。工作流程與資源限制在 `.claude/skills/dev-workflow/SKILL.md`。
@@ -58,6 +58,7 @@ node tools/test.mjs all            # 發布前全部跑，包含打包
 | 指令（在 `apps/desktop-pet`） | 檢查什麼 | 何時跑 |
 |---|---|---|
 | `node ../../packages/assistant/test/model-eval.mjs http://<主機>:<埠>/v1` | 真實模型聽得懂，要全對。金鑰放 `MODEL_API_KEY`，免費服務加 `EVAL_ROUNDS=1`、`EVAL_PARALLEL=1`（見 ASSISTANT.md） | 改到提示詞或工具說明 |
+| 在根目錄，`BROWSER=<firefox.exe 的路徑> node tests/assistant-widget-browser.mjs` | 小幫手在真的 Firefox（從 Mozilla 下載安裝檔，加 `/ExtractDir=<資料夾>` 只解壓縮、不安裝） | 改到小幫手、2D 繪製或說話框 |
 
 Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者要求暫停自動執行，只留手動**：Apple 晶片的主機常排不到，整次會顯示失敗。不要自行恢復或觸發，等使用者說要做 Mac 時再跑。每一步的結果由 `tools/ci-step.sh` 寫成註記，小張截圖由 `tools/ci-image.sh` 分段寫入，不登入也能從公開 API 讀到。只在 Mac 上跑的 `test/mac.js` 檢查小卡的焦點與貼上。
 
@@ -92,6 +93,7 @@ Mac 的測試由 GitHub Actions 的「打包 macOS 桌寵」執行。**使用者
 - **Outlook 只能在它開著時讀**，不會替使用者啟動。測試時不要印出會議內容。
 - **`smoke:assistant` 在快到午夜時會失敗**（23:58 在 `#badge` 那行失敗，0.10.2 也一樣，過了午夜就通過；確切原因還沒查，B-07）。遇到時換個時間再跑。
 - **小幫手的尺寸**：間距、字級、框線都以 132×144 的容器為基準乘上倍率（`scale`），最小 0.8。手上的東西會超出容器，站到目標旁時由 `outline()` 多留寬度。
+- **在 Firefox 測試**：`tests/browsers.mjs` 把測試用到的指令換成 Firefox 的。視窗沒有焦點時按鍵不會觸發按鈕；連點與甩球要一次送出，分開送會隔 0.2 秒以上，就不算連點或甩了。
 - **小幫手的食物和球**：掛在角色的外框上定位，所以每一格都要先移動角色再擺放（`put()`），順序反了會抖動。
 - **說話框的位置**：小幫手量的是畫出來的輪廓（`svg-renderer.js` 的 `extent()`），不是容器。放上面還是下面看站定時的頭頂（`rest`），否則跳動時會來回換邊。
 - **指物的手臂**：角度與長度在 `packages/core/body-shape.js` 的 `solveArm`，目標方向在 `animation.js` 的 `Aim`。`shoulder()` 刻意用靜止時的肩膀位置；用會跟著動作起伏的位置，牠站定後會一直抖。

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>小幫手手機檢查</title>
+<style>
+  body{margin:0;padding:16px 16px 220px;font:17px/1.6 system-ui,sans-serif;color:#22303c;background:#f4f7f9}
+  h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:24px 0 8px}
+  p{margin:0 0 12px} button{font:inherit;min-height:48px;padding:8px 18px;border:0;border-radius:12px;background:#1b5fd0;color:#fff}
+  button.plain{background:#dde6ee;color:#22303c} .row{display:flex;gap:10px;flex-wrap:wrap}
+  #now{padding:14px;border-radius:14px;background:#fff;border:2px solid #1b5fd0}
+  #goal{display:inline-block;margin:190px 0 8px;padding:10px 16px;border-radius:10px;background:#ffe9b8}
+  ol{padding-left:1.4em} li.ok::marker{content:'✅ '} li.bad::marker{content:'❌ '} li.skip::marker{content:'➖ '}
+  textarea{box-sizing:border-box;width:100%;height:190px;font:13px/1.5 monospace}
+  #helper{position:fixed;right:12px;bottom:12px;width:132px;height:144px;z-index:5}
+  .tall{height:60vh}
+</style>
+</head>
+<body>
+<h1>小幫手手機檢查</h1>
+<p>照下面的指示做，約兩分鐘。結果只留在這一頁，不會傳出去。</p>
+<div id="now"><b id="title">準備中…</b><p id="todo"></p><div class="row" id="buttons"></div></div>
+<p><span id="goal">這是測試用的目標</span></p>
+<h2>結果</h2>
+<ol id="list"></ol>
+<div id="end" hidden><p>完成。把下面的文字複製給開發者：</p><textarea id="report" readonly></textarea><div class="row"><button id="copy">複製結果</button><button class="plain" onclick="location.reload()">重新檢查</button></div></div>
+<div class="tall"></div>
+<div id="helper"></div>
+<script type="module">
+import { mountAssistant } from './assistant-widget.js';
+const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [], errors = [];
+addEventListener('error', e => errors.push(e.message)); addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+const note = (name, state, detail = '') => { results.push({ name, state, detail }); const li = document.createElement('li'); li.className = state; li.textContent = name + (detail ? `（${detail}）` : ''); $('list').append(li); };
+const check = (name, ok, detail) => note(name, ok ? 'ok' : 'bad', ok ? '' : detail);
+const ask = (title, todo, ...buttons) => new Promise(done => {
+  $('title').textContent = title; $('todo').textContent = todo; $('buttons').textContent = '';
+  for (const [text, value] of buttons) { const b = document.createElement('button'); b.textContent = text; b.dataset.value = value; if (value !== 'go' && value !== 'yes') b.className = 'plain'; b.onclick = () => done(value); $('buttons').append(b); }
+});
+/** Waits for something the finger does; 'skip' when the button is pressed instead. */
+const finger = (title, todo, event) => Promise.race([event, ask(title, todo, ['做不到，跳過', 'skip'])]);
+
+let activated = () => {}, taps = 0, pet;
+const shadow = () => $('helper').firstChild.shadowRoot, rect = q => shadow().querySelector(q).getBoundingClientRect();
+const inside = r => r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth + 1 && r.bottom <= innerHeight + 1;
+const text = r => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}，畫面 ${document.documentElement.clientWidth}×${innerHeight}`;
+
+async function run() {
+  try { pet = await mountAssistant({ container: $('helper'), walk: true, mark: true, onActivate() { taps++; activated(); } }); } catch (e) { check('載入小幫手', false, String(e)); return; }
+  check('載入小幫手', inside(rect('svg')), text(rect('svg')));
+  check('頁面沒有變寬', document.documentElement.scrollWidth <= document.documentElement.clientWidth, `${document.documentElement.scrollWidth}`);
+
+  let r = await finger('1. 點一下嘟嚕', '用手指輕點右下角的角色。', new Promise(ok => { activated = () => ok('done'); }));
+  await sleep(600); if (r === 'skip') note('點一下', 'skip'); else check('點一下只算一次', taps === 1, `${taps} 次`);
+
+  taps = 0; const from = scrollY;
+  r = await finger('2. 從嘟嚕身上往上滑', '手指按在角色身上往上滑，讓頁面捲動。', new Promise(ok => { const f = () => { if (Math.abs(scrollY - from) > 60) { removeEventListener('scroll', f); ok('done'); } }; addEventListener('scroll', f); }));
+  await sleep(700); if (r === 'skip') note('從角色身上捲動', 'skip'); else check('捲動時不算點擊', taps === 0, `${taps} 次`);
+  scrollTo(0, 0); await sleep(300);
+
+  $('title').textContent = '3. 自動檢查，請稍等'; $('todo').textContent = '手指先不要碰畫面。'; $('buttons').textContent = '';
+  pet.say('這是一段比較長的話，用來確認說話框在小螢幕上也放得下，不會被切掉。'); await sleep(500); check('說話框完整', inside(rect('.say')), text(rect('.say')));
+  pet.say('是這裡'); const there = await Promise.race([pet.goTo($('goal')), sleep(9000).then(() => 'late')]); await sleep(300);
+  check('走到目標旁', there === true, String(there)); check('走過去後還在畫面內', inside(rect('svg')), text(rect('svg')));
+  const m = rect('.mark'), g = $('goal').getBoundingClientRect(); check('標示框對準目標', Math.abs(m.left + m.width / 2 - g.left - g.width / 2) < 2 && Math.abs(m.top + m.height / 2 - g.top - g.height / 2) < 2, text(m));
+  check('走路時的說話框完整', inside(rect('.say')), text(rect('.say')));
+  const seen = await ask('3. 看一下畫面', '角色站在黃色目標旁、有橘色框、字看得清楚，沒有破圖嗎？', ['正常', 'yes'], ['怪怪的', 'no']); check('看起來正常', seen === 'yes', '使用者覺得怪');
+  pet.say(''); await Promise.race([pet.goTo(null), sleep(9000)]);
+
+  for (const [name, id, how] of [['4. 餵布丁', 'pudding', '手指按住空白處，拖到別的地方再放開，角色會走過去吃。'], ['5. 丟球', 'ball', '手指按住畫面，往旁邊甩一下再放開。球撿回來後，再等它自己收起。']]) {
+    if (await ask(name, `按「開始」後：${how}`, ['開始', 'go'], ['跳過', 'skip']) === 'skip') { note(name.slice(3), 'skip'); continue; }
+    const at = scrollY; taps = 0; $('title').textContent = name; $('todo').textContent = how; $('buttons').textContent = ''; await sleep(150);
+    const ok = await pet.play(id); check(name.slice(3), ok === true, '沒有完成'); check('　手指拖的時候頁面不會跟著捲', Math.abs(scrollY - at) < 2, `${scrollY - at}px`); check('　不算點擊', taps === 0, `${taps} 次`); await sleep(500);
+  }
+
+  pet.say('轉過來看看'); const wide = innerWidth > innerHeight;
+  r = await finger('6. 把手機轉成橫的', '如果有鎖定方向，請先解除，或按跳過。', new Promise(ok => { const f = () => { if (innerWidth > innerHeight !== wide) { removeEventListener('resize', f); ok('done'); } }; addEventListener('resize', f); }));
+  for (let i = 0; i < 40 && !(i > 8 && inside(rect('svg')) && inside(rect('.say'))); i++) await sleep(100); // it may still be walking home
+  if (r === 'skip') note('轉向', 'skip'); else { check('轉向後角色完整', inside(rect('svg')), text(rect('svg'))); check('轉向後說話框完整', inside(rect('.say')), text(rect('.say'))); }
+  pet.say('');
+}
+await run();
+check('沒有程式錯誤', !errors.length, errors.join('；'));
+$('title').textContent = '全部做完了'; $('todo').textContent = '請往下看結果。'; $('buttons').textContent = '';
+$('report').value = [`小幫手手機檢查 ${new Date().toLocaleString()}`, navigator.userAgent, `畫面 ${innerWidth}×${innerHeight}，倍率 ${devicePixelRatio}，減少動態效果 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? '開' : '關'}`, ...results.map(r => `${{ ok: 'PASS', bad: 'FAIL', skip: 'SKIP' }[r.state]} ${r.name}${r.detail ? `：${r.detail}` : ''}`)].join('\n');
+$('end').hidden = false; $('end').scrollIntoView();
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent = '已複製'; } catch { $('report').select(); document.execCommand('copy'); $('copy').textContent = '已選取，請自行複製'; } };
+window.checkDone = true;
+</script>
+</body>
+</html>

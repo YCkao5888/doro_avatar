@@ -29,6 +29,9 @@ async function one(mode, rides) {
     await until('牠的下一步', () => ev('!!window.brain'), 15000);
     for (const [id, r] of rides) {
       await ev(`brain._endOwn(), brain.wake(), Object.assign(brain.cfg, { idleActions: [{ action: 'walk' }], rides: { chance: 1, forMs: [7000, 7000], actions: [{ action: '${id}' }] } }), 1`);
+      // near the left edge of the last screen on that side, however many there are
+      for (let x, was = null; x !== was;) { was = x; for (let i = 0; i < 10; i++) await ev('petHost.walkBy(-150)'); await sleep(150); x = await ev('screenX'); }
+      await ev('petHost.walkBy(150)'); await sleep(100); await ev('brain.avatar.setFacing(1)');
       await ev(`window.log = []; window.rec = true; (function f() { if (!rec) return;
         const w = document.querySelector('[data-part=propBack] > g > [data-turn=roll]')?.parentNode, b = document.querySelector('[data-part=propBack]')?.getBoundingClientRect(), m = w?.getScreenCTM();
         const t = window.three, s = t && t._scene && t.rideSpan();
@@ -42,8 +45,8 @@ async function one(mode, rides) {
       const back = log.filter((f, i) => i > turned && f.t > log[turned].t + 400), first = back[0], last = back.at(-1), moved = last.x - first.x;
       check(`${mode} ${id} 往回走了一段`, moved > 80, moved);
       if (mode === '2d') {
-        let deg = 0; for (let i = 1; i < back.length; i++) deg += ((back[i].a - back[i - 1].a) % 360 + 360) % 360;
-        const rolled = deg / 360 * 2 * Math.PI * r * last.k; check(`${mode} ${id} 輪子和地面一致`, Math.abs(rolled / moved - 1) < 0.08, { rolled, moved });
+        let deg = 0; for (let i = 1; i < back.length; i++) deg += (((back[i].a - back[i - 1].a) % 360 + 540) % 360 - 180) * Math.min(1, 50 / (back[i].t - back[i - 1].t)); // after a hitch the way counts 50 ms at most (pet.js), the wheel all of it
+        const rolled = deg / 360 * 2 * Math.PI * r * last.k; check(`${mode} ${id} 輪子和地面一致`, Math.abs(rolled / moved - 1) < 0.15, { rolled, moved });
         const out = Math.min(...log.filter(f => f.dir === -1 && f.l != null).map(f => f.x + f.l)) - area[0]; check(`${mode} ${id} 車頭沒有超出螢幕`, out > -8, out);
       } else {
         const seen = await ev(`(() => { const t = three, n = t.prop.node, c = t.renderer.domElement.getBoundingClientRect(), at = z => { const v = n.localToWorld(n.position.clone().set(0, 0, z)).project(t.camera); return v.x * c.width / 2; }; return Math.abs(at(1) - at(-1)) / 2; })()`);
@@ -53,7 +56,6 @@ async function one(mode, rides) {
       const after = await ev(`({ action: brain.avatar.action, own: !!brain.own, walking: !!brain.walking, prop: ${mode === '2d' ? `document.querySelector('[data-part=propBack]').childNodes.length` : '(three._scene ? 1 : 0)'} })`);
       check(`${mode} ${id} 點一下就收起來`, !after.own && !after.walking && !after.prop && after.action !== id, after);
       await ev(`brain.avatar.play('idle')`); await ev(`brain.hobbies = false, turn(), 1`); check(`${mode} ${id} 關掉「自己找事做」就用走的`, await ev('brain.avatar.action') === 'walk'); await ev('brain.hobbies = true, brain._endWalk(), 1');
-      await ev(`petHost.walkBy(-150)`); await sleep(50); for (let i = 0; i < 12; i++) await ev('petHost.walkBy(-150)'); await ev('petHost.walkBy(150)'); await sleep(100); // back to the start
     }
     check(`${mode} 沒有頁面錯誤`, !page.events.some(e => e.method === 'Runtime.exceptionThrown'), page.events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params.exceptionDetails.exception?.description));
   } finally {

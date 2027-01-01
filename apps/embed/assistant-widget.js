@@ -271,6 +271,11 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     const at = host.getBoundingClientRect(), s = game.size;
     Object.assign(thing.style, { display: 'block', width: `${s}px`, height: `${s}px`, left: `${x - at.left - s / 2}px`, top: `${y - at.top - s / 2}px`, transform: `rotate(${turn}deg)` });
   };
+  /** The layer over the whole window that takes the press while something is on the pointer. */
+  const cover = () => {
+    const at = host.getBoundingClientRect(), [W, H] = size();
+    Object.assign(trap.style, { display: 'block', left: `${-at.left}px`, top: `${-at.top}px`, width: `${W}px`, height: `${H}px` });
+  };
   /** Distance from a point to its body. */
   const apart = (p, at = host.getBoundingClientRect()) => { const x = at.left + at.width / 2; return Math.hypot(Math.max(0, Math.abs(p.x - x) - girth), Math.max(at.top + room - p.y, 0, p.y - at.bottom)); };
   /** One step to a place beside a point; true when it is there. */
@@ -299,8 +304,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
     const g = game, [W, H] = size();
     if (now > g.until) return endPlay(g.done);
     if (g.phase === 'hand') {
-      const at = host.getBoundingClientRect();
-      Object.assign(trap.style, { display: 'block', left: `${-at.left}px`, top: `${-at.top}px`, width: `${W}px`, height: `${H}px` });
+      cover();
       put(g.at.x, g.at.y); view.lookAt(g.at.x, g.at.y); stand();
       g.track.push({ ...g.at, t: now }); if (g.track.length > 40) g.track.shift();
     } else if (g.phase === 'lie') {
@@ -488,7 +492,7 @@ export async function mountAssistant({ container, onActivate, walk = false, mark
         });
         for (const type of ['pointermove', 'keydown']) addEventListener(type, onHand, true);
         show(); start();
-        if (direct) eat(game);
+        if (direct) eat(game); else cover(); // at once: a press before the next frame counts, too
         return result;
       },
       /** 'dark' or 'light', for a page that switches. */
